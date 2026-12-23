@@ -1,0 +1,438 @@
+function defaults(n) {
+  return arr(n, (i) => 'Player ' + (i + 1));
+}
+function load() {
+  try {
+    s = JSON.parse(localStorage.getItem(saveKey));
+  } catch (e) {}
+  if (!s) fresh(defaults(4));
+  s.rollNotes ??= [];
+  render();
+}
+function diceDetail(name, status) {
+  const options = diceActions().filter((a) => a.source === name);
+  dlgActions = [];
+  return (
+    (status ? '<p class="aqua">' + status + '</p>' : '') +
+    join(chooseDie(options).map(([label, fn]) => button(label, fn, 'primary', true)))
+  );
+}
+function inspect(x) {
+  const k = at(x),
+    reveal = s.seen[x],
+    status =
+      x === 0
+        ? 'Everyone can enter Equilibrium.'
+        : slot(x)
+          ? x > 0
+            ? 'The ' + gname(s.slot[x]) + ' watches over this location permanently.'
+            : s.known[x]
+              ? 'The ' + gname(s.slot[x]) + ' can catch the next fall.'
+              : 'A hidden Guide can catch you here.'
+          : 'This space is empty. ' +
+            (x > 0
+              ? 'Someone must relinquish a Guide to enter.'
+              : 'Forced falls continue through it unless you reach the threshold.');
+  const t = !x ? 'Equilibrium' : x === 5 ? 'Enlightenment' : x === -5 ? 'Despair' : loc(x);
+  const players = s.p
+    .filter((p) => p.x === x)
+    .map((p) => esc(p.name))
+    .join(', ');
+  pop(
+    t,
+    (isPath(x)
+      ? reveal
+        ? '<h3>' + paths[k][0] + '</h3><p>' + paths[k][1] + '</p>'
+        : '<p>The Path is revealed on arrival.</p>'
+      : !x
+        ? ''
+        : '<p>' +
+          (x > 0
+            ? 'All five Light locations must be guarded. Win the Enlightenment Roll here to win together.'
+            : 'You must face a Despair Roll here, even when no Guide remains. A Dark win ends the game for everyone.') +
+          '</p>') +
+      (x === s.origin && isPath(x) ? diceDetail(paths[k][0], pathStatus(x)) : '') +
+      '<p>' +
+      status +
+      '</p>' +
+      (players ? '<p class="aqua">' + players + '</p>' : ''),
+  );
+}
+function guideInfo(k, owner) {
+  const notes = [
+    'Pick the pair before resolving any optional rerolls.',
+    'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Bonuses apply after the flip.',
+    'The new face replaces the old face.',
+    'The option appears when you find a Guide while descending, even with a full hand.',
+    'The recipient needs a free slot. The Shepherd may give itself.',
+    'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays there permanently.',
+    'You can ignore Devotion using Benevolence. Devotion blocks the Guardian itself.',
+    'A destination marked Wanderer adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
+    'You need two revealed ordinary Paths on one side. Players and Guides stay in place.',
+  ];
+  pop(
+    'The ' + gname(k),
+    '<p class="aqua">' +
+      guideReason(k, owner) +
+      '</p><p><b>' +
+      guides[k][1] +
+      '</b> · ' +
+      guides[k][2] +
+      '</p><p class="muted">' +
+      notes[k] +
+      '</p>',
+  );
+}
+function skyDetails() {
+  pop(
+    skyname(s.sky),
+    '<p>' +
+      (skies[s.sky]?.[1] || 'No Celestial is active.') +
+      '</p>' +
+      diceDetail(skyname(s.sky), skyStatus()) +
+      '<p>With a Guide, matching 2–6 replaces the Celestial. Matching ones bring Quiet Skies. A Path can override the tie.</p><p class="muted">' +
+      s.deck.length +
+      ' cards remain in the draw pile. Discards are shuffled when needed.</p>',
+  );
+}
+function reference() {
+  const group = (name, list, open = false) =>
+    '<details ' +
+    (open ? 'open' : '') +
+    '><summary>' +
+    name +
+    '</summary>' +
+    join(
+      list.map(
+        (a) =>
+          '<p><b>' + a[0] + '</b>' + (a.length === 3 ? ' · ' + a[1] : '') + '<br>' + a.at(-1) + '</p>',
+      ),
+    ) +
+    '</details>';
+  pop(
+    'Card reference',
+    group('Spiritual Guides · 9', guides, true) +
+      group('Dark Paths · 8', paths.slice(0, 8)) +
+      group('Light Paths · 8', paths.slice(8)) +
+      group('Light Celestials · 4', skies.slice(0, 4)) +
+      group('Dark Celestials · 4', skies.slice(4, 8)) +
+      group('Neutral Celestials · 4', skies.slice(8)),
+  );
+}
+function rules() {
+  pop(
+    'How to play',
+    `
+<p>Build a shared route to Enlightenment. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
+<details open><summary>On your turn</summary>
+<p>Check your current Path and the Celestial. You may share Guides by mutual agreement at the same location before rolling. Select an available Guide or roll the dice. You can still use an eligible after-roll ability before you confirm.</p>
+<p><b>Light wins</b> · Choose one step in either direction. A voluntary descent can stop on an empty space.</p>
+<p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Dark Threshold.</p>
+<p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
+<details><summary>Guides and cooperation</summary>
+<p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
+<p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
+<p>Use one Guide ability per turn. Your companion stays with you. The Martyr is the only out-of-turn exception. Transfers and the Martyr require the owner’s consent. A Guide left in Light remains there and no longer uses abilities.</p></details>
+<details><summary>Travel and discovery</summary>
+<p>When descending into Darkness, take the waiting Guide, leave it, or swap one companion for it, even with a full hand. The Healer can send the waiting Guide to a companion with room. When climbing out, move normally without collecting Guides. Everyone can enter Equilibrium.</p>
+<p><b>Leave a Guide here</b> · Before your roll or at turn end, you may leave a companion face up on your current empty Dark location. That Guide can catch a future fall and rejoin a player. You can leave your last Guide and become Lost. Placing and swapping do not use your Guide ability.</p>
+<p>Enter a Light location in either direction only if it has a watching Guide or someone places one there. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Pride and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Resurgence can add a fourth toward Light. You stop at a threshold. A forced fall through empty spaces happens after counting steps. If several routes reach the same location, the game saves the Wanderer whenever possible.</p>
+<p>Each side uses four of its eight Paths. Arriving reveals the card. Its effect governs turns that start there. The Architect swaps the cards alone.</p></details>
+<details><summary>Thresholds</summary>
+<p>Reach Light V with a Guide on all five Light locations. You may place the last one when entering. Immediately roll again. A Light win brings Enlightenment. Dark returns you to Light IV.</p>
+<p>At Dark V, you may swap, take or leave a waiting Guide. If the location is empty, you may leave a Guide before the first survival roll. Dark brings Despair. Light returns you to Dark IV.</p>
+<p>Both tests ignore Paths and Celestials. You have a fresh allowance of one dice Guide for the entire test, including tie rerolls. Ties only reroll. A return to IV never triggers a landing effect.</p></details>
+<details><summary>Celestials and dice timing</summary>
+<p>A random Celestial starts the game. It persists until a Guided tie replaces or clears it. No automatic changes each round. A Path that changes a tie takes priority over the sky. Sanctuary blocks Dark Celestials, including Eclipse. Humility blocks Light Celestials.</p>
+<p>Trial and Oppression reroll an initial Light 6 automatically, once per pair even when both apply. Check both Seer rolls separately. Optional changes never trigger another mandatory reroll.</p>
+<p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Refuge lets you reroll Dark. Solace lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
+<p class="muted">Click a Path to inspect it. Undo steps back one choice. Playtest offers fixed rolls and practice situations. This table saves on this device when the browser permits it.</p>`,
+  );
+}
+function historyView() {
+  pop(
+    'Journey log',
+    '<div class="stats">' +
+      s.turn +
+      ' turns · ' +
+      s.stats.draws +
+      ' Celestials · ' +
+      s.stats.falls +
+      ' long falls · ' +
+      s.stats.tests +
+      ' thresholds</div>' +
+      join(s.log.map(([i, t]) => '<p><b>' + i + '</b> &nbsp; ' + esc(t) + '</p>')),
+  );
+}
+function select(id, a, v) {
+  return (
+    '<select id="' +
+    id +
+    '">' +
+    join(
+      a.map(
+        ([key, name]) =>
+          '<option value="' + key + '" ' + (key === v ? 'selected' : '') + '>' + esc(name) + '</option>',
+      ),
+    ) +
+    '</select>'
+  );
+}
+function setup() {
+  pop(
+    'New journey',
+    '<p>Play together at this table. Four Guides start with the group and five wait in Darkness.</p><label>Players ' +
+      select(
+        'count',
+        [
+          [2, '2 players'],
+          [3, '3 players'],
+          [4, '4 players'],
+        ],
+        s.p.length,
+      ) +
+      '</label>' +
+      join(
+        defaults(4).map(
+          (name, i) =>
+            '<label id="row' +
+            i +
+            '">' +
+            tokenForSetup(i) +
+            '<input maxlength="18" id="name' +
+            i +
+            '" value="' +
+            esc(s.p[i]?.name || name) +
+            '"></label>',
+        ),
+      ) +
+      '<p class="muted">Starting a new journey replaces this game.</p><button class="primary" onclick="newJourney()">Start journey</button>',
+  );
+  $('count').onchange = () => {
+    for (let i = 0; i < 4; i++) $('row' + i).hidden = i >= +$('count').value;
+  };
+  $('count').onchange();
+}
+function tokenForSetup(i) {
+  return '<span style="color:' + colors[i] + '">Player ' + (i + 1) + '</span>';
+}
+function newJourney() {
+  const names = arr(+$('count').value, (i) => $('name' + i).value.trim() || 'Player ' + (i + 1));
+  closeDialog();
+  historyStack = [];
+  fresh(names);
+  render();
+}
+function lab() {
+  const r = arr(6, (i) => [i + 1, i + 1]),
+    before = s.phase === 'before',
+    after = s.phase === 'after';
+  pop(
+    'Playtest',
+    '<p>Try a decision, then use Undo to return to your game.</p>' +
+      (before || after
+        ? '<h3>Dice</h3><div class="flex wrap">Light ' +
+          select('ld', r, 5) +
+          ' Dark ' +
+          select('dd', r, 2) +
+          '<button onclick="forceRoll()">' +
+          (after ? 'Replace dice' : 'Roll this pair') +
+          '</button></div>'
+        : '<p class="muted">Set dice before a roll or before accepting it.</p>') +
+      (before && !s.test
+        ? '<h3>Stage a card</h3><label>Celestial ' +
+          select('event', [[-1, 'Quiet Skies'], ...skies.map(([n], i) => [i, n])], s.sky) +
+          '</label><button onclick="setSky()">Set sky</button><label>Guide ' +
+          select(
+            'guide',
+            guides.map(([n], i) => [i, n]),
+            1,
+          ) +
+          '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
+        : '') +
+      '<h3>Jump to a situation</h3><p class="muted">Each preset stages a new position with the same players and all nine unique Guides. Undo restores your previous turn.</p><div class="controls">' +
+      join(
+        [
+          'Light IV · final climb',
+          'Dark fall · survival',
+          'Wanderer · gap',
+          'Martyr · rescue',
+          'Healer · discovery',
+          'Architect · swap',
+          'Guided tie',
+          'Lost tie',
+          'Leave a Guide',
+          'Full hand · swap',
+          'Stack up to four steps',
+          'Pride + Undertow',
+          'Light and Dark rerolls',
+          'Oppression · Light 6',
+          'Humility · blocked sky',
+          'Solace · Lost',
+        ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
+      ) +
+      '</div>',
+  );
+}
+function forceRoll() {
+  let d = [+$('ld').value, +$('dd').value];
+  changeState(() => {
+    log('Playtest · selected dice ' + d.join(' / '));
+    if (path() === 13 && s.declared === null) s.declared = -1;
+    roll(false, d);
+  }, true);
+}
+function overrideSky(k) {
+  s.sky = k;
+  s.deck = mix(arr(12, (i) => i).filter((v) => v !== k));
+  s.discard = [];
+}
+function setSky() {
+  let k = +$('event').value;
+  changeState(() => {
+    overrideSky(k);
+    log('Playtest · ' + skyname(k));
+  });
+}
+function placeGuide() {
+  const k = +$('guide').value;
+  if (!hand().length) {
+    pop('No companion', '<p>You need a Guide to exchange. Try the Guided tie preset first.</p>');
+    return;
+  }
+  changeState(() => {
+    const first = hand()[0];
+    for (let p of s.p) if (p.h.includes(k)) p.h[p.h.indexOf(k)] = first;
+    for (let x of nums) if (s.slot[x] === k) s.slot[x] = first;
+    hand()[0] = k;
+    s.declared = null;
+    log('Playtest · ' + gname(k) + ' accompanies ' + who() + '.');
+  });
+}
+function preset(i) {
+  changeState(() => {
+    fresh(s.p.map((p) => p.name));
+    s.log = [];
+    overrideSky(-1);
+    s.stats.draws = 0;
+    s.p.forEach((p) => (p.h = []));
+    s.slot = {};
+    s.map = { 1: 8, 2: 9, 3: 11, 4: 10, '-1': 1, '-2': 2, '-3': 6, '-4': 0 };
+    let giveTo = (j, ...ks) => (s.p[j].h = ks);
+    if (i === 0) {
+      me().x = 4;
+      giveTo(0, 1, 6);
+      Object.assign(s.slot, { 1: 3, 2: 7, 3: 8, 4: 0 });
+    }
+    if (i === 1) {
+      giveTo(0, 4);
+      giveTo(1, 2);
+      Object.assign(s.slot, { 1: 6, 2: 7, 3: 3, 4: 5, '-5': 1 });
+      if (s.p.length > 2) giveTo(2, 0);
+      else s.p[1].h.push(0);
+      if (s.p.length === 2) s.p[0].h.push(8);
+      else s.p[2].h.push(8);
+    }
+    if (i === 2) {
+      me().x = 2;
+      giveTo(0, 7, 3);
+      Object.assign(s.slot, { 1: 2, 2: 6 });
+      s.map[2] = 10;
+      s.map[4] = 9;
+    }
+    if (i === 3) {
+      giveTo(1, 5, 7);
+      s.p[1].x = -2;
+      Object.assign(s.slot, { 2: 6, 3: 0 });
+    }
+    if (i === 4) {
+      giveTo(0, 3);
+      giveTo(1, 7);
+      s.slot[-1] = 0;
+      Object.assign(s.slot, { 1: 6, 2: 4 });
+    }
+    if (i === 5) {
+      giveTo(0, 8);
+      giveTo(1, 1);
+      Object.assign(s.slot, { 1: 6, 2: 5 });
+      s.seen[-2] = s.seen[-1] = true;
+    }
+    if (i === 6) {
+      giveTo(0, 2);
+      giveTo(1, 3);
+      Object.assign(s.slot, { 1: 6, 2: 4 });
+      overrideSky(3);
+    }
+    if (i === 7) {
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 2, 2: 1, 3: 7 });
+    }
+    if (i === 8) {
+      me().x = -1;
+      giveTo(0, 8, 6);
+      giveTo(1, 1);
+      Object.assign(s.slot, { 1: 3, 2: 4 });
+    }
+    if (i === 9) {
+      giveTo(0, 3, 7);
+      giveTo(1, 2);
+      Object.assign(s.slot, { 1: 5, 2: 6, '-1': 1 });
+    }
+    if (i === 10) {
+      me().x = -2;
+      giveTo(0, 7, 4);
+      giveTo(1, 6);
+      Object.assign(s.slot, { 1: 8, '-1': 0 });
+      overrideSky(8);
+    }
+    if (i === 11) {
+      me().x = 4;
+      giveTo(0, 7);
+      giveTo(1, 3);
+      Object.assign(s.slot, { 1: 2, 2: 6, 3: 1, 4: 4 });
+      overrideSky(4);
+    }
+    if (i === 12) {
+      me().x = -1;
+      giveTo(0, 2);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1 });
+      overrideSky(3);
+    }
+    if (i === 13 || i === 14) {
+      me().x = 1;
+      giveTo(0, 2);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1 });
+      s.map[1] = i === 14 ? 14 : 8;
+      overrideSky(i === 14 ? 3 : 7);
+    }
+    if (i === 15) {
+      me().x = -1;
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1, 3: 8 });
+      s.map[-1] = 7;
+      overrideSky(3);
+    }
+    for (let n of nums) if ((n > 0 && slot(n)) || s.p.some((p) => p.x === n)) s.seen[n] = true;
+    let rest = arr(9, (j) => j).filter(
+      (g) => !s.p.some((p) => p.h.includes(g)) && !Object.values(s.slot).includes(g),
+    );
+    for (let x = -5; x < 0 && rest.length; x++) if (!slot(x)) s.slot[x] = rest.shift();
+    for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
+    begin();
+    log('Playtest position · Undo to return.');
+    if (i >= 12) roll(false, i === 13 ? [6, 2] : [1, 5]);
+    else if (i !== 5 && i !== 8)
+      roll(false, [6, 7].includes(i) ? [3, 3] : [1, 4, 9, 11].includes(i) ? [2, 5] : [5, 2]);
+  });
+}
+m.addEventListener('click', (e) => {
+  const r = m.getBoundingClientRect();
+  if (
+    e.target === m &&
+    (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+  )
+    closeDialog();
+});
+load();

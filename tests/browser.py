@@ -1,0 +1,81 @@
+"""Optional Playwright check against a running instance or the exported file."""
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+def exercise(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(8000)
+    page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
+    page.locator(".stage").wait_for()
+    assert page.locator(".seat").count() == 4
+
+    def click(text):
+        page.get_by_role("button", name=text, exact=True).click()
+        assert not errors, errors
+
+    def preset(text):
+        click("Playtest")
+        click(text)
+
+    def state(expression):
+        assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
+
+    # Fix the replacement die, independent of SVG stars and deck randomness.
+    page.evaluate("die = () => 1")
+    preset("Light and Dark rerolls")
+    state("s.dice.join() === '1,5'")
+    page.locator(".sky").click()
+    page.locator("dialog button.primary").click()
+    state("s.rollNotes[0].includes('same face')")
+    state("!diceActions().some(a => a.source === 'Providence')")
+    click("Change Dark die, showing 5")
+    page.locator("dialog").get_by_role("button", name="Refuge · reroll Dark").click()
+    state("result() === 'Quiet' && canUse(2)")
+    click("Use Weaver")
+    click("Reroll Light · 1")
+    state("s.used === 2 && !diceActions().length")
+    click("↶ Undo")
+    state("canUse(2) && s.rerolled.length === 2")
+    page.reload()
+    state("canUse(2) && s.rerolled.length === 2")
+    page.evaluate("die = () => 2")
+    preset("Oppression · Light 6")
+    state("s.dice[0] === 2 && s.rollNotes.length === 1")
+    click("Playtest")
+    page.select_option("#ld", "6")
+    click("Replace dice")
+    state("s.dice[0] === 2 && s.rollNotes[0].includes('Oppression')")
+    preset("Humility · blocked sky")
+    assert "Humility blocks Providence" in page.locator(".sky").inner_text()
+    state("!diceActions().some(a => a.source === 'Providence')")
+    preset("Solace · Lost")
+    page.locator(".tile.here").click()
+    page.locator("dialog button.primary").click()
+    state("s.dice.join() === '2,2' && s.rerolled.includes('Solace')")
+    preset("Healer · discovery")
+    click("← Dark I")
+    page.locator(".seat.active .gCard.use").click()
+    page.locator("dialog").get_by_role("button", name="Player 2").click()
+    state("s.p[1].h.includes(0)")
+    preset("Martyr · rescue")
+    click("→ Light I")
+    page.locator(".seat.i1 .gCard.use").click()
+    page.locator("dialog").get_by_role("button", name="Player 2 offers Martyr").click()
+    state("s.slot[1] === 5")
+    preset("Stack up to four steps")
+    click("→ Light II · 4 steps · Wanderer")
+    click("Shepherd")
+    state("s.slot[2] === 4 && s.used === 7")
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        exercise(browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"))
+        browser.close()
+    print("Browser checks passed")

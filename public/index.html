@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Celestial · The shared journey · 0.6.2</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <canvas aria-hidden="true"></canvas>
+    <main>
+      <header>
+        <div class="brand flex">
+          <svg viewBox="0 0 50 50" fill="none" stroke="currentColor">
+            <circle cx="25" cy="25" r="17" />
+            <circle cx="25" cy="25" r="22" stroke-dasharray="1 4" />
+            <path d="M25 1L30 20L49 25L30 30L25 49L20 30L1 25L20 20Z" fill="#192238" />
+            <path d="M25 12L27 23L38 25L27 27L25 38L23 27L12 25L23 23Z" fill="currentColor" />
+          </svg>
+          <h1>CELESTIAL</h1>
+          <span class="version">V0.6.2</span>
+        </div>
+        <nav>
+          <button onclick="reference()">Cards</button><button onclick="rules()">How to play</button
+          ><button onclick="historyView()">Journey log</button><button onclick="lab()">Playtest</button
+          ><button onclick="setup()">＋ New game</button>
+        </nav>
+      </header>
+      <div id="table"></div>
+    </main>
+    <dialog id="modal" aria-labelledby="modalHeading"></dialog>
+    <script src="cards.js"></script>
+    <script src="engine.js"></script>
+    <script src="table.js"></script>
+    <script src="menus.js"></script>
+  </body>
+</html>
