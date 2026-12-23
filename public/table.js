@@ -337,6 +337,7 @@ function closeDialog() {
   if (m.open) m.close();
 }
 function pop(title, html) {
+  m.classList.remove('reference');
   m.innerHTML =
     '<div class="between"><h2 id="modalHeading">' +
     title +
@@ -428,6 +429,7 @@ function dieMenu(index) {
 function skyStatus() {
   if (s.sky < 0 || !['before', 'choose', 'after', 'offer', 'discover'].includes(s.phase)) return '';
   if (s.test) return 'Threshold rolls ignore Celestials.';
+  if (s.origin === 0) return 'Equilibrium · Celestial effects suspended this turn.';
   if (sky() !== s.sky) return paths[path()][0] + ' blocks ' + skyname(s.sky) + ' this turn.';
   if (s.phase === 'after' && s.sky === 3) {
     if (s.rerolled.includes('Providence')) return 'Providence already used this turn.';
@@ -729,6 +731,8 @@ function stage(animate) {
     desc = esc(s.log[0][1]);
     main.push(button('New journey', setup, 'primary'), button('Journey log', historyView));
   }
+  if (canReplaceWatcher())
+    extra.push(button('Replace ' + gname(s.slot[here()]), watcherMenu, 'outline'));
   if (canLeave()) extra.push(button('Leave a Guide here', leavePrompt, 'outline'));
   if (s.phase === 'before' && test && s.used !== null) subtitle = 'One Guide per threshold test.';
   if (s.used !== null && ['before', 'after'].includes(phase)) subtitle += ' ' + gname(s.used) + ' used.';

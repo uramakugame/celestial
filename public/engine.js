@@ -94,6 +94,7 @@ function path() {
   return s.sky === 5 && k < 8 && k !== 4 ? -1 : k;
 }
 function sky() {
+  if (s.origin === 0) return -1;
   if (s.test) return -1;
   return (path() === 4 && s.sky >= 4 && s.sky < 8) || (path() === 14 && s.sky >= 0 && s.sky < 4)
     ? -1
@@ -420,4 +421,26 @@ function routes() {
     if (r === 'Dark' && path() === 6) add([], true);
   }
   return a;
+}
+
+function canReplaceWatcher() {
+  return (
+    here() > 0 &&
+    slot(here()) &&
+    hand().length > 0 &&
+    at(here()) !== 12 &&
+    (s.phase === 'done' || (s.phase === 'before' && !s.rolled))
+  );
+}
+function replaceWatcher(g) {
+  const x = here(),
+    index = hand().indexOf(g);
+  if (!canReplaceWatcher() || index < 0) return;
+  const watcher = s.slot[x];
+  [s.slot[x], hand()[index]] = [g, watcher];
+  if (s.declared === g) s.declared = null;
+  const t =
+    who() + ' leaves the ' + gname(g) + ' at ' + loc(x) + ' and takes the ' + gname(watcher) + '.';
+  log(t);
+  if (s.phase === 'done') s.done = t;
 }

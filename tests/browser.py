@@ -24,6 +24,19 @@ def exercise(page):
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
+    click("Cards")
+    for tab, count in [("Guides", 9), ("Dark Paths", 8), ("Light Paths", 8), ("Celestials", 12)]:
+        page.get_by_role("tab", name=tab).click()
+        assert page.locator("tbody tr").count() == count
+    click("Close")
+    preset("Stack up to four steps")
+    click("→ Light II · 4 steps · Wanderer")
+    click("Shepherd")
+    click("Replace Shepherd")
+    click("Leave Wanderer · Take Shepherd")
+    state("s.slot[2] === 7 && hand().includes(4)")
+    click("↶ Undo")
+    state("s.slot[2] === 4 && hand().includes(7)")
     # Fix the replacement die, independent of SVG stars and deck randomness.
     page.evaluate("die = () => 1")
     preset("Light and Dark rerolls")

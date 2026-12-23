@@ -37,7 +37,10 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
           for (let dark = 1; dark <= 6; dark++) {
             begin();
             keep([light, dark]);
-            assert.equal(has('Providence', 0), celestial === 3 && tile !== 14 && light === 1);
+            assert.equal(
+              has('Providence', 0),
+              celestial === 3 && tile >= 0 && tile !== 14 && light === 1,
+            );
             assert.equal(has('Refuge', 1), tile === 1 && celestial !== 5);
             for (const i of [0, 1]) assert.equal(has(2, i), ![13, 15].includes(tile));
             me().h = [];
@@ -80,7 +83,7 @@ test('A Weaver reroll can unlock Providence on a tie, including with a +1 Path',
 test('Oppression and Trial each handle initial sixes, even on Playtest replacement', () =>
   check(() => {
     for (let [tile, celestial] of [
-      [-1, 7],
+      [1, 7],
       [9, -1],
       [9, 7],
     ]) {
@@ -98,7 +101,7 @@ test('Oppression and Trial each handle initial sixes, even on Playtest replaceme
   }));
 test('Both Seer candidates face the automatic reroll before selection', () =>
   check(() => {
-    stage({ h: [0], celestial: 7, faces: [6, 2, 3, 6, 5, 1] });
+    stage({ h: [0], tile: 1, celestial: 7, faces: [6, 2, 3, 6, 5, 1] });
     roll(true);
     assert.equal(s.choices.join(), '3,2,1,5');
     assert.equal(diceActions().length, 0);
@@ -108,7 +111,7 @@ test('Both Seer candidates face the automatic reroll before selection', () =>
   }));
 test('Light 6 created by the Alchemist is not an initial 6', () =>
   check(() => {
-    stage({ h: [1], celestial: 7 });
+    stage({ h: [1], tile: 1, celestial: 7 });
     roll(false, [1, 6]);
     change(1, 0);
     assert.equal(result(), 'Celestial');
@@ -137,10 +140,10 @@ test('Faith allows the declared Guide and Devotion blocks all own Guides', () =>
   }));
 test('Healer and Martyr cards become usable at the same time as their action buttons', () =>
   check(() => {
-    stage({ h: [3, 1] });
-    s.slot[-1] = 7;
+    stage({ h: [3, 1], tile: 1 });
+    s.slot[-2] = 7;
     roll(false, [1, 4]);
-    move(-1);
+    move(-2);
     assert.ok(canUse(3));
     s.sky = 6;
     assert.ok(!canUse(3));
@@ -148,17 +151,17 @@ test('Healer and Martyr cards become usable at the same time as their action but
     discover(2);
     assert.equal(s.p[2].h[0], 7);
     assert.equal(s.used, 3);
-    stage({ h: [] });
-    s.p[1].x = 1;
-    s.map[1] = 15;
+    stage({ h: [], tile: 8 });
+    s.p[1].x = 3;
+    s.map[3] = 15;
     roll(false, [4, 1]);
-    move(1);
+    move(2);
     assert.ok(canUse(5, 1));
     s.sky = 6;
     assert.ok(!canUse(5, 1));
     s.sky = -1;
     offer(1, 5);
-    assert.equal(s.slot[1], 5);
+    assert.equal(s.slot[2], 5);
     assert.equal(s.phase, 'done');
   }));
 test('Each threshold grants a fresh Guide action, no sky or Path, and no recharge on a tie', () =>
@@ -201,4 +204,40 @@ test('Nine unique Guides stay in play after a full-hand swap and catch', () =>
     roll(false, [2, 5]);
     assert.equal(target(-1, 1), -1);
     assert.equal(new Set([...s.p.flatMap((p) => p.h), ...Object.values(s.slot)]).size, 9);
+  }));
+test('Equilibrium suspends every sky without clearing it or preventing Guided ties', () =>
+  check(() => {
+    for (let celestial = 0; celestial < 12; celestial++) {
+      stage({ celestial });
+      assert.equal(sky(), -1);
+      roll(false, [6, 4]);
+      assert.equal(result(), 'Light');
+      assert.equal(routes().length, 2);
+      roll(false, [2, 2]);
+      assert.equal(result(), 'Celestial');
+      assert.equal(s.sky, celestial);
+      me().x = -1;
+      s.map[-1] = 1;
+      begin();
+      assert.equal(sky(), celestial);
+    }
+  }));
+test('A Light swap requires a replacement and preserves both counts', () =>
+  check(() => {
+    stage({ tile: 8, h: [1, 2] });
+    s.slot[1] = 4;
+    replaceWatcher(7);
+    assert.equal(s.slot[1], 4);
+    replaceWatcher(2);
+    assert.equal(s.slot[1], 2);
+    assert.equal(hand().join(), '1,4');
+    assert.equal(s.used, null);
+    roll(false, [4, 3]);
+    replaceWatcher(1);
+    assert.equal(s.slot[1], 2);
+    done('end');
+    replaceWatcher(1);
+    assert.equal(s.slot[1], 1);
+    me().h = [];
+    assert.ok(!canReplaceWatcher());
   }));

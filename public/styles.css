@@ -625,8 +625,7 @@ dialog {
   box-shadow: 0 2em 6em #0008;
 }
 dialog::backdrop {
-  background: #040914b8;
-  backdrop-filter: blur(5px);
+  background: #04091459;
 }
 dialog h2,
 summary,
@@ -906,4 +905,71 @@ button.die small {
 }
 button.die small {
   margin-top: 0.18em;
+}
+dialog.reference {
+  width: min(95vw, 70em);
+  padding: 1.25em;
+}
+.reference [role='tablist'] {
+  display: flex;
+  gap: 0.4em;
+  flex-wrap: wrap;
+}
+.reference [role='tab'] {
+  font-size: 0.9em;
+}
+.reference [aria-selected='true'] {
+  background: #f4d398;
+  color: #211c17;
+}
+.reference p {
+  font-size: 0.88em;
+}
+.cardScroll {
+  max-height: 58vh;
+  overflow: auto;
+}
+.reference table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+  text-align: left;
+}
+.reference td,
+.reference th {
+  padding: 0.65em 0.85em;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.reference thead th {
+  position: sticky;
+  top: 0;
+  background: #25324a;
+  color: #c9d6ed;
+}
+.reference tbody th {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  color: var(--gold);
+  font-size: 1.12em;
+}
+.reference tbody tr:nth-child(odd) {
+  background: #ffffff05;
+}
+.reference tbody tr:hover {
+  background: #ffffff0c;
+}
+.reference td:last-child {
+  width: 48%;
+  min-width: 14em;
+}
+@media (max-width: 650px) {
+  .reference [role='tab'] {
+    padding: 0.45em;
+    font-size: 0.8em;
+  }
+  .reference td,
+  .reference th {
+    padding: 0.5em;
+  }
 }

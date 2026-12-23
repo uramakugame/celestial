@@ -22,10 +22,10 @@ function inspect(x) {
     reveal = s.seen[x],
     status =
       x === 0
-        ? 'Everyone can enter Equilibrium.'
+        ? 'Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.'
         : slot(x)
           ? x > 0
-            ? 'The ' + gname(s.slot[x]) + ' watches over this location permanently.'
+            ? 'The ' + gname(s.slot[x]) + ' watches here until another Guide replaces it.'
             : s.known[x]
               ? 'The ' + gname(s.slot[x]) + ' can catch the next fall.'
               : 'A hidden Guide can catch you here.'
@@ -65,7 +65,7 @@ function guideInfo(k, owner) {
     'The new face replaces the old face.',
     'The option appears when you find a Guide while descending, even with a full hand.',
     'The recipient needs a free slot. The Shepherd may give itself.',
-    'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays there permanently.',
+    'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
     'You can ignore Devotion using Benevolence. Devotion blocks the Guardian itself.',
     'A destination marked Wanderer adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
     'You need two revealed ordinary Paths on one side. Players and Guides stay in place.',
@@ -95,29 +95,114 @@ function skyDetails() {
       ' cards remain in the draw pile. Discards are shuffled when needed.</p>',
   );
 }
+function watcherMenu() {
+  if (!canReplaceWatcher()) return;
+  const watcher = s.slot[here()];
+  choose(
+    'Replace the ' + gname(watcher),
+    loc(here()) + ' stays guarded. Choose a companion to leave in exchange.',
+    hand().map((g) => [
+      'Leave ' + gname(g) + ' · Take ' + gname(watcher),
+      () => changeState(() => replaceWatcher(g)),
+    ]),
+  );
+}
+
+let currentTab = 0;
 function reference() {
-  const group = (name, list, open = false) =>
-    '<details ' +
-    (open ? 'open' : '') +
-    '><summary>' +
-    name +
-    '</summary>' +
+  pop('Card reference', '<div id="catalog"></div>');
+  m.classList.add('reference');
+  showCards(currentTab, false);
+}
+function showCards(index, focus = true) {
+  currentTab = index;
+  const tabs = ['Guides', 'Dark Paths', 'Light Paths', 'Celestials'];
+  let headers, rows, note;
+  if (index === 0) {
+    headers = ['Guide', 'Group', 'Timing', 'Ability'];
+    rows = guides.map(([name, time, effect], i) => [
+      name,
+      ['Wisdom', 'Compassion', 'Will'][Math.floor(i / 3)],
+      time,
+      effect,
+    ]);
+    note =
+      'One of each Guide. Use one ability per turn. A threshold test gives you one fresh dice ability.';
+  } else if (index === 3) {
+    headers = ['Celestial', 'Alignment', 'Duration', 'Effect'];
+    rows = skies.map(([name, effect], i) => [name, alignment(i), 'Persistent', effect]);
+    note =
+      'Guided doubles change the sky. Double ones clear it. Equilibrium and threshold rolls ignore its effects.';
+  } else {
+    const dark = index === 1;
+    headers = ['Path', 'Timing', 'Effect'];
+    rows = paths.slice(dark ? 0 : 8, dark ? 8 : 16).map(([name, effect]) => [
+      name,
+      {
+        Hope: 'Compare dice',
+        Doubt: 'Compare dice',
+        Trial: 'Initial roll',
+        Mercy: 'Matching dice',
+        Vulnerability: 'Matching dice',
+        Courage: 'Dark win',
+        Respite: 'Dark win',
+        Pride: 'Dark win',
+        Resurgence: 'Light win',
+        Faith: 'Before rolling',
+        Refuge: 'After rolling',
+        Solace: 'After rolling',
+        Solitude: 'While here',
+      }[name] || 'Throughout turn',
+      effect,
+    ]);
+    note =
+      'Four of eight Paths are dealt. ' +
+      (dark ? 'Despair is the fixed Dark Threshold.' : 'Enlightenment is the fixed Light Threshold.');
+  }
+  $('catalog').innerHTML =
+    '<div role="tablist" aria-label="Card types">' +
     join(
-      list.map(
-        (a) =>
-          '<p><b>' + a[0] + '</b>' + (a.length === 3 ? ' · ' + a[1] : '') + '<br>' + a.at(-1) + '</p>',
+      tabs.map(
+        (t, i) =>
+          '<button role="tab" id="tab' +
+          i +
+          '" aria-selected="' +
+          (i === index) +
+          '" tabindex="' +
+          (i === index ? 0 : -1) +
+          '" aria-controls="cardPanel" onclick="showCards(' +
+          i +
+          ')">' +
+          t +
+          '</button>',
       ),
     ) +
-    '</details>';
-  pop(
-    'Card reference',
-    group('Spiritual Guides · 9', guides, true) +
-      group('Dark Paths · 8', paths.slice(0, 8)) +
-      group('Light Paths · 8', paths.slice(8)) +
-      group('Light Celestials · 4', skies.slice(0, 4)) +
-      group('Dark Celestials · 4', skies.slice(4, 8)) +
-      group('Neutral Celestials · 4', skies.slice(8)),
-  );
+    '</div><div id="cardPanel" role="tabpanel" aria-labelledby="tab' +
+    index +
+    '"><p class="muted">' +
+    note +
+    '</p><div class="cardScroll"><table><thead><tr>' +
+    join(headers.map((h) => '<th scope="col">' + h + '</th>')) +
+    '</tr></thead><tbody>' +
+    join(
+      rows.map(
+        ([name, ...cells]) =>
+          '<tr><th scope="row">' +
+          name +
+          '</th>' +
+          join(cells.map((c) => '<td>' + c + '</td>')) +
+          '</tr>',
+      ),
+    ) +
+    '</tbody></table></div></div>';
+  $('catalog').querySelector('[role=tablist]').onkeydown = (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    showCards(
+      e.key === 'Home' ? 0 : e.key === 'End' ? 3 : (index + (e.key === 'ArrowLeft' ? 3 : 1)) % 4,
+    );
+  };
+  if (focus) $('tab' + index).focus();
 }
 function rules() {
   pop(
@@ -132,9 +217,9 @@ function rules() {
 <details><summary>Guides and cooperation</summary>
 <p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
-<p>Use one Guide ability per turn. Your companion stays with you. The Martyr is the only out-of-turn exception. Transfers and the Martyr require the owner’s consent. A Guide left in Light remains there and no longer uses abilities.</p></details>
+<p>Use one Guide ability per turn. Your companion stays with you. The Martyr is the only out-of-turn exception. Transfers and the Martyr require the owner’s consent. A watching Guide cannot use abilities. Before rolling or at turn end, you may replace the Guide on your Light location with one of your companions. This keeps the location guarded and uses no ability. Solitude prevents receiving a Guide.</p></details>
 <details><summary>Travel and discovery</summary>
-<p>When descending into Darkness, take the waiting Guide, leave it, or swap one companion for it, even with a full hand. The Healer can send the waiting Guide to a companion with room. When climbing out, move normally without collecting Guides. Everyone can enter Equilibrium.</p>
+<p>When descending into Darkness, take the waiting Guide, leave it, or swap one companion for it, even with a full hand. The Healer can send the waiting Guide to a companion with room. When climbing out, move normally without collecting Guides. Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.</p>
 <p><b>Leave a Guide here</b> · Before your roll or at turn end, you may leave a companion face up on your current empty Dark location. That Guide can catch a future fall and rejoin a player. You can leave your last Guide and become Lost. Placing and swapping do not use your Guide ability.</p>
 <p>Enter a Light location in either direction only if it has a watching Guide or someone places one there. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Pride and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Resurgence can add a fourth toward Light. You stop at a threshold. A forced fall through empty spaces happens after counting steps. If several routes reach the same location, the game saves the Wanderer whenever possible.</p>
 <p>Each side uses four of its eight Paths. Arriving reveals the card. Its effect governs turns that start there. The Architect swaps the cards alone.</p></details>
