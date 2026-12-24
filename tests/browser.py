@@ -37,17 +37,23 @@ def exercise(page):
     hand = page.evaluate("s.p.map(p=>p.h[0])")
     click("Share Guides")
     give = page.locator('dialog section[aria-label="Give"] button')
-    take = page.locator('dialog section[aria-label="Take"] button')
-    assert give.count() == take.count() == 3
+    assert give.count() == 3
+    assert page.locator("dialog .choice").count() == 6
+    assert "Take" not in page.locator("dialog").text_content()
     for index in range(3):
         assert give.nth(index).inner_text().endswith(" to Player " + str(index+2))
-        assert take.nth(index).inner_text().endswith(" from Player " + str(index+2))
     give.first.click()
     assert page.evaluate("s.p[1].h") == [hand[1], hand[0]]
+    state("!hand().length && !transfers().length")
+    assert page.get_by_role("button", name="Share Guides").count() == 0
     click("↶ Undo")
     click("Share Guides")
-    take.last.click()
-    assert page.evaluate("s.p[0].h") == [hand[0], hand[3]]
+    page.locator("dialog summary").click()
+    exchange = page.locator("dialog details .choice")
+    assert exchange.count() == 3
+    exchange.last.click()
+    assert page.evaluate("s.p[0].h") == [hand[3]]
+    assert page.evaluate("s.p[3].h") == [hand[0]]
     click("↶ Undo")
     click("Cards")
     for tab, count in [("Guides", 9), ("Dark Paths", 8), ("Light Paths", 8), ("Celestials", 12)]:
@@ -56,6 +62,12 @@ def exercise(page):
     click("Close")
     assert turn_layout() == initial_layout
     preset("Stack up to four steps")
+    click("Use Shepherd")
+    gifts = page.locator("dialog .choice").all_text_contents()
+    assert gifts and all(label.startswith("Give Wanderer to ") for label in gifts)
+    click("Give Wanderer to Player 2")
+    state("hand().join() === '4' && s.p[1].h.includes(7) && usedGuide(4)")
+    click("↶ Undo")
     assert turn_layout() == initial_layout
     state("document.documentElement.scrollHeight === innerHeight")
     click("→ Light II · 4 steps · Wanderer")

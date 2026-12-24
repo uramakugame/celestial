@@ -34,7 +34,11 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-Before rolling, players on the same space can give, take or swap Guides by agreement. Sharing is unavailable at the two thresholds. Communion allows distant sharing and Isolation forbids it. Equilibrium ignores both. Each Guide is usable once per turn at its stated time. Equilibrium suspends all Celestial effects. Reach the Summit or the Precipice, finish the turn and test on your next turn. Thresholds ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
+Before rolling, the active player may offer a Guide to someone on the same space, including Equilibrium. By agreement, they can give the Guide to a player with room or exchange one Guide each, even with full hands. A Lost player can receive a gift on someone else's turn.
+
+Communion extends gifts and exchanges across any distance. You can give or exchange the Shepherd through normal sharing, including Communion. The Shepherd's own ability sends a different Guide anywhere before or after rolling. Isolation blocks sharing. Equilibrium suspends all Celestial effects.
+
+Each Guide is usable once per turn at its stated time. Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
 
 ## Tests
 

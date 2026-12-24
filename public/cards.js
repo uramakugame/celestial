@@ -7,7 +7,7 @@ const guides = [
     'During another player’s fall',
     'Place the Guardian on the first empty Dark landing to catch another player.',
   ],
-  ['Shepherd', 'Before or after rolling', 'Give one of your Guides to any other player.'],
+  ['Shepherd', 'Before or after rolling', 'Give another Guide you carry to any other player.'],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
   ['Hermit', 'Before rolling', 'Ignore all Path and Celestial effects for this turn.'],
   [
@@ -47,10 +47,10 @@ const skies = [
   ['Providence', 'You may reroll a Light 1 once.'],
   ['Undertow', 'A Dark win forces 1 extra step toward Dark.'],
   ['Eclipse', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
-  ['Isolation', 'Players cannot share Guides or offer the Martyr.'],
+  ['Isolation', 'Players cannot give or exchange Guides with each other or offer the Martyr.'],
   ['Oppression', 'Reroll a Light 6 once.'],
   ['Duality', 'You may add 1 step in either direction.'],
   ['Reversal', 'The lower die wins. Matching dice resolve as usual.'],
   ['Transcendence', 'Use the Guide watching your location without taking it. Lost players remain Lost.'],
-  ['Communion', 'Before rolling, players may share Guides across any distance.'],
+  ['Communion', 'Before rolling, you may give or exchange Guides across any distance.'],
 ];

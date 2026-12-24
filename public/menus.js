@@ -68,7 +68,7 @@ function guideInfo(k, owner) {
     'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Bonuses apply after the flip.',
     'The new face replaces the old face.',
     'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
-    'The recipient needs a free slot. The Shepherd may give itself.',
+    'This ability cannot send the Shepherd itself. You can still give or exchange the Shepherd through Share Guides.',
     'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
     'Invoke the Hermit before rolling. The Temple of Silence blocks this ability unless you ignore the Path with Benevolence first.',
     'A destination marked Wanderer adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
@@ -204,13 +204,14 @@ function rules() {
     `
 <p>Build a shared route to Enlightenment. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
 <details open><summary>On your turn</summary>
-<p>Before rolling, you may give, take or swap Guides by mutual agreement with players on your space, including Equilibrium. Threshold rolls do not allow sharing. Communion extends sharing across the board. Isolation blocks sharing even with Communion. Equilibrium ignores both effects. Select an available Guide or roll the dice. You can still use an eligible after-roll ability before you confirm.</p>
+<p>Before rolling, you may offer one of your Guides to a player on your space, including Equilibrium. With their agreement, give them the Guide if they have room or exchange one Guide each. Only the active player can initiate sharing. You can still use an eligible after-roll ability before you confirm.</p>
 <p><b>Light wins</b> · Choose one step in either direction. A voluntary descent can stop on an empty space.</p>
 <p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Precipice.</p>
 <p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
 <details><summary>Guides and cooperation</summary>
 <p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
+<p>Communion lets you give or exchange across any distance before rolling. The Shepherd can send another Guide anywhere before or after rolling. You may give or exchange the Shepherd through Share Guides. Isolation blocks sharing and the Martyr. Equilibrium ignores Celestials. You cannot share during a threshold roll.</p>
 <p>Use each Guide once per turn at its stated time. Your companion stays with you. The Guardian and Martyr can intervene on another turn. The Guardian may catch another traveler on the first empty Dark landing after counting movement bonuses. Transfers and the Martyr require the owner’s consent. Transcendence lets you use the Guide here without taking it or changing Lost status. Abilities that require giving away the watching Guide cannot be used. The Hermit’s protection lasts all turn even when borrowed. Before rolling or at turn end, you may swap a companion with the Guide on your Light or Dark location as often as you like. This keeps the location guarded and uses no ability. The Hermitage prevents receiving a Guide.</p></details>
 <details><summary>Travel and discovery</summary>
 <p>On arrival at any Dark location, take the waiting Guide, leave it, or swap one companion for it, even with a full hand. You can climb out through empty Dark locations. Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.</p>

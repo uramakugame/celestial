@@ -505,10 +505,11 @@ function guideReason(k, owner) {
       ? 'Declare one Guide at the ' + pathName(13) + ' before rolling.'
       : 'Only your declared Guide can act at the ' + pathName(13) + '.';
   if (k === 3) return 'Catch another player falling through an empty Dark location.';
-  if (k === 4 && s.phase === 'before')
-    return active(6)
-      ? 'Isolation prevents transfers.'
-      : 'No one else has room or permission to receive a Guide.';
+  if (k === 4 && ['before', 'after'].includes(s.phase)) {
+    if (active(6)) return 'Isolation prevents sharing.';
+    if (!hand().some((g) => g !== 4)) return 'The Shepherd needs another Guide to send.';
+    return 'No one else has room or permission to receive a Guide.';
+  }
   if (k === 8 && s.phase === 'before') return 'Reveal two ordinary Paths on the same side first.';
   if (k === 7 && s.phase === 'after')
     return 'The extra step offers no new legal destination on this roll.';
@@ -517,26 +518,22 @@ function guideReason(k, owner) {
 function share(shepherd = false) {
   dlgActions = [];
   const giveButtons = [],
-    takeButtons = [],
-    swaps = [];
+    exchanges = [];
   for (const [i, g, h] of transfers(shepherd)) {
     const player = esc(who(i));
     const option = (label) =>
       button(label, () => changeState(() => give(i, g, h, shepherd)), 'choice', true);
     if (h === null) giveButtons.push(option('Give ' + gname(g) + ' to ' + player));
-    else if (g === null) takeButtons.push(option('Take ' + gname(h) + ' from ' + player));
-    else swaps.push(option('Swap your ' + gname(g) + ' for ' + player + '’s ' + gname(h)));
+    else exchanges.push(option('Exchange your ' + gname(g) + ' for ' + player + '’s ' + gname(h)));
   }
-  const group = (name, buttons) =>
-    buttons.length
-      ? '<section aria-label="' + name + '"><h3>' + name + '</h3>' + join(buttons) + '</section>'
-      : '';
-  const choices = group('Give', giveButtons) + group('Take', takeButtons);
-  const exchange = swaps.length
+  const choices = giveButtons.length
+    ? '<section aria-label="Give">' + join(giveButtons) + '</section>'
+    : '';
+  const exchange = exchanges.length
     ? '<details' +
       (choices ? '' : ' open') +
-      '><summary>Swap Guides</summary>' +
-      join(swaps) +
+      '><summary>Exchange Guides</summary>' +
+      join(exchanges) +
       '</details>'
     : '';
   pop(
@@ -545,12 +542,12 @@ function share(shepherd = false) {
       esc(who()) +
       '</b> · ' +
       (shepherd
-        ? 'Give one of your Guides to another player anywhere on the Path.'
-        : 'Both players must agree. Each player can carry two Guides.') +
+        ? guides[4][2]
+        : 'Offer one of your Guides. Both players must agree.') +
       '</p><div class="share-options">' +
       choices +
-      '</div>' +
-      exchange,
+      exchange +
+      '</div>',
   );
 }
 function seat(p, i) {

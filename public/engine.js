@@ -395,34 +395,38 @@ function swap(x, y) {
   log('The Architect exchanged ' + loc(x) + ' and ' + loc(y) + '.');
 }
 function transfers(shepherd = false) {
-  let a = [];
+  const a = [];
   if (s.test || active(6)) return a;
   if (shepherd ? !permit(4) || !['before', 'after'].includes(s.phase) : s.phase !== 'before') return a;
+  const anywhere = shepherd || active(11);
+  const offered = shepherd ? hand().filter((g) => g !== 4) : hand();
+  const canExchange = !shepherd && allowsReceiving(s.a);
   s.p.forEach((p, i) => {
-    if (i === s.a || (!shepherd && !active(11) && p.x !== here())) return;
-    if (recipient(i)) for (let g of hand()) a.push([i, g, null]);
-    if (shepherd) return;
-    if (recipient(s.a)) for (let g of p.h) a.push([i, null, g]);
-    if (allowsReceiving(s.a) && allowsReceiving(i))
-      for (let g of hand()) for (let h of p.h) a.push([i, g, h]);
+    if (i === s.a || (!anywhere && p.x !== here())) return;
+    // Every choice starts with a Guide the active player offers.
+    if (recipient(i)) for (const g of offered) a.push([i, g, null]);
+    if (canExchange && allowsReceiving(i))
+      for (const g of offered) for (const h of p.h) a.push([i, g, h]);
   });
   return a;
 }
-function give(i, g, h, shepherd = false) {
+function give(i, g, h = null, shepherd = false) {
   if (
     !transfers(shepherd).some(([player, out, incoming]) => player === i && out === g && incoming === h)
   )
     return;
   if (shepherd) spend(4);
-  function send(a, b, k) {
-    if (k === null) return;
-    const u = s.p[a].h;
-    u.splice(u.indexOf(k), 1);
-    s.p[b].h.push(k);
-    log(who(a) + ' gives the ' + gname(k) + ' to ' + who(b) + '.');
+  const mine = hand(),
+    theirs = s.p[i].h;
+  if (h === null) {
+    mine.splice(mine.indexOf(g), 1);
+    theirs.push(g);
+    log(who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.');
+  } else {
+    mine[mine.indexOf(g)] = h;
+    theirs[theirs.indexOf(h)] = g;
+    log(who() + ' exchanges the ' + gname(g) + ' for ' + who(i) + '’s ' + gname(h) + '.');
   }
-  send(s.a, i, g);
-  send(i, s.a, h);
   if (s.declared !== null && s.declared >= 0 && !hand().includes(s.declared)) s.declared = null;
 }
 function bonuses(d) {

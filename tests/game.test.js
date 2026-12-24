@@ -415,28 +415,34 @@ test('Transcendence grants the Hermit while Lost and protection persists', () =>
     assert.equal(result(), 'Dark');
     assert.equal(s.slot[-1], 6);
   }));
-test('Give and Take work before rolling on the same space, in either direction', () =>
+test('Only the active player can offer a Guide before rolling on the same space', () =>
   check(() => {
     for (const tile of [-1, 1, 8]) {
       stage({ tile });
       s.p[1].x = here();
       s.p[2].x = here() + 1;
       s.p[3].x = here() + 2;
-      assert.equal(transfers().length, 3);
-      assert.ok(transfers().every(([i]) => i === 1));
+      assert.equal(transfers().length, 2);
+      assert.ok(transfers().every(([i, g]) => i === 1 && g === 2));
+      give(1, null, 5);
       give(2, 2, null);
       assert.equal(hand().join(), '2');
       give(1, 2, null);
       assert.equal(hand().length, 0);
       assert.equal(s.p[1].h.join(), '5,2');
+      assert.equal(transfers().length, 0);
       give(1, null, 5);
-      assert.equal(hand().join(), '5');
-      assert.equal(s.p[1].h.join(), '2');
+      assert.equal(hand().length, 0);
+      s.a = 1;
+      begin();
+      give(0, 5);
+      assert.equal(s.p[0].h.join(), '5');
+      assert.equal(hand().join(), '2');
       assert.equal(s.used, null);
       roll([3, 4]);
       assert.equal(transfers().length, 0);
-      give(1, null, 2);
-      assert.equal(hand().join(), '5');
+      give(0, 2);
+      assert.equal(hand().join(), '2');
     }
   }));
 test('Communion allows distant sharing, Isolation blocks it and Equilibrium ignores both', () =>
@@ -458,7 +464,7 @@ test('Communion allows distant sharing, Isolation blocks it and Equilibrium igno
       assert.equal(transfers().length, 0);
     }
   }));
-test('A full hand can swap but cannot take, and an exchange conserves Guides', () =>
+test('Full hands can exchange one for one without giving or taking unilaterally', () =>
   check(() => {
     stage({ tile: 8, h: [0, 1] });
     s.p[1].h = [5, 7];
@@ -467,8 +473,54 @@ test('A full hand can swap but cannot take, and an exchange conserves Guides', (
     give(1, null, 7);
     assert.equal(hand().join(), '0,1');
     give(1, 0, 7);
-    assert.equal(hand().join(), '1,7');
+    assert.equal(hand().join(), '7,1');
     assert.equal(s.p[1].h.join(), '5,0');
+  }));
+test('Normal sharing and Communion can give or exchange the Shepherd, even as a sole Guide', () =>
+  check(() => {
+    for (const celestial of [-1, 11]) {
+      stage({ tile: 1, h: [4], celestial });
+      if (celestial < 0) s.p[1].x = here();
+      assert.ok(!canUse(4));
+      give(1, 4, 5);
+      assert.equal(hand().join(), '5');
+      assert.equal(s.p[1].h.join(), '4');
+      give(1, 5, 4);
+      give(1, 4);
+      assert.equal(hand().length, 0);
+      assert.equal(s.p[1].h.join(), '5,4');
+      assert.ok(!usedGuide(4));
+      assert.equal(transfers().length, 0);
+      give(1, null, 4);
+      assert.equal(hand().length, 0);
+    }
+  }));
+test('The Shepherd ability only sends another carried Guide, before or after rolling', () =>
+  check(() => {
+    for (const after of [false, true]) {
+      stage({ tile: 1, h: [4, 0] });
+      if (after) roll([1, 5]);
+      assert.ok(canUse(4));
+      assert.equal(transfers(true).length, 3);
+      assert.ok(transfers(true).every(([, g, h]) => g === 0 && h === null));
+      give(1, 4, null, true);
+      give(1, 0, 5, true);
+      assert.equal(hand().join(), '4,0');
+      assert.ok(!usedGuide(4));
+      give(1, 0, null, true);
+      assert.equal(hand().join(), '4');
+      assert.equal(s.p[1].h.join(), '5,0');
+      assert.ok(usedGuide(4));
+    }
+  }));
+test('Transcendence lets a watching Shepherd send a carried Guide and leaves the watcher in place', () =>
+  check(() => {
+    stage({ tile: 1, h: [2], celestial: 10 });
+    s.slot[-1] = 4;
+    give(1, 2, null, true);
+    assert.equal(hand().length, 0);
+    assert.equal(s.slot[-1], 4);
+    assert.equal(s.p[1].h.join(), '5,2');
   }));
 test('The Hermitage prevents receiving, and the Shepherd can give once across locations', () =>
   check(() => {
@@ -502,7 +554,7 @@ test('The Hermit can waive the Hermitage for its owner before a swap', () =>
     s.hermit = true;
     s.ignored = true;
     assert.ok(canReplaceWatcher());
-    assert.ok(transfers().every(([, g]) => g === null));
+    assert.equal(transfers().length, 0);
     replaceWatcher(6);
     assert.equal(hand()[0], 8);
     assert.equal(s.slot[1], 6);

@@ -671,20 +671,10 @@ dialog .choice {
   text-align: left;
   margin-bottom: 0.4em;
 }
-.share-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
-  gap: 0.8em;
-}
-.share-options h3 {
-  margin: 0 0 0.45em;
-  color: var(--gold);
-}
-.share-options + details[open] summary {
+.share-options details[open] summary {
   margin-bottom: 0.6em;
 }
-.share-options .choice,
-.share-options + details .choice {
+.share-options .choice {
   overflow-wrap: anywhere;
 }
 dialog label {
