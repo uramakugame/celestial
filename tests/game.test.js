@@ -296,6 +296,40 @@ test('Wanderer, Sunrise Pass and Duality stack while preserving the shortest equ
     assert.equal(up.map((r) => r.x).join(), '-1,0,1,2');
     assert.equal(up.map((r) => r.w).join(), 'false,false,false,true');
   }));
+test('Wanderer can descend by choice on Light wins but never adds a step on Dark wins', () =>
+  check(() => {
+    stage({ tile: Path.EchoCave, h: [Guide.Wanderer] });
+    s.slot[-2] = Guide.Seer;
+    s.slot[-3] = Guide.Weaver;
+    roll([1, 5]);
+    assert.deepEqual(routes().map((r) => r.x), [-2]);
+    assert.ok(!canUse(Guide.Wanderer));
+    move(-3, true, 2);
+    assert.equal(here(), -1);
+    assert.equal(s.phase, 'after');
+    delete s.slot[-2];
+    assert.deepEqual(routes().map((r) => [r.x, r.fall, r.w]), [[-3, true, false]]);
+    resetSpread(Sky.Reversal);
+    assert.equal(result(), 'Light');
+    assert.ok(canUse(Guide.Wanderer));
+    move(-3, true, 2);
+    assert.equal(here(), -3);
+    assert.ok(usedGuide(Guide.Wanderer));
+    assert.equal(s.stats.falls, 0);
+  }));
+test('A watching Wanderer does not change a forced descent or a Lost tie', () =>
+  check(() => {
+    stage({ tile: Path.GlassRidge, x: 4, h: [], celestial: Sky.Transcendence });
+    s.slot[4] = Guide.Wanderer;
+    s.slot[2] = Guide.Seer;
+    s.slot[1] = Guide.Weaver;
+    roll([3, 3]);
+    assert.equal(result(), 'Dark');
+    assert.deepEqual(routes().map((r) => r.x), [2]);
+    s.revealed.push(Sky.Undertow);
+    assert.deepEqual(routes().map((r) => r.x), [1]);
+    assert.ok(!canUse(Guide.Wanderer));
+  }));
 test('Nine unique Guides stay in play after a full-hand swap and catch', () =>
   check(() => {
     fresh(['One', 'Two']);
@@ -755,7 +789,7 @@ test('Guardian decisions keep distinct catches and count only completed long fal
   check(() => {
     for (const accept of [true, false])
       for (const steps of [1, 2]) {
-        stage({ tile: 1, h: [7] });
+        stage({ tile: Path.EchoCave, h: [Guide.Wanderer], celestial: Sky.Duality });
         s.slot[-4] = 2;
         s.p[1].h = [3];
         roll([2, 4]);
@@ -763,16 +797,16 @@ test('Guardian decisions keep distinct catches and count only completed long fal
           routes().map((r) => r.catchAt),
           [-2, -3],
         );
-        move(-4, steps === 2, steps);
+        move(-4, false, steps);
         assert.equal(s.catchAt, -1 - steps);
         assert.equal(s.stats.falls, 0);
         if (accept) catchFall();
         else land();
         assert.equal(here(), accept ? -1 - steps : -4);
         assert.equal(s.stats.falls, accept ? 0 : 1);
-        assert.equal(usedGuide(7), steps === 2);
+        assert.ok(!usedGuide(Guide.Wanderer));
       }
-    stage({ tile: 1, h: [7] });
+    stage({ tile: Path.EchoCave, h: [Guide.Wanderer], celestial: Sky.Duality });
     s.slot[-4] = 2;
     roll([1, 5]);
     assert.equal(routes().length, 1);
@@ -878,6 +912,28 @@ test('Stored journeys preserve nine Guides and migrate previous roll and protect
     assert.match(old.rollNotes[0], /^The Narrow Gate/);
   }));
 
+test('An interrupted Dark Wanderer rescue resumes at the original dice, other rescues stay open', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(4);
+    s.slot[3] = Guide.Alchemist;
+    me().h = [Guide.Wanderer];
+    me().x = -1;
+    s.slot[-4] = s.slot[-3];
+    delete s.slot[-3];
+    begin();
+    roll([2, 5]);
+    move(-4);
+    assert.equal(decodeSave(JSON.stringify(s)).phase, 'catch');
+    s.catchAt = -3;
+    s.pending = { ...s.pending, catchAt: -3, steps: 2, w: true, effects: ['Wanderer'] };
+    s = decodeSave(JSON.stringify(s));
+    assert.equal(s.phase, 'after');
+    assert.deepEqual(s.dice, [2, 5]);
+    assert.deepEqual([s.to, s.catchAt, s.pending], [null, null, null]);
+    assert.deepEqual(routes().map((r) => r.catchAt), [-2]);
+  }));
 test('Every practice deal has nine unique Guides and eight unique Paths for all player counts', () =>
   check(() => {
     practiceAction = (fn) => fn();

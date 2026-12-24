@@ -278,7 +278,7 @@ def exercise(page):
     click("Return to journey")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
 
-    # One destination with two distinct possible catches. Make both playable.
+    # A Dark win forces the Wanderer to fall. Duality separately allows a second catch.
     preset("Guardian · rescue")
     page.evaluate("""() => {
         s.p[0].h=[7];s.slot[3]=1;
@@ -286,11 +286,19 @@ def exercise(page):
         me().x=-1;s.seen[-1]=true;begin();roll([2,5]);render()
     }""")
     assert choices() == [-4]
+    state("!canUse(Guide.Wanderer) && !document.querySelector('.tile.wanderer')")
+    page.locator(".seat.active .gCard").filter(has_text="Wanderer").click()
+    assert "The Wanderer needs a Light win." in page.locator("dialog").inner_text()
+    click("Close")
     move(-4)
-    click("Catch at Dark III · Wanderer")
+    state("s.phase==='catch' && s.catchAt===-2 && !s.pending.w")
+    click("↶ Undo")
+    page.evaluate("() => {overrideSky(Sky.Duality);render()}")
+    move(-4)
+    click("Catch at Dark III · Duality")
     state("s.phase==='catch' && s.catchAt===-3 && !usedGuide(7)")
     click("Place Guardian")
-    state("here()===-3 && usedGuide(7) && !s.stats.falls")
+    state("here()===-3 && !usedGuide(7) && !s.stats.falls")
 
     # A threshold landing is separate from the next player's turn and the test.
     def rotate():

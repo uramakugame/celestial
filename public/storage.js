@@ -94,6 +94,11 @@ function decodeSave(raw) {
   state.declared ??= null;
   state.used ??= null;
   if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
+  if (phase === 'catch' && state.pending?.w) {
+    // An older save could be waiting for a rescue after a Dark Wanderer move.
+    state.phase = 'after';
+    state.to = state.catchAt = state.pending = null;
+  }
   if (
     phase === 'offer' &&
     !p[a].h.length &&

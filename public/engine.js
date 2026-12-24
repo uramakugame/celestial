@@ -537,10 +537,10 @@ function give(i, g, shepherd = false) {
   log(message);
   if (s.phase === 'done') s.done = message;
 }
-function bonuses(d) {
+function bonuses(d, outcome) {
   const forced = [],
     optional = [];
-  if (result() === 'Dark') {
+  if (outcome === 'Dark') {
     if (path() === Path.GlassRidge) forced.push(pathName(Path.GlassRidge));
     if (active(Sky.Undertow)) forced.push(skyname(Sky.Undertow));
   } else if (d === 1) {
@@ -548,7 +548,7 @@ function bonuses(d) {
     if (active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
   }
   if (active(Sky.Duality)) optional.push(skyname(Sky.Duality));
-  if (permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
+  if (outcome === 'Light' && permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
   return { forced, optional };
 }
 function routes() {
@@ -557,7 +557,7 @@ function routes() {
     a = [];
   if (!['Light', 'Dark'].includes(r)) return a;
   for (let d of r === 'Light' ? [1, -1] : [-1]) {
-    const { forced, optional } = bonuses(d);
+    const { forced, optional } = bonuses(d, r);
     function add(effects, soft = false) {
       const n = 1 + effects.length,
         x = target(d, n, soft),

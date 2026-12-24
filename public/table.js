@@ -587,8 +587,10 @@ function guideReason(k, owner) {
     return 'No one else has room or permission to receive a Guide.';
   }
   if (k === 8 && s.phase === 'before') return 'Reveal two ordinary Paths on the same side first.';
-  if (k === 7 && s.phase === 'after')
+  if (k === Guide.Wanderer && s.phase === 'after') {
+    if (result() !== 'Light') return 'The Wanderer needs a Light win.';
     return 'The extra step offers no new legal destination on this roll.';
+  }
   return guides[k][1] + ' only.';
 }
 function share(shepherd = false) {

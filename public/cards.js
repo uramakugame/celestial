@@ -56,8 +56,8 @@ const guides = [
   ['Fool', 'Passive', 'Ignore all Path and Celestial effects, even those that help you.'],
   [
     'Wanderer',
-    'After rolling',
-    'You may add 1 step to your move. Stacks with Path and Celestial effects.',
+    'On a Light win',
+    'You may add 1 step in either direction. Stacks with Path and Celestial effects.',
   ],
   ['Architect', 'Before rolling', 'Swap two revealed Paths on the same side.'],
 ];
