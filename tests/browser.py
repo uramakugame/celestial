@@ -36,10 +36,10 @@ def exercise(page):
     state("s.revealed.length===1 && s.revealed[0]===s.spread[4] && s.phase==='before'")
     hand = page.evaluate("s.p.map(p=>p.h[0])")
     click("Share Guides")
-    give = page.locator('dialog section[aria-label="Give"] button')
+    give = page.locator("dialog .choice")
     assert give.count() == 3
-    assert page.locator("dialog .choice").count() == 6
-    assert "Take" not in page.locator("dialog").text_content()
+    assert all(label.startswith("Give ") for label in give.all_text_contents())
+    assert page.locator("dialog details").count() == 0
     for index in range(3):
         assert give.nth(index).inner_text().endswith(" to Player " + str(index+2))
     give.first.click()
@@ -47,14 +47,7 @@ def exercise(page):
     state("!hand().length && !transfers().length")
     assert page.get_by_role("button", name="Share Guides").count() == 0
     click("↶ Undo")
-    click("Share Guides")
-    page.locator("dialog summary").click()
-    exchange = page.locator("dialog details .choice")
-    assert exchange.count() == 3
-    exchange.last.click()
-    assert page.evaluate("s.p[0].h") == [hand[3]]
-    assert page.evaluate("s.p[3].h") == [hand[0]]
-    click("↶ Undo")
+    assert page.evaluate("s.p.map(p=>p.h[0])") == hand
     click("Cards")
     for tab, count in [("Guides", 9), ("Dark Paths", 8), ("Light Paths", 8), ("Celestials", 12)]:
         page.get_by_role("tab", name=tab).click()
@@ -67,15 +60,17 @@ def exercise(page):
     state("s.phase === 'done' && here() === s.p[1].x")
     click("Share Guides")
     assert give.all_text_contents() == ["Give Shepherd to Player 2"]
+    assert page.locator("dialog details").count() == 0
     click("Give Shepherd to Player 2")
     state("s.a === 0 && s.phase === 'done' && !hand().length && s.p[1].h.join() === '0,4'")
     click("↶ Undo")
-    click("Share Guides")
-    page.locator("dialog summary").click()
-    click("Exchange your Shepherd for Player 2’s Seer")
-    state("hand().join() === '0' && s.p[1].h.join() === '4' && s.slot[1] === 2")
+    state("hand().join() === '4' && s.p[1].h.join() === '0' && s.slot[1] === 2")
     click("End turn · Next up: Player 2 →")
-    state("s.a === 1 && s.phase === 'before' && hand().join() === '4'")
+    state("s.a === 1 && s.phase === 'before' && hand().join() === '0'")
+    click("Share Guides")
+    assert give.all_text_contents() == ["Give Seer to Player 1"]
+    click("Give Seer to Player 1")
+    state("!hand().length && s.p[0].h.join() === '4,0' && s.slot[1] === 2")
     preset("Stack up to four steps")
     click("Use Shepherd")
     gifts = page.locator("dialog .choice").all_text_contents()

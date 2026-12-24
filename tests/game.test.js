@@ -422,12 +422,13 @@ test('Only the active player can offer a Guide before rolling on the same space'
       s.p[1].x = here();
       s.p[2].x = here() + 1;
       s.p[3].x = here() + 2;
-      assert.equal(transfers().length, 2);
-      assert.ok(transfers().every(([i, g]) => i === 1 && g === 2));
+      assert.deepEqual(transfers(), [[1, 2]]);
       give(1, null, 5);
-      give(2, 2, null);
+      give(1, 2, 5);
+      give(2, 2);
       assert.equal(hand().join(), '2');
-      give(1, 2, null);
+      assert.equal(s.p[1].h.join(), '5');
+      give(1, 2);
       assert.equal(hand().length, 0);
       assert.equal(s.p[1].h.join(), '5,2');
       assert.equal(transfers().length, 0);
@@ -458,18 +459,16 @@ test('End-of-turn sharing follows the destination and keeps the active turn open
     assert.equal(s.phase, 'offer');
     assert.equal(transfers().length, 0);
     offer(s.a, 2);
-    assert.equal(transfers().length, 2);
-    assert.ok(transfers().every(([i, g]) => i === 1 && g === 4));
+    assert.deepEqual(transfers(), [[1, 4]]);
     assert.equal(transfers(true).length, 0);
     give(2, 4);
     give(1, null, 5);
-    assert.equal(hand().join(), '4');
     give(1, 4, 5);
-    assert.equal(hand().join(), '5');
-    assert.equal(s.p[1].h.join(), '4');
-    give(1, 5);
+    assert.equal(hand().join(), '4');
+    assert.equal(s.p[1].h.join(), '5');
+    give(1, 4);
     assert.equal(hand().length, 0);
-    assert.equal(s.p[1].h.join(), '4,5');
+    assert.equal(s.p[1].h.join(), '5,4');
     assert.equal(s.slot[2], 2);
     assert.equal(s.a, 0);
     assert.equal(s.phase, 'done');
@@ -528,31 +527,37 @@ test('Communion allows distant sharing, Isolation blocks it and Equilibrium igno
       assert.equal(transfers().length, 0);
     }
   }));
-test('Full hands can exchange one for one without giving or taking unilaterally', () =>
+test('A full recipient cannot receive, trade or have a Guide taken in either sharing window', () =>
   check(() => {
-    stage({ tile: 8, h: [0, 1] });
-    s.p[1].h = [5, 7];
+    stage({ tile: 8, h: [4, 1] });
+    s.p[1].h = [0, 7];
     s.p[1].x = here();
-    assert.equal(transfers().length, 4);
-    give(1, null, 7);
-    assert.equal(hand().join(), '0,1');
-    give(1, 0, 7);
-    assert.equal(hand().join(), '7,1');
-    assert.equal(s.p[1].h.join(), '5,0');
+    for (const phase of ['before', 'done']) {
+      s.phase = phase;
+      assert.equal(transfers().length, 0);
+      assert.ok(!transfers(true).some(([i]) => i === 1));
+      give(1, 1);
+      give(1, 1, true);
+      give(1, null, 7);
+      give(1, 1, 0);
+      assert.deepEqual(hand(), [4, 1]);
+      assert.deepEqual(s.p[1].h, [0, 7]);
+      assert.ok(!usedGuide(4));
+    }
   }));
-test('Normal sharing and Communion can give or exchange the Shepherd, even as a sole Guide', () =>
+test('Normal sharing and Communion can give the Shepherd but cannot exchange it', () =>
   check(() => {
     for (const celestial of [-1, 11]) {
       stage({ tile: 1, h: [4], celestial });
       if (celestial < 0) s.p[1].x = here();
       assert.ok(!canUse(4));
-      give(1, 4, 5);
-      assert.equal(hand().join(), '5');
-      assert.equal(s.p[1].h.join(), '4');
-      give(1, 5, 4);
+      s.p[1].h = [0];
+      give(1, 4, 0);
+      assert.deepEqual(hand(), [4]);
+      assert.deepEqual(s.p[1].h, [0]);
       give(1, 4);
       assert.equal(hand().length, 0);
-      assert.equal(s.p[1].h.join(), '5,4');
+      assert.deepEqual(s.p[1].h, [0, 4]);
       assert.ok(!usedGuide(4));
       assert.equal(transfers().length, 0);
       give(1, null, 4);
@@ -566,12 +571,12 @@ test('The Shepherd ability only sends another carried Guide, before or after rol
       if (after) roll([1, 5]);
       assert.ok(canUse(4));
       assert.equal(transfers(true).length, 3);
-      assert.ok(transfers(true).every(([, g, h]) => g === 0 && h === null));
-      give(1, 4, null, true);
+      assert.deepEqual(transfers(true), [[1, 0], [2, 0], [3, 0]]);
+      give(1, 4, true);
       give(1, 0, 5, true);
       assert.equal(hand().join(), '4,0');
       assert.ok(!usedGuide(4));
-      give(1, 0, null, true);
+      give(1, 0, true);
       assert.equal(hand().join(), '4');
       assert.equal(s.p[1].h.join(), '5,0');
       assert.ok(usedGuide(4));
@@ -581,7 +586,7 @@ test('Transcendence lets a watching Shepherd send a carried Guide and leaves the
   check(() => {
     stage({ tile: 1, h: [2], celestial: 10 });
     s.slot[-1] = 4;
-    give(1, 2, null, true);
+    give(1, 2, true);
     assert.equal(hand().length, 0);
     assert.equal(s.slot[-1], 4);
     assert.equal(s.p[1].h.join(), '5,2');
@@ -593,7 +598,7 @@ test('The Hermitage prevents receiving, and the Shepherd can give once across lo
     assert.equal(transfers().length, 0);
     assert.ok(transfers(true).every(([i]) => i !== 1));
     roll([5, 3]);
-    give(2, 0, null, true);
+    give(2, 0, true);
     assert.equal(s.p[2].h.join(), '0');
     assert.equal(transfers(true).length, 0);
   }));

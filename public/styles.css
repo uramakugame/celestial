@@ -670,11 +670,6 @@ dialog .choice {
   width: 100%;
   text-align: left;
   margin-bottom: 0.4em;
-}
-.share-options details[open] summary {
-  margin-bottom: 0.6em;
-}
-.share-options .choice {
   overflow-wrap: anywhere;
 }
 dialog label {

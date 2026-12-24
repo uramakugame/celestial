@@ -516,38 +516,14 @@ function guideReason(k, owner) {
   return guides[k][1] + ' only.';
 }
 function share(shepherd = false) {
-  dlgActions = [];
-  const giveButtons = [],
-    exchanges = [];
-  for (const [i, g, h] of transfers(shepherd)) {
-    const player = esc(who(i));
-    const option = (label) =>
-      button(label, () => changeState(() => give(i, g, h, shepherd)), 'choice', true);
-    if (h === null) giveButtons.push(option('Give ' + gname(g) + ' to ' + player));
-    else exchanges.push(option('Exchange your ' + gname(g) + ' for ' + player + '’s ' + gname(h)));
-  }
-  const choices = giveButtons.length
-    ? '<section aria-label="Give">' + join(giveButtons) + '</section>'
-    : '';
-  const exchange = exchanges.length
-    ? '<details' +
-      (choices ? '' : ' open') +
-      '><summary>Exchange Guides</summary>' +
-      join(exchanges) +
-      '</details>'
-    : '';
-  pop(
+  choose(
     shepherd ? 'The Shepherd' : 'Share Guides',
-    '<p><b>' +
-      esc(who()) +
-      '</b> · ' +
-      (shepherd
-        ? guides[4][2]
-        : 'Offer one of your Guides. Both players must agree.') +
-      '</p><div class="share-options">' +
-      choices +
-      exchange +
-      '</div>',
+    '<b>' + esc(who()) + '</b> · ' +
+      (shepherd ? guides[4][2] : 'Offer one of your Guides. Both players must agree.'),
+    transfers(shepherd).map(([i, g]) => [
+      'Give ' + gname(g) + ' to ' + esc(who(i)),
+      () => changeState(() => give(i, g, shepherd)),
+    ]),
   );
 }
 function seat(p, i) {

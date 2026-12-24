@@ -26,7 +26,7 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Oppression · Light 6** shows one mandatory reroll. A second 6 stands when Oppression acts alone.
 - **The Narrow Gate + Oppression** starts at Light 6 and Dark 4. The Gate rerolls Light to 6, then Oppression rerolls it to 2. Each card acts once. Keep the third Light face even if it is a 6. Optional dice abilities come afterward.
 - **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6.
-- **Meet on Light I** lets Player 1 move one step into Light to meet Player 2. Choose **Share Guides** to give the Shepherd or exchange it for the Seer before ending the turn.
+- **Meet on Light I** lets Player 1 move one step into Light to meet Player 2. Choose **Share Guides** to give the Shepherd before ending the turn. Player 2 keeps the Seer.
 - **Sunless Court · blocked sky** shows why a visible Celestial can be inactive for one turn.
 - **The Crossroads · Lost** lets a player without a Guide reroll both dice.
 
@@ -35,9 +35,9 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-Before rolling and again after resolving the turn, the active player may offer a Guide to someone on the same space, including Equilibrium. Finish any landing choices first. By agreement, players may give a Guide to someone with room or exchange one Guide each, even with full hands. A Lost player can receive a gift on someone else's turn.
+Before rolling and again after resolving the turn, the active player may offer a Guide to someone on the same space, including Equilibrium. Finish any landing choices first. Only the active player can give. Both players must agree and the recipient needs a free slot. A Lost player can receive a gift on someone else's turn.
 
-Communion extends gifts and exchanges across any distance before rolling. You can give or exchange the Shepherd through normal sharing, including Communion. The Shepherd's own ability sends a different Guide anywhere before rolling or while deciding the roll. Isolation blocks sharing. Equilibrium suspends all Celestial effects.
+Communion extends gifts across any distance before rolling. You can give the Shepherd through normal sharing, including Communion. The Shepherd's own ability sends a different Guide anywhere before rolling or while deciding the roll. Isolation blocks sharing. Equilibrium suspends all Celestial effects.
 
 Each Guide is usable once per turn at its stated time. Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
 

@@ -403,37 +403,23 @@ function transfers(shepherd = false) {
   // Communion extends the pre-roll window only. At turn end, meet in person.
   const anywhere = shepherd || (s.phase === 'before' && active(11));
   const offered = shepherd ? hand().filter((g) => g !== 4) : hand();
-  const canExchange = !shepherd && allowsReceiving(s.a);
   s.p.forEach((p, i) => {
-    if (i === s.a || (!anywhere && p.x !== here())) return;
-    // Every choice starts with a Guide the active player offers.
-    if (recipient(i)) for (const g of offered) a.push([i, g, null]);
-    if (canExchange && allowsReceiving(i))
-      for (const g of offered) for (const h of p.h) a.push([i, g, h]);
+    if (i === s.a || (!anywhere && p.x !== here()) || !recipient(i)) return;
+    for (const g of offered) a.push([i, g]);
   });
   return a;
 }
-function give(i, g, h = null, shepherd = false) {
-  if (
-    !transfers(shepherd).some(([player, out, incoming]) => player === i && out === g && incoming === h)
-  )
-    return;
+function give(i, g, shepherd = false) {
+  // Reject old exchange requests, including a Guide ID of zero.
+  if (typeof shepherd !== 'boolean') return;
+  if (!transfers(shepherd).some(([player, guide]) => player === i && guide === g)) return;
   if (shepherd) spend(4);
-  const mine = hand(),
-    theirs = s.p[i].h;
-  let message;
-  if (h === null) {
-    mine.splice(mine.indexOf(g), 1);
-    theirs.push(g);
-    message = who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.';
-  } else {
-    mine[mine.indexOf(g)] = h;
-    theirs[theirs.indexOf(h)] = g;
-    message = who() + ' exchanges the ' + gname(g) + ' for ' + who(i) + '’s ' + gname(h) + '.';
-  }
+  hand().splice(hand().indexOf(g), 1);
+  s.p[i].h.push(g);
+  const message = who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.';
   log(message);
   if (s.phase === 'done') s.done = message;
-  if (s.declared !== null && s.declared >= 0 && !hand().includes(s.declared)) s.declared = null;
+  if (s.declared === g) s.declared = null;
 }
 function bonuses(d) {
   const forced = [],
