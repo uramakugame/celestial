@@ -13,7 +13,11 @@ const nums = arr(11, (i) => i - 5),
 const loc = (x) =>
   x === 0
     ? 'Equilibrium'
-    : (x > 0 ? 'Light' : 'Dark') + ' ' + (Math.abs(x) == 5 ? 'Threshold' : roman[Math.abs(x)]);
+    : x === 5
+      ? 'the Summit'
+      : x === -5
+        ? 'the Precipice'
+        : (x > 0 ? 'Light ' : 'Dark ') + roman[Math.abs(x)];
 const gname = (g) => guides[g][0],
   skyname = (k) => skies[k]?.[0] || 'Quiet Skies',
   alignment = (k) => (k < 0 ? 'Clear' : k < 4 ? 'Light' : k < 8 ? 'Dark' : 'Neutral');
@@ -47,8 +51,8 @@ function fresh(names) {
     seen: { 0: true, 5: true, '-5': true },
     log: [],
     sky: -1,
-    deck: mix(arr(12, (i) => i)),
-    discard: [],
+    spread: mix(arr(12, (i) => i)),
+    revealed: [],
     stats: { draws: 0, falls: 0, tests: 0 },
   };
   for (let i = 1; i <= 5; i++) s.slot[-i] = bag.pop();
@@ -57,7 +61,7 @@ function fresh(names) {
       .slice(0, 4)
       .forEach((k, i) => (s.map[d * (i + 1)] = k));
   begin();
-  drawSky();
+  s.phase = 'spread';
   log('The journey begins at Equilibrium.');
 }
 function begin(test = Math.abs(here()) === 5) {
@@ -65,7 +69,7 @@ function begin(test = Math.abs(here()) === 5) {
     test,
     phase: 'before',
     dice: null,
-    choices: null,
+    hermit: false,
     used: null,
     usedGuides: [],
     ignored: false,
@@ -82,29 +86,44 @@ function begin(test = Math.abs(here()) === 5) {
     log(who() + ' faces the ' + testName() + '.');
   }
 }
-function drawSky(clear = false) {
-  if (!clear && !s.deck.length) s.deck = mix(s.discard.splice(0));
-  if (s.sky >= 0) s.discard.push(s.sky);
-  s.sky = clear ? -1 : s.deck.pop();
-  if (!clear) s.stats.draws++;
-  log(clear ? 'Quiet Skies. The Celestial fades.' : skyname(s.sky) + ' now governs the journey.');
+function resetSpread(k = -1) {
+  s.spread = mix(arr(12, (i) => i));
+  s.revealed = k < 0 ? [] : [k];
+  s.sky = k;
+}
+function reveal(index) {
+  const k = s.spread[index];
+  if (s.phase !== 'spread' || k == null || s.revealed.includes(k)) return;
+  s.revealed.push(k);
+  s.sky = k;
+  s.stats.draws++;
+  const t = skyname(k) + ' · ' + skies[k][1];
+  if (s.rolled) done(t);
+  else {
+    s.phase = 'before';
+    log(t);
+  }
 }
 function path() {
-  if (s.test || s.ignored) return -1;
+  if (s.test || s.ignored || s.hermit) return -1;
   const k = at(s.origin) ?? -1;
-  return s.sky === 5 && k < 8 && k !== 4 ? -1 : k;
+  return s.revealed.includes(5) && k < 8 && k !== 4 ? -1 : k;
 }
-function sky() {
-  if (s.origin === 0) return -1;
-  if (s.test) return -1;
-  return (path() === 4 && s.sky >= 4 && s.sky < 8) || (path() === 14 && s.sky >= 0 && s.sky < 4)
-    ? -1
-    : s.sky;
+function active(k) {
+  if (s.origin === 0 || s.test || s.hermit || !s.revealed.includes(k)) return false;
+  if ((path() === 4 && alignment(k) === 'Dark') || (path() === 14 && alignment(k) === 'Light'))
+    return false;
+  if (k === 11 && active(6)) return false;
+  return true;
 }
-const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Despair Roll');
+function companions() {
+  const g = s.slot[here()];
+  return active(10) && g != null ? [...hand(), g] : hand();
+}
+const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
 function permit(k) {
   return (
-    hand().includes(k) &&
+    companions().includes(k) &&
     !usedGuide(k) &&
     path() !== 15 &&
     (path() !== 13 || s.declared === k) &&
@@ -131,7 +150,7 @@ function pair(dice, which = '') {
   if (d[0] === 6) {
     const causes = [];
     if (path() === 9) causes.push('Trial');
-    if (sky() === 7) causes.push('Oppression');
+    if (active(7)) causes.push('Oppression');
     if (causes.length) {
       d[0] = die();
       recordRoll(
@@ -145,22 +164,16 @@ function recordRoll(t) {
   s.rollNotes.push(t);
   log(t);
 }
-function roll(seer = false, forced = null) {
+function roll(forced = null) {
   if (s.phase !== 'before' && !(s.phase === 'after' && forced)) return;
-  if (seer && !permit(0)) return;
   s.rolled = true;
   s.rollNotes = [];
-  if (seer) {
-    spend(0);
-    s.choices = [pair(null, 'First pair · '), pair(null, 'Second pair · ')];
-    s.phase = 'choose';
-    log('The Seer saw ' + s.choices.map((d) => d.join(' / ')).join(' and ') + '.');
-  } else keep(pair(forced));
+  keep(pair(forced));
 }
 function keep(d) {
   s.rolled = true;
   s.dice = d;
-  s.choices = null;
+
   s.phase = 'after';
   log(who() + ' rolled Light ' + d[0] + ' and Dark ' + d[1] + '.');
 }
@@ -179,7 +192,8 @@ function diceActions() {
   }
   if (path() === 1) optional('Refuge', 1);
   if (path() === 7 && !hand().length) optional('Solace', 2);
-  if (sky() === 3 && s.dice[0] === 1) optional('Providence', 0);
+  if (active(3) && s.dice[0] === 1) optional('Providence', 0);
+  if (permit(0)) a.push({ source: 0, index: 2 });
   return a;
 }
 function change(source, index) {
@@ -197,29 +211,26 @@ function change(source, index) {
     name + ' · ' + ['Light', 'Dark', 'Both'][index] + ' ' + show(old) + ' → ' + show(s.dice) + note,
   );
 }
-function healerTargets() {
-  // The Healer reacts to finding a Guide after the movement action is complete.
-  if (
-    s.phase !== 'discover' ||
-    !hand().includes(3) ||
-    sky() === 6 ||
-    path() === 15 ||
-    (path() === 13 && s.declared !== 3)
-  )
-    return [];
-  return s.p.map((_, i) => i).filter((i) => i !== s.a && recipient(i));
+function guardianOwner() {
+  return s.p.findIndex((p, i) => i !== s.a && p.h.includes(3));
+}
+function catchFall() {
+  const i = guardianOwner();
+  if (s.phase !== 'catch' || i < 0) return;
+  s.p[i].h.splice(s.p[i].h.indexOf(3), 1);
+  s.to = s.catchAt;
+  s.slot[s.to] = 3;
+  s.known[s.to] = true;
+  log(who(i) + ' places the Guardian at ' + loc(s.to) + ' to catch ' + who() + '.');
+  land();
 }
 function canUse(k, owner = s.a) {
-  if (k === 3) return owner === s.a && healerTargets().length > 0;
+  if (k === 3) return s.phase === 'catch' && owner === guardianOwner();
   if (k === 5) return s.phase === 'offer' && owner === eligibleMartyr();
   if (owner !== s.a || !permit(k)) return false;
+  if (k === 4) return ['before', 'after'].includes(s.phase) && transfers(true).length > 0;
   if (s.phase === 'before')
-    return (
-      k === 0 ||
-      (k === 4 && transfers(true).length > 0) ||
-      (k === 6 && path() >= 0) ||
-      (k === 8 && swaps().length > 0)
-    );
+    return (k === 6 && (path() >= 0 || s.revealed.some(active))) || (k === 8 && swaps().length > 0);
   if (k === 7) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
   return diceActions().some((a) => a.source === k);
 }
@@ -228,9 +239,10 @@ function scores() {
 }
 function result() {
   let [l, d] = scores();
-  if (l !== d) return l > d !== (sky() === 9) ? 'Light' : 'Dark';
+  if (l !== d) return l > d !== active(9) ? 'Light' : 'Dark';
+  if (s.test) return hand().length ? 'Light' : 'Dark';
   if (path() === 11) return 'Dark';
-  if (!hand().length) return path() === 3 || sky() === 1 ? 'Light' : 'Dark';
+  if (!hand().length) return path() === 3 || active(1) ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
 }
 function done(t) {
@@ -239,18 +251,20 @@ function done(t) {
   log(t);
 }
 function settleTie() {
-  const quiet = result() === 'Quiet';
-  drawSky(quiet);
-  done(
-    (quiet ? 'Quiet Skies. No Celestial is active.' : skyname(s.sky) + ' · ' + skies[s.sky][1]) +
-      (s.test ? ' Stay here and try again next turn.' : ''),
-  );
+  if (s.phase !== 'after' || s.test) return;
+  if (result() === 'Quiet') {
+    resetSpread();
+    done('Quiet Skies. All twelve Celestials are shuffled face down.');
+  } else if (result() === 'Celestial') {
+    if (s.revealed.length === 12) done('All twelve Celestials remain active. Stay here.');
+    else s.phase = 'spread';
+  }
 }
 function resolveTest() {
   let r = result();
-  if (r === 'Quiet' || r === 'Celestial') return settleTie();
+
   if (here() > 0 === (r === 'Light')) {
-    s.end = here() > 0 ? 'Enlightenment' : 'Despair';
+    s.end = here() > 0 ? 'Enlightenment' : 'the Abyss';
     s.phase = 'end';
     log(who() + ' brought everyone to ' + s.end + '.');
   } else {
@@ -260,7 +274,7 @@ function resolveTest() {
   }
 }
 function eligibleMartyr() {
-  return sky() === 6 ? -1 : s.p.findIndex((p, i) => i !== s.a && p.h.includes(5));
+  return active(6) ? -1 : s.p.findIndex((p, i) => i !== s.a && p.h.includes(5));
 }
 function offers(x) {
   let list = hand().map((g) => [s.a, g]),
@@ -281,11 +295,18 @@ function barred(x) {
   if (x > 0 && !slot(x) && !offers(x).length) return 'A Guide must watch over ' + loc(x) + '.';
   return '';
 }
-function move(x, w = false) {
+function move(x, w = false, steps = 1) {
+  if (result() === 'Dark' && x > 0 && !slot(x)) return;
+
   if (barred(x)) return;
   if (w) spend(7);
   if (result() === 'Dark' && here() - x > 1) s.stats.falls++;
   s.to = x;
+  s.catchAt = here() - steps;
+  if (result() === 'Dark' && s.catchAt < 0 && x < s.catchAt && guardianOwner() >= 0) {
+    s.phase = 'catch';
+    return;
+  }
   if (x > 0 && !slot(x)) s.phase = 'offer';
   else land();
 }
@@ -297,16 +318,10 @@ function offer(i, g) {
 }
 function land() {
   let x = s.to,
-    old = here(),
-    trans = sky() === 10 && isPath(old);
+    old = here();
   me().x = x;
   s.seen[x] = true;
   log(who() + ' moves from ' + loc(old) + ' to ' + loc(x) + '.');
-  if (trans) {
-    let pool = arr(8, (i) => i + (old > 0 ? 8 : 0)).filter((k) => !Object.values(s.map).includes(k));
-    s.map[old] = pool[rand(pool.length)];
-    log('Transformation reveals ' + paths[at(old)][0] + ' at ' + loc(old) + '.');
-  }
   if (x < 0 && slot(x)) {
     s.phase = 'discover';
     s.known[x] = true;
@@ -353,10 +368,7 @@ function discover(i, leaving = null) {
     t = who() + ' took the ' + gname(g) + ' and left the ' + gname(leaving) + ' at ' + loc(x) + '.';
   } else {
     if (!recipient(i)) return;
-    if (i !== s.a) {
-      if (!healerTargets().includes(i)) return;
-      spend(3);
-    }
+    if (i !== s.a) return;
     s.p[i].h.push(g);
     delete s.slot[x];
     t = 'The ' + gname(g) + ' joins ' + who(i) + '.';
@@ -381,9 +393,9 @@ function swap(x, y) {
 }
 function transfers(shepherd = false) {
   let a = [];
-  if (sky() === 6) return a;
+  if (active(6)) return a;
   s.p.forEach((p, i) => {
-    if (i === s.a || (!shepherd && sky() !== 11 && p.x !== here())) return;
+    if (i === s.a || (!shepherd && !active(11) && (p.x !== 0 || here() !== 0))) return;
     if (recipient(i)) for (let g of hand()) a.push([i, g, null]);
     if (shepherd) return;
     if (recipient(s.a)) for (let g of p.h) a.push([i, null, g]);
@@ -409,12 +421,12 @@ function bonuses(d) {
     optional = [];
   if (result() === 'Dark') {
     if (path() === 10) forced.push('Pride');
-    if (sky() === 4) forced.push('Undertow');
+    if (active(4)) forced.push('Undertow');
   } else if (d === 1) {
     if (path() === 2) optional.push('Resurgence');
-    if (sky() === 0) optional.push('Radiance');
+    if (active(0)) optional.push('Radiance');
   }
-  if (sky() === 8) optional.push('Duality');
+  if (active(8)) optional.push('Duality');
   if (permit(7)) optional.push('Wanderer');
   return { forced, optional };
 }

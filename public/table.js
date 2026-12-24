@@ -19,7 +19,7 @@ const join = (a) => a.join(''),
       (k) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[k],
     );
 let historyStack = [],
-  saveKey = 'celestial-playtest-0.6.1',
+  saveKey = 'celestial-playtest-0.7',
   dlgActions = [],
   actions = [];
 function sigil(k) {
@@ -210,8 +210,8 @@ function tile(x) {
           ? paths[at(x)][0]
           : '✧'
         : x > 0
-          ? 'Enlightenment'
-          : 'Despair';
+          ? 'The Summit'
+          : 'The Precipice';
   const status = !x
     ? 'Always open'
     : slot(x)
@@ -374,19 +374,15 @@ function use(k, owner = s.a) {
       esc(who(owner)) + ' can relinquish the Martyr at ' + loc(s.to) + ' for ' + esc(who()) + '.',
       [[esc(who(owner)) + ' offers Martyr', () => changeState(() => offer(owner, 5))]],
     );
-  if (k === 3)
-    return choose(
-      'The Healer',
-      'Send the ' + gname(s.slot[here()]) + ' to another player.',
-      healerTargets().map((i) => [esc(who(i)), () => changeState(() => discover(i))]),
-    );
-  if (k === 0) changeState(() => roll(true), true);
+  if (k === 3) return changeState(catchFall);
+  if (k === 0) return changeState(() => change(0, 2), true);
   if (k === 1 || k === 2)
     choose('The ' + gname(k), guides[k][2], chooseDie(diceActions().filter((a) => a.source === k)));
   if (k === 4) share(true);
   if (k === 6)
     changeState(() => {
       spend(k);
+      s.hermit = true;
       s.ignored = true;
     });
   if (k === 8)
@@ -404,12 +400,13 @@ function use(k, owner = s.a) {
       'Add one step beyond the other available bonuses.',
       routes()
         .filter((r) => r.w && !r.block)
-        .map((r) => [r.text, () => changeState(() => move(r.x, true))]),
+        .map((r) => [r.text, () => changeState(() => move(r.x, true, 1 + r.effects.length))]),
     );
 }
 function dieLabel({ source, index }) {
   let n = s.dice[index],
     name = ['Light', 'Dark', 'both dice'][index];
+  if (source === 0) return 'Seer · reroll both';
   if (source === 1) return 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
   if (source === 2) return 'Reroll ' + name + ' · ' + n;
   return source + ' · reroll ' + ['Light', 'Dark', 'both'][index];
@@ -426,17 +423,52 @@ function dieMenu(index) {
     chooseDie(available),
   );
 }
-function skyStatus() {
-  if (s.sky < 0 || !['before', 'choose', 'after', 'offer', 'discover'].includes(s.phase)) return '';
+function spreadRow() {
+  const pick = s.phase === 'spread';
+  return (
+    '<section class="spread ' +
+    (pick ? 'picking' : '') +
+    '" aria-label="Celestial spread">' +
+    join(
+      s.spread.map((k, i) => {
+        if (!s.revealed.includes(k))
+          return (
+            '<button class="back" aria-label="Reveal Celestial ' +
+            (i + 1) +
+            '" ' +
+            (pick ? 'onclick="changeState(()=>reveal(' + i + '))"' : 'disabled') +
+            '>✧</button>'
+          );
+        return (
+          '<button class="face ' +
+          alignment(k) +
+          (active(k) ? '' : ' mutedSky') +
+          '" onclick="skyDetails(' +
+          k +
+          ')" title="' +
+          skies[k][1] +
+          '">' +
+          skyname(k) +
+          '</button>'
+        );
+      }),
+    ) +
+    '</section>'
+  );
+}
+function skyStatus(k = s.sky) {
+  if (k < 0 || ['done', 'end'].includes(s.phase)) return '';
   if (s.test) return 'Threshold rolls ignore Celestials.';
   if (s.origin === 0) return 'Equilibrium · Celestial effects suspended this turn.';
-  if (sky() !== s.sky) return paths[path()][0] + ' blocks ' + skyname(s.sky) + ' this turn.';
-  if (s.phase === 'after' && s.sky === 3) {
+  if (s.hermit) return 'The Hermit shields you this turn.';
+  if (k === 11 && active(6)) return 'Isolation blocks Communion.';
+  if (!active(k)) return paths[path()][0] + ' blocks ' + skyname(k) + ' this turn.';
+  if (s.phase === 'after' && k === 3) {
     if (s.rerolled.includes('Providence')) return 'Providence already used this turn.';
     if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
     return 'Ready · Reroll Light';
   }
-  if (s.phase === 'after' && s.sky === 7)
+  if (s.phase === 'after' && k === 7)
     return s.rollNotes.some((t) => t.includes('Oppression'))
       ? 'Automatic reroll applied.'
       : 'Triggers only on an initial Light 6.';
@@ -461,7 +493,7 @@ function guideReason(k, owner) {
   if (s.phase === 'end') return 'The journey is over.';
   if (k === 5) {
     if (owner === s.a) return 'Only another player can receive your Martyr.';
-    if (sky() === 6) return 'Isolation blocks the Martyr.';
+    if (active(6)) return 'Isolation blocks the Martyr.';
     return 'Wait for another player to enter an unguarded Light location.';
   }
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
@@ -472,11 +504,9 @@ function guideReason(k, owner) {
     return s.declared === null
       ? 'Faith requires you to declare a Guide first.'
       : 'Faith allows only your declared Guide.';
-  if (k === 3 && s.phase === 'discover')
-    return sky() === 6 ? 'Isolation prevents transfers.' : 'No other player can receive a Guide.';
-  if (k === 6 && s.phase === 'before' && path() < 0) return 'No active Path effect here.';
+  if (k === 3) return 'Catch another player falling through an empty Dark location.';
   if (k === 4 && s.phase === 'before')
-    return sky() === 6
+    return active(6)
       ? 'Isolation prevents transfers.'
       : 'No one else has room or permission to receive a Guide.';
   if (k === 8 && s.phase === 'before') return 'Reveal two ordinary Paths on the same side first.';
@@ -569,7 +599,15 @@ function stage(animate) {
     title = testName();
     titleTop = esc(who()) + '  ·  ' + loc(here());
   }
-  if (phase === 'before') {
+  if (phase === 'spread') {
+    title = 'Choose a Celestial';
+    desc = esc(who()) + ', reveal any face-down card above the Paths.';
+    main.push(button('View spread', () => document.querySelector('.spread .back').focus()));
+  } else if (phase === 'catch') {
+    title = 'The Guardian can intervene';
+    desc = esc(who(guardianOwner())) + ' may catch ' + esc(who()) + ' at ' + loc(s.catchAt) + '.';
+    main.push(act('Place Guardian', catchFall, 'primary'), act('Fall to ' + loc(s.to), land));
+  } else if (phase === 'before') {
     if (test)
       desc =
         here() > 0
@@ -582,12 +620,12 @@ function stage(animate) {
           : s.ignored
             ? 'Path effect ignored.'
             : here() === 0
-              ? 'Light lets you choose your direction. Dark pulls you toward Despair.'
+              ? 'Light lets you choose your direction. Dark pulls you toward the Abyss.'
               : 'No Path effect applies this turn.';
-    if (!test && sky() !== s.sky) desc += ' The Celestial is suppressed.';
+    if (s.hermit) desc += ' The Hermit shields you from all Celestials.';
     if (!test && transfers().length) extra.push(button('Share Guides', () => share()));
-    if (path() === 13 && hand().length && s.declared === null) {
-      for (let k of hand())
+    if (path() === 13 && companions().length && s.declared === null) {
+      for (let k of companions())
         main.push(
           act('Declare ' + gname(k), () => {
             s.declared = k;
@@ -606,20 +644,14 @@ function stage(animate) {
       );
     if (s.declared !== null)
       subtitle = s.declared < 0 ? 'No Guide declared.' : 'Declared the ' + gname(s.declared) + '.';
-    if (path() >= 8 && sky() === 2 && hand().length)
+    if (path() >= 8 && active(2) && hand().length)
       extra.push(
         act('Ignore Path · Benevolence', () => {
           s.ignored = true;
           log('Benevolence shields ' + who() + '.');
         }),
       );
-    for (const k of hand()) if (canUse(k)) extra.push(button('Use ' + gname(k), () => use(k)));
-  } else if (phase === 'choose') {
-    title = 'Choose a roll';
-    desc = 'The Seer offers two futures. Light is shown first.';
-    s.choices.forEach((d) =>
-      main.push(act('Light ' + d[0] + '  ·  Dark ' + d[1], () => keep(d), 'outline', true)),
-    );
+    for (const k of companions()) if (canUse(k)) extra.push(button('Use ' + gname(k), () => use(k)));
   } else if (phase === 'after') {
     let r = result();
     if (test && (r === 'Light' || r === 'Dark')) {
@@ -630,9 +662,15 @@ function stage(animate) {
             : 'You can escape'
           : here() > 0
             ? 'One step back'
-            : 'Despair awaits';
+            : 'The Abyss awaits';
       desc =
-        testName() + ' · ' + (scores()[0] === scores()[1] ? 'Lost on a tie. Dark wins.' : r + ' wins.');
+        testName() +
+        ' · ' +
+        (scores()[0] === scores()[1]
+          ? hand().length
+            ? 'Guided tie. Light wins.'
+            : 'Lost on a tie. Dark wins.'
+          : r + ' wins.');
       main.push(act('Confirm ' + r, resolveTest, 'primary'));
     } else if (r === 'Quiet' || r === 'Celestial') {
       title = r === 'Quiet' ? 'Quiet Skies' : 'Matching dice';
@@ -640,8 +678,14 @@ function stage(animate) {
         r === 'Quiet'
           ? 'Guided double ones clear the sky. Stay here.'
           : 'Your Guide awakens a new Celestial. Stay here.';
-      if (test) desc += ' Try again next turn.';
-      main.push(act(r === 'Quiet' ? 'Clear the sky' : 'Draw Celestial', settleTie, 'primary'));
+      if (r === 'Celestial' && s.revealed.length === 12) desc = 'All twelve are active. Stay here.';
+      main.push(
+        act(
+          r === 'Quiet' ? 'Clear the sky' : s.revealed.length === 12 ? 'Stay here' : 'Choose Celestial',
+          settleTie,
+          'primary',
+        ),
+      );
     } else {
       const rs = routes(),
         legal = rs.filter((v) => !v.block);
@@ -653,7 +697,7 @@ function stage(animate) {
           : r === 'Dark'
             ? 'Lost players fall on a tie.'
             : 'This tie counts as Light.'
-        : (sky() === 9 ? 'Reversal · The lower die wins. ' : '') +
+        : (active(9) ? 'Reversal · The lower die wins. ' : '') +
           r +
           ' wins' +
           (scores().some((n, i) => n !== s.dice[i])
@@ -672,7 +716,13 @@ function stage(animate) {
                 join(
                   legal
                     .filter((v) => v.d === d)
-                    .map((v) => act(v.text, () => move(v.x, v.w), d === 1 ? 'primary' : 'purple')),
+                    .map((v) =>
+                      act(
+                        v.text,
+                        () => move(v.x, v.w, 1 + v.effects.length),
+                        d === 1 ? 'primary' : 'purple',
+                      ),
+                    ),
                 ) +
                 '</div>',
             ),
@@ -692,7 +742,7 @@ function stage(animate) {
       if (r === 'Dark' && path() === 5 && s.dice[1] === 6)
         main.push(act('Stay · Courage', () => done('Courage keeps ' + who() + ' in place.')));
     }
-    for (let k of [1, 2]) if (canUse(k)) extra.push(button('Use ' + gname(k), () => use(k)));
+    for (let k of [0, 1, 2, 4]) if (canUse(k)) extra.push(button('Use ' + gname(k), () => use(k)));
     for (const a of diceActions())
       if (typeof a.source === 'string')
         extra.push(act(dieLabel(a), () => change(a.source, a.index), 'ready', true));
@@ -708,20 +758,7 @@ function stage(animate) {
     title = 'The ' + gname(k) + ' awaits';
     desc = guides[k][2];
     if (hand().length < 2) main.push(act('Take ' + gname(k), () => discover(s.a), 'primary'));
-    const targets = healerTargets();
-    if (targets.length) {
-      subtitle = 'Send the ' + gname(k) + ' directly without using a hand slot.';
-      for (let i of targets) main.push(act('Healer → ' + esc(who(i)), () => discover(i), 'primary'));
-    } else if (hand().includes(3)) {
-      subtitle =
-        sky() === 6
-          ? 'Isolation blocks the Healer.'
-          : path() === 15
-            ? 'Devotion blocks the Healer.'
-            : path() === 13 && s.declared !== 3
-              ? 'Faith requires declaring the Healer.'
-              : 'No recipient available. Other hands are full or protected by Solitude.';
-    } else if (hand().length === 2)
+    if (hand().length === 2)
       subtitle = 'Both slots are full. Swap a companion or leave the waiting Guide here.';
     for (let g of hand())
       main.push(act('Swap ' + gname(g) + ' for ' + gname(k), () => discover(s.a, g), 'outline'));
@@ -793,6 +830,7 @@ function render(anim = false) {
     k = s.sky,
     tone = k < 0 ? '#b8c6de' : k < 4 ? '#f6d498' : k < 8 ? '#d5b4ff' : '#9fe4df';
   $('table').innerHTML =
+    spreadRow() +
     '<div class="route between"><div class="side violet">☾ &nbsp;Dark</div><div class="progress">' +
     join(arr(5, (i) => '<i class="pip ' + (slot(i + 1) ? 'filled' : '') + '"></i>')) +
     '<small>' +
@@ -811,8 +849,10 @@ function render(anim = false) {
     skyname(k) +
     '</span><small>' +
     alignment(k) +
-    ' · Celestial</small></div><div class="sub">' +
-    (skies[k]?.[1] || 'No Celestial is active. A Guided tie of 2–6 draws the next one.') +
+    ' · ' +
+    s.revealed.length +
+    ' / 12 active</small></div><div class="sub">' +
+    (skies[k]?.[1] || 'Select any face-up card to inspect it. Guided doubles of 2–6 reveal another.') +
     '</div>' +
     (status ? '<div class="effect-status">' + status + '</div>' : '') +
     '</div></button><button class="entry" onclick="historyView()"><div><small>Journey log · Turn ' +

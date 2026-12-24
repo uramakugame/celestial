@@ -990,3 +990,58 @@ dialog.reference {
   padding: 0.6em 0.35em;
   font-size: 0.9em;
 }
+.spread {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.42em;
+  margin: 0.55em 0;
+}
+.spread button {
+  padding: 0.35em 0.12em;
+  min-width: 0;
+  min-height: 3.6em;
+  font-size: clamp(10px, 0.78vw, 16px);
+  border-radius: 0.6em;
+}
+.spread .back {
+  font-size: 1.28em;
+  min-height: 2.15em;
+  color: #a8a5d7;
+  opacity: 0.65;
+  background: radial-gradient(ellipse, #33345a, #161b35);
+  outline: 1px solid #9892cc44;
+  outline-offset: -5px;
+}
+.picking .back {
+  opacity: 1;
+  border-color: #e4c58a;
+  color: #ffdd97;
+}
+.picking .back:hover,
+.picking .back:focus-visible {
+  background: #564766;
+  transform: translateY(-2px);
+}
+.face {
+  color: #9fe4df;
+  border-color: currentColor;
+}
+.face.Light {
+  color: #f6d498;
+}
+.face.Dark {
+  color: #d5b4ff;
+}
+.mutedSky {
+  border-style: dashed;
+}
+@media (max-width: 1150px) {
+  .spread {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .spread {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

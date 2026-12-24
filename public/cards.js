@@ -1,11 +1,15 @@
 const guides = [
-  ['Seer', 'Before rolling', 'Roll twice and choose which pair to keep.'],
+  ['Seer', 'After rolling', 'Reroll both dice once. Keep the new pair.'],
   ['Alchemist', 'After rolling', 'Flip one die to its opposite face.'],
   ['Weaver', 'After rolling', 'Reroll either die once.'],
-  ['Healer', 'On discovery', 'Send the Guide you find to another player.'],
-  ['Shepherd', 'Before rolling', 'Give one of your Guides to any other player.'],
+  [
+    'Guardian',
+    'During another player’s fall',
+    'Place the Guardian on the first empty Dark landing to catch another player.',
+  ],
+  ['Shepherd', 'Before or after rolling', 'Give one of your Guides to any other player.'],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
-  ['Guardian', 'Before rolling', 'Ignore your current Path effect this turn.'],
+  ['Hermit', 'Before rolling', 'Ignore all Path and Celestial effects for this turn.'],
   [
     'Wanderer',
     'After rolling',
@@ -18,7 +22,7 @@ const paths = [
   ['Refuge', 'You may reroll the Dark die once.'],
   ['Resurgence', 'On a Light win, you may add 1 step toward Light.'],
   ['Mercy', 'If Lost, matching dice count as a Light win.'],
-  ['Sanctuary', 'Ignore the active Dark Celestial this turn.'],
+  ['Sanctuary', 'Ignore all Dark Celestials this turn.'],
   ['Courage', 'On a Dark win with a Dark 6, you may stay here.'],
   ['Respite', 'On a Dark win you may step just one space instead of falling.'],
   ['Solace', 'If Lost, you may reroll both dice once.'],
@@ -28,7 +32,7 @@ const paths = [
   ['Vulnerability', 'Matching dice count as a Dark win, even if Guided.'],
   ['Solitude', 'You cannot receive Guides here. The Martyr can still watch over a Path.'],
   ['Faith', 'Before rolling, declare the only Guide you may use this turn.'],
-  ['Humility', 'Ignore the active Light Celestial this turn.'],
+  ['Humility', 'Ignore all Light Celestials this turn.'],
   ['Devotion', 'You cannot use your own Guide abilities this turn.'],
 ];
 const skies = [
@@ -42,9 +46,6 @@ const skies = [
   ['Oppression', 'Reroll an initial Light 6 once.'],
   ['Duality', 'You may add 1 step in either direction.'],
   ['Reversal', 'The lower die wins. Matching dice resolve as usual.'],
-  [
-    'Transformation',
-    'After you leave an ordinary Path, replace it with a random unused Path of that side.',
-  ],
+  ['Transcendence', 'Use the Guide watching your location without taking it. Lost players remain Lost.'],
   ['Communion', 'Before rolling, players may share Guides across any distance.'],
 ];

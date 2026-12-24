@@ -1,6 +1,6 @@
 # Celestial
 
-Celestial is a cooperative card and dice game for two to four players at one table. Each player moves independently. Anyone can win Enlightenment for the group, and a single fall into Despair ends the journey.
+Celestial is a cooperative card and dice game for two to four players at one table. Each player moves independently. Anyone can win Enlightenment for the group, and a single fall into the Abyss ends the journey.
 
 This is a shared-screen prototype. The host serves the game to a browser. Each browser maintains its own game in local storage. Opening a link on a second device starts a separate table.
 
@@ -16,7 +16,7 @@ Open [localhost:3000](http://localhost:3000). To play offline, run `npm run buil
 
 ## Railway
 
-Connect the service to the main branch at the repository root. The included `railway.json` starts the server with `npm start` and checks `/health`. The server listens on `0.0.0.0` using the supplied `PORT` value. No database, API credentials or custom environment variables are required. Generate a domain in the service's public networking settings to share the game.
+Connect the service to the development branch at the repository root. The included `railway.json` starts the server with `npm start` and checks `/health`. The server listens on `0.0.0.0` using the supplied `PORT` value. No database, API credentials or custom environment variables are required. Generate a domain in the service's public networking settings to share the game.
 
 ## Playtest dice and card interactions
 
@@ -27,7 +27,12 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Humility · blocked sky** shows why a visible Celestial can be inactive for one turn.
 - **Solace · Lost** lets a player without a Guide reroll both dice.
 
-Each optional Path and Celestial effect has its own allowance. Guide abilities share one use during a turn. The Healer may also send a newly found Guide on discovery. Reach a threshold, finish the turn and test on your next turn. Lost ties count as Dark. Guided ties change or clear the sky and delay the next attempt until your next turn. Thresholds ignore Path and Celestial modifiers.
+- **Stacked skies** shows Radiance, Duality, Communion, Isolation and Transcendence together. Borrow the Hermit or roll to see movement bonuses.
+- **Guardian · rescue** lets a companion catch a fall through an empty Dark location.
+
+Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
+
+Each Guide is usable once per turn at its stated time. Equilibrium suspends all Celestial effects. Reach the Summit or the Precipice, finish the turn and test on your next turn. Thresholds ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
 
 ## Tests
 
