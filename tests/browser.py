@@ -142,6 +142,38 @@ def exercise(page):
     page.evaluate("die = () => 1")
     preset("Light and Dark rerolls")
     state("s.dice.join() === '1,5'")
+    # Select by source, even when two effects reroll the same die.
+    effects = page.locator("dialog .choice:enabled")
+    providence = "Providence · reroll Light"
+    weaver = "Weaver · reroll Light"
+    seer = "Seer · reroll both"
+    click("Change Light die, showing 1")
+    assert set(effects.all_text_contents()) == {providence, weaver, seer}
+    click(seer)
+    check_cast("Light", "Dark")
+    click("Change Light die, showing 1")
+    assert set(effects.all_text_contents()) == {providence, weaver}
+    click(weaver)
+    check_cast("Light")
+    click("Change Light die, showing 1")
+    assert effects.all_text_contents() == [providence]
+    click(providence)
+    state("!diceActions().some(a => a.index === 0 || a.index === BOTH_DICE)")
+
+    # A roll of 1 unlocks Providence immediately, regardless of the previous face.
+    page.evaluate("() => {preset(12); roll([4, 5]); render()}")
+    click("Change Light die, showing 4")
+    assert set(effects.all_text_contents()) == {weaver, seer}
+    assert page.locator("dialog .choice:disabled").inner_text() == "Providence · Requires a Light 1."
+    click(weaver)
+    click("Change Light die, showing 1")
+    assert set(effects.all_text_contents()) == {providence, seer}
+    click(providence)
+    click("Change Light die, showing 1")
+    assert effects.all_text_contents() == [seer]
+    assert "Already used" in page.locator("dialog .choice:disabled").inner_text()
+    click("Close")
+    preset("Light and Dark rerolls")
     page.evaluate("s.revealed.push(8);s.sky=8;render()")
     page.locator(".sky.ready").click()
     assert page.locator("#modalHeading").text_content() == "Providence"
@@ -150,13 +182,14 @@ def exercise(page):
     check_cast("Light")
     state("!diceActions().some(a => a.source === 'Providence')")
     click("Change Dark die, showing 5")
+    assert set(effects.all_text_contents()) == {"Echo Cave · reroll Dark", "Weaver · reroll Dark", seer}
     page.locator("dialog").get_by_role("button", name="Echo Cave · reroll Dark").click()
     state("result() === 'Quiet' && canUse(2)")
     check_cast("Dark")
     use("Weaver")
     click("Reroll Light · 1")
     check_cast("Light")
-    state("s.used === 2 && !diceActions().length")
+    state("s.used === Guide.Weaver && diceActions().length === 1 && canUse(Guide.Seer)")
     click("↶ Undo")
     state("canUse(2) && s.rerolled.length === 2")
     check_cast()
@@ -205,13 +238,17 @@ def exercise(page):
     page.select_option("#dd", "5")
     click("Replace dice")
     click("Change Dark die, showing 5")
-    assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2"]
-    click("Flip Dark · 5 → 2")
+    assert page.locator("dialog .choice").all_text_contents() == ["Alchemist · Flip Dark · 5 → 2"]
+    click("Alchemist · Flip Dark · 5 → 2")
     check_cast("Dark")
     state("usedGuide(1) && !canUse(1) && s.dice.join() === '2,2' && result() === 'Celestial'")
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
     state("!diceActions().some(a => a.source === 'Providence')")
+    click("Change Light die, showing 1")
+    assert effects.all_text_contents() == [weaver]
+    assert page.locator("dialog .choice:disabled").inner_text() == "Providence · Blocked by Sunless Court."
+    click("Close")
     preset("The Crossroads · Lost")
     page.locator(".tile.here").click()
     page.locator("dialog .choice").click()

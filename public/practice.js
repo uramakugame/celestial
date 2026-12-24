@@ -176,7 +176,7 @@ function preset(i) {
     }
     if (i === 12) {
       me().x = -1;
-      giveTo(0, 2);
+      giveTo(0, Guide.Weaver, Guide.Seer);
       giveTo(1, 4);
       Object.assign(s.slot, { 1: 6, 2: 1 });
       overrideSky(3);
