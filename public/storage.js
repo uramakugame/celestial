@@ -94,8 +94,13 @@ function decodeSave(raw) {
   state.declared ??= null;
   state.used ??= null;
   if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
-  if (phase === 'catch' && state.pending?.w) {
-    // An older save could be waiting for a rescue after a Dark Wanderer move.
+  // Older saves could spend Duality partway through a fall or Wanderer on a Dark win.
+  // Keep a legal Duality move if the shorter route had a safe landing.
+  const extendedFall =
+    state.catchAt < -1 &&
+    slot[state.catchAt + 1] == null &&
+    state.pending?.effects?.includes(skyname(Sky.Duality));
+  if (phase === 'catch' && (state.pending?.w || extendedFall)) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }

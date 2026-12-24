@@ -36,6 +36,7 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
         for (let light = 1; light <= 6; light++)
           for (let dark = 1; dark <= 6; dark++) {
             begin();
+            if (needsVow()) declare(-1);
             keep([light, dark]);
             assert.equal(
               has('Providence', 0),
@@ -268,7 +269,7 @@ test('Guardian catches an empty Dark fall and Martyr protects Light', () =>
     assert.equal(s.slot[2], 5);
     assert.equal(s.phase, 'done');
   }));
-test('Each threshold grants a fresh Guide action, no sky or Path, and Light on a Guided tie', () =>
+test('Each threshold grants fresh Guide actions, ignores Providence and favors Guided ties', () =>
   check(() => {
     for (const x of [-5, 5]) {
       stage({ x, celestial: 3, h: [1, 2] });
@@ -785,31 +786,175 @@ test('Canceling or declining a proposed Wanderer move does not spend it', () =>
     assert.ok(usedGuide(7));
     assert.equal(s.slot[2], 7);
   }));
-test('Guardian decisions keep distinct catches and count only completed long falls', () =>
+test('A fall has one destination and one catch, even with Duality', () =>
   check(() => {
     for (const accept of [true, false])
-      for (const steps of [1, 2]) {
+      for (const hasGuardian of [true, false]) {
         stage({ tile: Path.EchoCave, h: [Guide.Wanderer], celestial: Sky.Duality });
         s.slot[-4] = 2;
-        s.p[1].h = [3];
+        if (hasGuardian) s.p[1].h = [Guide.Guardian];
         roll([2, 4]);
         assert.deepEqual(
-          routes().map((r) => r.catchAt),
-          [-2, -3],
+          routes().map((r) => [r.x, r.steps, r.catchAt]),
+          [[-4, 1, hasGuardian ? -2 : null]],
         );
-        move(-4, false, steps);
-        assert.equal(s.catchAt, -1 - steps);
-        assert.equal(s.stats.falls, 0);
-        if (accept) catchFall();
-        else land();
-        assert.equal(here(), accept ? -1 - steps : -4);
-        assert.equal(s.stats.falls, accept ? 0 : 1);
+        move(-4, false, 2);
+        assert.equal(s.phase, 'after');
+        move(-4);
+        if (hasGuardian) {
+          assert.equal(s.stats.falls, 0);
+          if (accept) catchFall();
+          else land();
+        }
+        assert.equal(here(), hasGuardian && accept ? -2 : -4);
+        assert.equal(s.stats.falls, hasGuardian && accept ? 0 : 1);
         assert.ok(!usedGuide(Guide.Wanderer));
       }
-    stage({ tile: Path.EchoCave, h: [Guide.Wanderer], celestial: Sky.Duality });
-    s.slot[-4] = 2;
-    roll([1, 5]);
-    assert.equal(routes().length, 1);
+  }));
+test('Undertow sets a mandatory distance while Duality and Radiance offer extra moves', () =>
+  check(() => {
+    stage({ tile: Path.EchoCave, celestial: Sky.Undertow });
+    s.slot = { '-2': Guide.Fool, '-3': Guide.Guardian, '-4': Guide.Architect };
+    roll([2, 5]);
+    const destinations = () => routes().map((r) => r.x);
+    assert.deepEqual(destinations(), [-3]);
+    move(-2);
+    assert.equal(s.phase, 'after');
+    s.revealed.push(Sky.Duality, Sky.Radiance);
+    assert.deepEqual(destinations(), [-3, -4]);
+    roll([5, 2]);
+    assert.deepEqual(destinations(), [0, 1, 2, -2, -3]);
+    resetSpread(Sky.Radiance);
+    assert.deepEqual(destinations(), [0, 1, -2]);
+    roll([2, 5]);
+    assert.deepEqual(destinations(), [-2]);
+  }));
+test('The Ledge can arrest a fall, but never shortens the forced movement', () =>
+  check(() => {
+    stage({ tile: Path.Ledge, celestial: Sky.Undertow });
+    s.revealed.push(Sky.Duality);
+    s.p[1].h = [Guide.Guardian];
+    roll([1, 4]);
+    assert.deepEqual(routes().map((r) => [r.x, r.steps, r.soft]), [[-5, 2, false], [-3, 2, true]]);
+    move(-3, false, 2);
+    assert.equal(here(), -3);
+    assert.equal(s.phase, 'done');
+    assert.equal(s.stats.falls, 0);
+  }));
+test('Architect can swap once before or after the roll, including through Transcendence', () =>
+  check(() => {
+    for (const borrowed of [true, false])
+      for (const after of [true, false]) {
+        stage({ x: 1, tile: Path.SunlessCourt, h: borrowed ? [] : [Guide.Architect], celestial: Sky.Transcendence });
+        if (borrowed) s.slot[1] = Guide.Architect;
+        assert.ok(!canUse(Guide.Architect));
+        s.seen[-3] = s.seen[-2] = true;
+        const cards = [at(-3), at(-2)];
+        assert.ok(canUse(Guide.Architect));
+        if (after) roll([5, 2]);
+        swap(-3, -2);
+        assert.deepEqual([at(-2), at(-3)], cards);
+        if (!after) roll([5, 2]);
+        assert.deepEqual(s.dice, [5, 2]);
+        assert.ok(!canUse(Guide.Architect));
+        swap(-3, -2);
+        assert.deepEqual([at(-2), at(-3)], cards);
+        assert.equal(here(), 1);
+        if (borrowed) assert.equal(s.slot[1], Guide.Architect);
+      }
+    stage({ tile: Path.TempleOfSilence, h: [Guide.Architect] });
+    s.seen[-3] = s.seen[-2] = true;
+    roll([3, 3]);
+    assert.ok(!canUse(Guide.Architect));
+    s.map[1] = Path.ShrineOfVows;
+    begin();
+    declare(-1);
+    roll([1, 4]);
+    assert.ok(!canUse(Guide.Architect));
+    begin();
+    declare(Guide.Architect);
+    roll([2, 2]);
+    assert.ok(canUse(Guide.Architect));
+    settleTie();
+    assert.ok(!canUse(Guide.Architect));
+  }));
+test('The Architect can change a pending move but cannot undo a declared vow or replay dice', () =>
+  check(() => {
+    stage({ x: 3, tile: Path.GlassRidge, h: [Guide.Architect, Guide.Weaver] });
+    s.seen[2] = s.seen[3] = true;
+    s.map[2] = Path.NarrowGate;
+    s.slot = { 1: Guide.Seer, 2: Guide.Alchemist, 3: Guide.Guardian };
+    roll([2, 5]);
+    assert.equal(routes()[0].x, 1);
+    swap(2, 3);
+    assert.equal(routes()[0].x, 2);
+    begin();
+    s.map[3] = Path.ShrineOfVows;
+    s.map[2] = Path.NarrowGate;
+    declare(Guide.Architect);
+    roll([6, 4]);
+    swap(2, 3);
+    assert.deepEqual(s.dice, [6, 4]);
+    assert.deepEqual(s.rollNotes, []);
+    assert.ok(!canUse(Guide.Weaver));
+    begin();
+    roll([5, 4]);
+    swap(2, 3);
+    assert.equal(path(), Path.ShrineOfVows);
+    assert.ok(!needsVow() && canUse(Guide.Weaver));
+  }));
+test('Both thresholds allow the Architect and dice Guides independently, including a watcher', () =>
+  check(() => {
+    for (const x of [5, -5])
+      for (const watcher of [Guide.Alchemist, Guide.Architect])
+        for (const after of [true, false]) {
+          const companion = watcher === Guide.Architect ? Guide.Alchemist : Guide.Architect;
+          stage({ x, h: [companion] });
+          s.slot[x] = watcher;
+          s.seen[1] = s.seen[2] = true;
+          assert.ok(!companions().includes(watcher));
+          s.revealed = arr(12, (i) => i);
+          assert.deepEqual(s.revealed.filter(active), [Sky.Transcendence]);
+          assert.ok(canUse(Guide.Architect));
+          assert.equal(transfers().length, 0);
+          const before = [at(1), at(2)];
+          if (!after) swap(1, 2);
+          roll([1, 6]);
+          assert.equal(result(), 'Dark');
+          if (after) swap(1, 2);
+          assert.deepEqual([at(2), at(1)], before);
+          assert.ok(!canUse(Guide.Architect) && canUse(Guide.Alchemist));
+          change(Guide.Alchemist, 1);
+          assert.equal(result(), 'Light');
+          assert.deepEqual(routes(), []);
+          assert.deepEqual(hand(), [companion]);
+          assert.equal(s.slot[x], watcher);
+          resolveTest();
+          if (x > 0) assert.equal(s.end, 'Enlightenment');
+          else assert.equal(here(), -4);
+        }
+  }));
+test('Threshold borrowing preserves Lost ties, respects the Fool and never grants movement', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ x, h: [], celestial: Sky.Transcendence, faces: [3, 3] });
+      s.slot[x] = Guide.Seer;
+      roll([2, 4]);
+      change(Guide.Seer, BOTH_DICE);
+      assert.deepEqual(s.dice, [3, 3]);
+      assert.equal(result(), 'Dark');
+      assert.ok(!canUse(Guide.Seer));
+      assert.equal(hand().length, 0);
+      begin();
+      s.slot[x] = Guide.Architect;
+      s.seen[1] = s.seen[2] = true;
+      me().h = [Guide.Fool];
+      assert.ok(!active(Sky.Transcendence) && !canUse(Guide.Architect));
+      me().h = [Guide.Shepherd];
+      s.slot[x] = Guide.Wanderer;
+      roll([6, 5]);
+      assert.ok(!canUse(Guide.Shepherd) && !canUse(Guide.Wanderer));
+    }
   }));
 test('Returns to either IV resume normal gifts, show waiting Guides, and respect Isolation', () =>
   check(() => {
@@ -934,12 +1079,37 @@ test('An interrupted Dark Wanderer rescue resumes at the original dice, other re
     assert.deepEqual([s.to, s.catchAt, s.pending], [null, null, null]);
     assert.deepEqual(routes().map((r) => r.catchAt), [-2]);
   }));
+test('Undertow counts two steps before a single catch and old longer catches resume at the dice', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(20);
+    assert.deepEqual(routes().map((r) => [r.x, r.steps, r.catchAt]), [[-5, 2, -3]]);
+    move(-5, false, 3);
+    assert.equal(s.phase, 'after');
+    move(-5, false, 2);
+    assert.equal(s.catchAt, -3);
+    assert.equal(decodeSave(JSON.stringify(s)).phase, 'catch');
+    s.catchAt = -4;
+    s.pending = { ...s.pending, catchAt: -4, steps: 3, effects: ['Undertow', 'Duality'] };
+    s = decodeSave(JSON.stringify(s));
+    assert.equal(s.phase, 'after');
+    assert.deepEqual(s.dice, [2, 5]);
+    assert.deepEqual(routes().map((r) => r.catchAt), [-3]);
+    // If the mandatory landing is watched, choosing Duality can start a new fall.
+    s.slot[-3] = s.slot[4];
+    delete s.slot[4];
+    assert.deepEqual(routes().map((r) => [r.x, r.catchAt]), [[-3, null], [-5, -4]]);
+    move(-5, false, 3);
+    assert.equal(decodeSave(JSON.stringify(s)).phase, 'catch');
+    assert.equal(s.catchAt, -4);
+  }));
 test('Every practice deal has nine unique Guides and eight unique Paths for all player counts', () =>
   check(() => {
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 22; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);

@@ -48,6 +48,8 @@ function lab() {
           pathName(9) + ' + Oppression',
           pathName(5) + ' + Reversal',
           'Meet on Light I',
+          'Undertow + Duality · fall',
+          'Summit · Transcendence',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -126,12 +128,16 @@ function preset(i) {
       s.p[1].x = -2;
       Object.assign(s.slot, { 2: 6, 3: 0 });
     }
-    if (i === 4) {
+    if (i === 4 || i === 20) {
       giveTo(0, 1);
-      giveTo(1, 3);
-      s.slot[-3] = 0;
+      giveTo(1, Guide.Guardian, Guide.Architect);
+      s.slot[i === 20 ? -5 : -3] = Guide.Seer;
       Object.assign(s.slot, { 1: 6, 2: 4, 3: 7, 4: 2, 5: 5 });
-      s.p[1].h.push(8);
+      if (i === 20) {
+        me().x = -1;
+        s.revealed = [Sky.Undertow, Sky.Duality];
+        s.sky = Sky.Duality;
+      }
     }
     if (i === 5) {
       giveTo(0, 8);
@@ -220,6 +226,15 @@ function preset(i) {
       s.p[1].x = 1;
       Object.assign(s.slot, { 1: 2, 2: 1 });
     }
+    if (i === 21) {
+      me().x = 5;
+      giveTo(0, Guide.Alchemist);
+      giveTo(1, Guide.Seer);
+      Object.assign(s.slot, { 1: 5, 2: 6, 3: 7, 4: 2, 5: Guide.Architect });
+      s.map[4] = Path.ShrineOfVows;
+      s.seen[-1] = s.seen[-2] = true;
+      overrideSky(Sky.Transcendence);
+    }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -232,7 +247,8 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if (i === 16) return;
+    if (i === 16 || i === 21) return;
+    if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);
     if (i === 19) return roll([5, 2]);

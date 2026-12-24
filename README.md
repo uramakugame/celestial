@@ -39,6 +39,8 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **The Crossroads · Lost** lets a player without a Guide reroll both dice.
 - **Stacked skies** shows Radiance, Duality, Communion, Isolation and Transcendence together. The five revealed cards produce four effects because Isolation suppresses Communion. Roll to borrow the Seer or use movement bonuses.
 - **Guardian · rescue** lets a companion catch a fall through an empty Dark location.
+- **Undertow + Duality · fall** starts at Dark I with an empty Dark III. Select the Precipice. The Guardian can catch you at Dark III. Decline to fall all the way.
+- **Summit · Transcendence** starts at the Summit with the Alchemist in hand and the Architect watching. Use the Architect before rolling or while deciding the roll. Both Guides can help in the same test.
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
@@ -48,7 +50,11 @@ Communion extends gifts across any distance before rolling. You can give the She
 
 The Fool automatically ignores helpful and harmful Path and Celestial effects while accompanying you. Other Guides act once per turn at their stated time. You can pick up a waiting Dark Guide with a free slot before rolling or at turn end. A Light watcher always needs a replacement.
 
-Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones. On returning to IV you can give again under the normal rules, including Isolation.
+On a Dark win, count one step plus one for each active forced effect, Undertow and Glass Ridge. If that landing is empty, a fall continues to the next Guide or the end of that side. On the Dark side the Guardian can catch you at the first empty landing after those steps. The Ledge can stop you there. Duality offers an extra step only before a fall begins. On a Light win you choose the direction. Radiance offers one extra step toward Light and Duality offers one extra step in either direction.
+
+The Architect may swap two revealed ordinary Paths on the same side once before rolling or while deciding the roll. Ongoing effects update immediately. The dice, vows, players and watching Guides stay in place.
+
+Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and all Celestials except Transcendence. Each dice Guide and the Architect can act once, including the Guide watching the threshold through Transcendence. A borrowed Guide leaves you Lost if your hand is empty. Lost ties count as Dark and Guided ties count as Light, including double ones. On returning to IV you can give again under the normal rules, including Isolation.
 
 The Alchemist may flip the higher die to its opposite face once after rolling, including during a threshold test. Compare the current faces before bonuses or Reversal. The Alchemist can create a tie and cannot change matching faces. Other eligible rerolls are still available.
 

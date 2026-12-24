@@ -118,10 +118,7 @@ function protectedByFool(i = s.a) {
   return (
     i === s.a &&
     (s.shieldedLegacy ||
-      (!s.test &&
-        s.origin !== 0 &&
-        s.revealed.includes(Sky.Transcendence) &&
-        s.slot[p.x] === Guide.Fool))
+      (s.origin !== 0 && s.revealed.includes(Sky.Transcendence) && s.slot[p.x] === Guide.Fool))
   );
 }
 function path() {
@@ -130,7 +127,8 @@ function path() {
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
 }
 function active(k) {
-  if (s.origin === 0 || s.test || protectedByFool() || !s.revealed.includes(k)) return false;
+  if (s.origin === 0 || protectedByFool() || !s.revealed.includes(k)) return false;
+  if (s.test) return k === Sky.Transcendence;
   if (
     (path() === Path.HallowedGrove && alignment(k) === 'Dark') ||
     (path() === Path.SunlessCourt && alignment(k) === 'Light')
@@ -144,13 +142,20 @@ function companions() {
   return active(Sky.Transcendence) && g != null ? [...hand(), g] : hand();
 }
 const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
+const thresholdGuide = (k) =>
+  [Guide.Seer, Guide.Alchemist, Guide.Weaver, Guide.Architect].includes(k);
+function vowBlocks(k) {
+  // Moving the Shrine cannot revoke a vow or require a new one after rolling.
+  if (s.ignored || protectedByFool()) return false;
+  return s.declared === null ? needsVow() : s.declared !== k;
+}
 function permit(k) {
   return (
     companions().includes(k) &&
     !usedGuide(k) &&
     path() !== Path.TempleOfSilence &&
-    (path() !== Path.ShrineOfVows || s.declared === k) &&
-    (!s.test || k < 3)
+    !vowBlocks(k) &&
+    (!s.test || thresholdGuide(k))
   );
 }
 function usedGuide(k) {
@@ -294,7 +299,8 @@ function canUse(k, owner = s.a) {
   if (k === Guide.Martyr) return s.phase === 'offer' && owner === eligibleMartyr();
   if (owner !== s.a || !permit(k)) return false;
   if (k === Guide.Shepherd) return transfers(true).length > 0;
-  if (s.phase === 'before') return k === Guide.Architect && swaps().length > 0;
+  if (k === Guide.Architect)
+    return (s.phase === 'before' || s.phase === 'after') && swaps().length > 0;
   if (k === Guide.Wanderer) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
   return diceActions().some((a) => a.source === k);
 }
@@ -565,12 +571,15 @@ function routes() {
       const fall = r === 'Dark' && here() - x > n;
       const first = here() - n;
       const catchAt = fall && first < 0 && guardianOwner() >= 0 ? first : null;
-      // Same endpoint can still mean a different rescue or skipping a rescue entirely.
-      if (a.some((v) => v.x === x && v.catchAt === catchAt)) return;
+      if (a.some((v) => v.x === x)) return;
       a.push({ x, d, steps: n, effects, w, fall, catchAt, soft, block: barred(x) });
+      return fall;
     }
-    for (let n = 0; n <= optional.length; n++) add(forced.concat(optional.slice(0, n)));
-    if (r === 'Dark' && path() === Path.Ledge) add([], true);
+    // Count mandatory steps first. Optional movement ends where a fall begins.
+    for (let n = 0; n <= optional.length; n++) {
+      if (add(forced.concat(optional.slice(0, n)))) break;
+    }
+    if (r === 'Dark' && path() === Path.Ledge) add(forced, true);
   }
   return a;
 }

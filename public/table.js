@@ -200,7 +200,7 @@ function token(i) {
     '</span>'
   );
 }
-// Only legal endpoints are actionable. A fall can have multiple rescue points.
+// Each highlighted destination resolves to one move or fall.
 function pathChoices() {
   const all = routes(),
     open = all.filter((r) => !r.block),
@@ -221,21 +221,9 @@ function routeDescription(r) {
     .join(' · ');
 }
 function selectPath(x) {
-  const options = pathChoices().filter((r) => r.x === x);
-  if (!options.length) return inspect(x);
-  function commit(r) {
-    changeState(r.stay ? stay : () => move(r.x, r.w, r.steps));
-  }
-  if (options.length === 1) return commit(options[0]);
-  choose(
-    'Fall to ' + loc(x),
-    'Which landing should the Guardian try to protect?',
-    options.map((r) => [
-      (r.catchAt === null ? 'No rescue' : 'Catch at ' + loc(r.catchAt)) +
-        (r.effects.length ? ' · ' + r.effects.join(' + ') : ''),
-      () => commit(r),
-    ]),
-  );
+  const route = pathChoices().find((r) => r.x === x);
+  if (!route) return inspect(x);
+  changeState(route.stay ? stay : () => move(x, route.w, route.steps));
 }
 const landscape = new Map();
 function tile(x, options) {
@@ -450,7 +438,7 @@ function use(k, owner = s.a) {
   if (k === 1 || k === 2)
     choose('The ' + gname(k), guides[k][2], chooseDie(diceActions().filter((a) => a.source === k)));
   if (k === 4) share(true);
-  if (k === 8)
+  if (k === Guide.Architect)
     choose(
       'The Architect',
       'Positions and watching Guides stay in place.',
@@ -529,9 +517,18 @@ function spreadRow() {
 }
 function skyStatus(k = s.sky) {
   if (k < 0 || ['done', 'end'].includes(s.phase)) return '';
-  if (s.test) return 'Threshold rolls ignore Celestials.';
   if (s.origin === 0) return 'Equilibrium · Celestial effects suspended this turn.';
   if (protectedByFool()) return 'The Fool silences the sky.';
+  if (s.test) {
+    if (k !== Sky.Transcendence) return 'Only Transcendence applies at a threshold.';
+    if (!slot(here())) return 'No Guide watches here.';
+    const watcher = s.slot[here()];
+    if (!thresholdGuide(watcher)) return 'Only dice Guides and the Architect can act during a test.';
+    if (usedGuide(watcher)) return gname(watcher) + ' already used this test.';
+    if (watcher === Guide.Architect && !swaps().length)
+      return 'The Architect needs two revealed Paths on one side.';
+    return 'You may use the ' + gname(watcher) + ' watching here.';
+  }
   if (k === 11 && active(6)) return 'Isolation blocks Communion.';
   if (!active(k)) return paths[path()][0] + ' blocks ' + skyname(k) + ' this turn.';
   if (s.phase === 'after' && k === 3) {
@@ -572,10 +569,10 @@ function guideReason(k, owner) {
     return 'Wait for another player to enter an unguarded Light location.';
   }
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
-  if (s.test && k > 2) return 'Only dice Guides can help with a threshold roll.';
+  if (s.test && !thresholdGuide(k)) return 'Only dice Guides and the Architect can act during a test.';
   if (usedGuide(k)) return gname(k) + ' already used this ' + (s.test ? 'test.' : 'turn.');
   if (path() === 15) return 'The ' + pathName(15) + ' blocks your Guide abilities.';
-  if (path() === 13 && s.declared !== k)
+  if (vowBlocks(k))
     return s.declared === null
       ? 'Declare one Guide at the ' + pathName(13) + ' before rolling.'
       : 'Only your declared Guide can act at the ' + pathName(13) + '.';
@@ -586,7 +583,8 @@ function guideReason(k, owner) {
     if (!hand().some((g) => g !== 4)) return 'The Shepherd needs another Guide to send.';
     return 'No one else has room or permission to receive a Guide.';
   }
-  if (k === 8 && s.phase === 'before') return 'Reveal two ordinary Paths on the same side first.';
+  if (k === Guide.Architect && ['before', 'after'].includes(s.phase))
+    return 'Reveal two ordinary Paths on the same side first.';
   if (k === Guide.Wanderer && s.phase === 'after') {
     if (result() !== 'Light') return 'The Wanderer needs a Light win.';
     return 'The extra step offers no new legal destination on this roll.';
@@ -771,16 +769,27 @@ function stage(castIndex, options) {
         : active(9)
           ? 'Reversal'
           : '';
-      const bonuses = [...new Set(options.flatMap((v) => v.effects ?? []))];
-      desc = [rule, r + ' wins', ...bonuses.map((b) => (b === 'Wanderer' ? '✦ ' : '') + b + ' +1')]
+      const { forced } = bonuses(-1, r);
+      const effects = [...new Set(options.flatMap((v) => v.effects ?? []))];
+      const optional = effects
+        .filter((b) => !forced.includes(b))
+        .map((b) => (b === gname(Guide.Wanderer) ? '✦ ' : '') + b + ' +1');
+      desc = [
+        rule,
+        r + ' wins',
+        ...forced.map((b) => b + ' +1 required'),
+        optional.length && 'Optional ' + optional.join(', '),
+      ]
         .filter(Boolean)
         .join(' · ');
       if (options.some((v) => v.stay)) {
         note = canStayAtRampart()
           ? 'The Rampart lets you stay.'
           : routes().find((v) => v.block)?.block + ' You may stay.';
-      } else if (options.length === 1 && options[0].fall)
-        note = 'Gap at ' + loc(here() - options[0].steps) + ' · ' + routeDescription(options[0]);
+      } else if (options.length === 1 && options[0].fall) {
+        const gap = loc(here() - options[0].steps);
+        note = gap + ' is empty.' + (options[0].catchAt !== null ? ' The Guardian can catch you there.' : '');
+      }
     }
   } else if (phase === 'catch') {
     title = 'Catch the fall?';
@@ -826,7 +835,7 @@ function stage(castIndex, options) {
   if (canPickUp()) extra.push(act('Take ' + gname(s.slot[here()]), pickUp));
   if (canReplaceWatcher()) extra.push(button('Swap with ' + gname(s.slot[here()]), watcherMenu));
   if (canLeave()) extra.push(button('Leave Guide', leavePrompt));
-  if (active(10) && slot(here()) && canUse(s.slot[here()])) {
+  if (active(Sky.Transcendence) && slot(here()) && canUse(s.slot[here()])) {
     const k = s.slot[here()];
     extra.push(button('Use ' + gname(k), () => use(k)));
   }

@@ -59,7 +59,7 @@ const guides = [
     'On a Light win',
     'You may add 1 step in either direction. Stacks with Path and Celestial effects.',
   ],
-  ['Architect', 'Before rolling', 'Swap two revealed Paths on the same side.'],
+  ['Architect', 'Before or after rolling', 'Swap two revealed Paths on the same side.'],
 ];
 const paths = [
   ['Beacon Hill', 'Add 1 to the Light die.', 'Compare dice'],
@@ -68,7 +68,7 @@ const paths = [
   ['Mercy’s Well', 'If Lost, matching dice count as a Light win.', 'Matching dice'],
   ['Hallowed Grove', 'Ignore all Dark Celestials this turn.', 'Throughout turn'],
   ['The Rampart', 'On a Dark win with a 6, you may stay here.', 'Dark win'],
-  ['The Ledge', 'On a Dark win you may step just one space instead of falling.', 'Dark win'],
+  ['The Ledge', 'On a Dark win, you may stop after the required steps instead of falling.', 'Dark win'],
   ['The Crossroads', 'If Lost, you may reroll both dice once.', 'After rolling'],
   ['Vale of Doubt', 'Add 1 to the Dark die.', 'Compare dice'],
   ['The Narrow Gate', 'Reroll a Light 6 once.', 'Before optional changes'],
@@ -93,15 +93,15 @@ const skies = [
   ['Harmony', 'Lost players treat matching dice as a Light win.'],
   ['Benevolence', 'Guided players may ignore their Light Path before rolling.'],
   ['Providence', 'You may reroll a Light 1 once.'],
-  ['Undertow', 'A Dark win forces 1 extra step toward Dark.'],
+  ['Undertow', 'On a Dark win, you must move 1 extra step toward Dark before any fall.'],
   ['Eclipse', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
   ['Isolation', 'Players cannot give Guides to each other or offer the Martyr.'],
   ['Oppression', 'Reroll a Light 6 once.'],
-  ['Duality', 'You may add 1 step in either direction.'],
+  ['Duality', 'You may add 1 step in either direction before a fall begins.'],
   ['Reversal', 'The lower die wins. Matching dice resolve as usual.'],
   [
     'Transcendence',
-    'Use the Guide watching your location without taking it. Lost players remain Lost.',
+    'Use the Guide watching your location, even at a threshold. Lost players remain Lost.',
   ],
   ['Communion', 'Before rolling, you may give Guides to other players across any distance.'],
 ];

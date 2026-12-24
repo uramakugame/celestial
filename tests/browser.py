@@ -287,7 +287,7 @@ def exercise(page):
     click("Return to journey")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
 
-    # A Dark win forces the Wanderer to fall. Duality separately allows a second catch.
+    # Neither the Wanderer nor Duality can extend a fall already in progress.
     preset("Guardian · rescue")
     page.evaluate("""() => {
         s.p[0].h=[7];s.slot[3]=1;
@@ -304,10 +304,54 @@ def exercise(page):
     click("↶ Undo")
     page.evaluate("() => {overrideSky(Sky.Duality);render()}")
     move(-4)
-    click("Catch at Dark III · Duality")
-    state("s.phase==='catch' && s.catchAt===-3 && !usedGuide(7)")
+    state("!m.open && s.phase==='catch' && s.catchAt===-2 && !usedGuide(7)")
     click("Place Guardian")
-    state("here()===-3 && !usedGuide(7) && !s.stats.falls")
+    state("here()===-2 && !usedGuide(7) && !s.stats.falls")
+
+    preset("Undertow + Duality · fall")
+    assert choices() == [-5]
+    description = page.locator(".stage .sub").inner_text()
+    assert "Undertow +1 required" in description and "Duality" not in description
+    assert "Dark III is empty" in page.locator(".stage .hint").inner_text()
+    page.evaluate("""() => {
+        s.slot[-3] = s.slot[4]; delete s.slot[4]
+        s.slot[-4] = s.slot[3]; delete s.slot[3]
+        render()
+    }""")
+    assert sorted(choices()) == [-4, -3]
+    assert "Optional Duality +1" in page.locator(".stage .sub").inner_text()
+    preset("Undertow + Duality · fall")
+    move(-5)
+    state("!m.open && s.phase==='catch' && s.catchAt===-3 && s.pending.steps===2")
+    assert "Dark III" in page.locator(".stage .sub").inner_text()
+    page.reload()
+    click("Place Guardian")
+    state("here()===-3 && s.slot[-3]===Guide.Guardian && !s.stats.falls")
+    click("↶ Undo")
+    click("Fall to the Precipice")
+    state("here()===-5 && s.stats.falls===1 && guardianOwner()===1")
+
+    # The Alchemist travels with us. The Architect watches the Summit.
+    preset("Summit · Transcendence")
+    assert page.get_by_role("button", name="Use Architect", exact=True).is_visible()
+    page.evaluate("() => {const seq = [6,5]; die = () => seq.shift()}")
+    click("Roll dice")
+    click("Use Architect")
+    page.locator("#modal .choice").first.click()
+    state("""s.test && s.phase==='after' && s.dice.join()==='6,5' && s.slot[5]===8 &&
+        at(-2)===Path.EchoCave && at(-1)===Path.SunrisePass && usedGuide(8) && canUse(1)""")
+    assert not page.get_by_role("button", name="Use Architect", exact=True).count()
+    page.reload()
+    state("usedGuide(8) && !canUse(8) && canUse(1)")
+    click("Confirm Light")
+    state("s.end==='Enlightenment'")
+
+    preset("Architect · swap")
+    page.evaluate("() => {const seq = [3,4]; die = () => seq.shift()}")
+    click("Roll dice")
+    use("Architect")
+    page.locator("#modal .choice").first.click()
+    state("s.dice.join()==='3,4' && usedGuide(8) && !canUse(8)")
 
     # A threshold landing is separate from the next player's turn and the test.
     def rotate():
