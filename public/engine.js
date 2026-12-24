@@ -396,9 +396,12 @@ function swap(x, y) {
 }
 function transfers(shepherd = false) {
   const a = [];
-  if (s.test || active(6)) return a;
-  if (shepherd ? !permit(4) || !['before', 'after'].includes(s.phase) : s.phase !== 'before') return a;
-  const anywhere = shepherd || active(11);
+  if (s.test || (here() !== 0 && active(6))) return a;
+  if (shepherd) {
+    if (!permit(4) || !['before', 'after'].includes(s.phase)) return a;
+  } else if (s.phase !== 'before' && s.phase !== 'done') return a;
+  // Communion extends the pre-roll window only. At turn end, meet in person.
+  const anywhere = shepherd || (s.phase === 'before' && active(11));
   const offered = shepherd ? hand().filter((g) => g !== 4) : hand();
   const canExchange = !shepherd && allowsReceiving(s.a);
   s.p.forEach((p, i) => {
@@ -418,15 +421,18 @@ function give(i, g, h = null, shepherd = false) {
   if (shepherd) spend(4);
   const mine = hand(),
     theirs = s.p[i].h;
+  let message;
   if (h === null) {
     mine.splice(mine.indexOf(g), 1);
     theirs.push(g);
-    log(who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.');
+    message = who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.';
   } else {
     mine[mine.indexOf(g)] = h;
     theirs[theirs.indexOf(h)] = g;
-    log(who() + ' exchanges the ' + gname(g) + ' for ' + who(i) + '’s ' + gname(h) + '.');
+    message = who() + ' exchanges the ' + gname(g) + ' for ' + who(i) + '’s ' + gname(h) + '.';
   }
+  log(message);
+  if (s.phase === 'done') s.done = message;
   if (s.declared !== null && s.declared >= 0 && !hand().includes(s.declared)) s.declared = null;
 }
 function bonuses(d) {

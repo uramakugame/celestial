@@ -61,6 +61,21 @@ def exercise(page):
         assert page.locator("tbody tr").count() == count
     click("Close")
     assert turn_layout() == initial_layout
+    preset("Meet on Light I")
+    state("s.phase === 'after' && !transfers().length")
+    click("→ Light I")
+    state("s.phase === 'done' && here() === s.p[1].x")
+    click("Share Guides")
+    assert give.all_text_contents() == ["Give Shepherd to Player 2"]
+    click("Give Shepherd to Player 2")
+    state("s.a === 0 && s.phase === 'done' && !hand().length && s.p[1].h.join() === '0,4'")
+    click("↶ Undo")
+    click("Share Guides")
+    page.locator("dialog summary").click()
+    click("Exchange your Shepherd for Player 2’s Seer")
+    state("hand().join() === '0' && s.p[1].h.join() === '4' && s.slot[1] === 2")
+    click("End turn · Next up: Player 2 →")
+    state("s.a === 1 && s.phase === 'before' && hand().join() === '4'")
     preset("Stack up to four steps")
     click("Use Shepherd")
     gifts = page.locator("dialog .choice").all_text_contents()

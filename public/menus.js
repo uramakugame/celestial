@@ -204,7 +204,7 @@ function rules() {
     `
 <p>Build a shared route to Enlightenment. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
 <details open><summary>On your turn</summary>
-<p>Before rolling, you may offer one of your Guides to a player on your space, including Equilibrium. With their agreement, give them the Guide if they have room or exchange one Guide each. Only the active player can initiate sharing. You can still use an eligible after-roll ability before you confirm.</p>
+<p>You may share Guides before rolling and again after resolving your turn, before pressing End turn. Offer one of your Guides to a player on your current space, including Equilibrium. With their agreement, give them the Guide if they have room or exchange one Guide each. Only the active player can initiate sharing.</p>
 <p><b>Light wins</b> · Choose one step in either direction. A voluntary descent can stop on an empty space.</p>
 <p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Precipice.</p>
 <p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
@@ -353,6 +353,7 @@ function lab() {
           'Stacked skies',
           pathName(9) + ' + Oppression',
           pathName(5) + ' + Reversal',
+          'Meet on Light I',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -518,6 +519,12 @@ function preset(i) {
       Object.assign(s.slot, { 1: 6, 2: 2 });
       overrideSky(9);
     }
+    if (i === 19) {
+      giveTo(0, 4);
+      giveTo(1, 0);
+      s.p[1].x = 1;
+      Object.assign(s.slot, { 1: 2, 2: 1 });
+    }
     for (let n of nums) if ((n > 0 && slot(n)) || s.p.some((p) => p.x === n)) s.seen[n] = true;
     let rest = arr(9, (j) => j).filter(
       (g) => !s.p.some((p) => p.h.includes(g)) && !Object.values(s.slot).includes(g),
@@ -529,6 +536,7 @@ function preset(i) {
     if (i === 16) return;
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);
+    if (i === 19) return roll([5, 2]);
     if (i >= 12) roll(i === 13 ? [6, 2] : [1, 5]);
     else if (i !== 5 && i !== 8)
       roll([6, 7].includes(i) ? [3, 3] : [1, 4, 9, 11].includes(i) ? [2, 5] : [5, 2]);

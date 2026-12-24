@@ -615,6 +615,7 @@ function stage(animate) {
   const phase = s.phase;
   let directions = '';
   let titleTop = 'Turn ' + s.turn + '  ·  ' + loc(here());
+  if (transfers().length) extra.push(button('Share Guides', () => share()));
   if (test) {
     title = testName();
     titleTop = esc(who()) + '  ·  ' + loc(here());
@@ -643,7 +644,6 @@ function stage(animate) {
               ? 'Light lets you choose your direction. Dark pulls you toward the Abyss.'
               : 'No Path effect applies this turn.';
     if (s.hermit) desc += ' The Hermit shields you from all Celestials.';
-    if (!test && transfers().length) extra.push(button('Share Guides', () => share()));
     if (path() === 13 && companions().length && s.declared === null) {
       for (let k of companions())
         main.push(

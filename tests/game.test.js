@@ -445,6 +445,70 @@ test('Only the active player can offer a Guide before rolling on the same space'
       assert.equal(hand().join(), '2');
     }
   }));
+test('End-of-turn sharing follows the destination and keeps the active turn open', () =>
+  check(() => {
+    stage({ tile: 8, h: [4, 2], celestial: 11 });
+    s.map[2] = 9;
+    s.p[1].x = 2;
+    s.p[2].x = 1;
+    assert.ok(transfers().some(([i]) => i === 1));
+    roll([5, 2]);
+    assert.equal(transfers().length, 0);
+    move(2);
+    assert.equal(s.phase, 'offer');
+    assert.equal(transfers().length, 0);
+    offer(s.a, 2);
+    assert.equal(transfers().length, 2);
+    assert.ok(transfers().every(([i, g]) => i === 1 && g === 4));
+    assert.equal(transfers(true).length, 0);
+    give(2, 4);
+    give(1, null, 5);
+    assert.equal(hand().join(), '4');
+    give(1, 4, 5);
+    assert.equal(hand().join(), '5');
+    assert.equal(s.p[1].h.join(), '4');
+    give(1, 5);
+    assert.equal(hand().length, 0);
+    assert.equal(s.p[1].h.join(), '4,5');
+    assert.equal(s.slot[2], 2);
+    assert.equal(s.a, 0);
+    assert.equal(s.phase, 'done');
+    assert.equal(s.done, s.log[0][1]);
+  }));
+test('A newly met Dark Guide can be shared once discovery is complete', () =>
+  check(() => {
+    stage({ h: [] });
+    s.slot[-1] = 4;
+    s.p[1].x = -1;
+    roll([2, 4]);
+    move(-1);
+    assert.equal(s.phase, 'discover');
+    assert.equal(transfers().length, 0);
+    discover(s.a);
+    give(1, 4);
+    assert.equal(s.p[1].h.join(), '5,4');
+    assert.equal(hand().length, 0);
+    assert.ok(!slot(-1));
+  }));
+test('End-of-turn gifts respect Isolation and the Hermitage, and Equilibrium remains free', () =>
+  check(() => {
+    for (const [destination, tile, celestial, allowed] of [
+      [2, 9, 6, false],
+      [2, 12, -1, false],
+      [0, -1, 6, true],
+    ]) {
+      stage({ tile: 8, celestial });
+      if (destination) {
+        s.map[destination] = tile;
+        s.slot[destination] = 1;
+      }
+      s.p[1].x = destination;
+      roll([5, 2]);
+      move(destination);
+      assert.equal(s.phase, 'done');
+      assert.equal(transfers().length > 0, allowed);
+    }
+  }));
 test('Communion allows distant sharing, Isolation blocks it and Equilibrium ignores both', () =>
   check(() => {
     stage({ tile: 8 });
