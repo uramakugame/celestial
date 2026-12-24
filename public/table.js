@@ -302,11 +302,11 @@ function tile(x, options) {
     <span class="watch ${cost ? 'cost' : slot(x) ? 'on' : 'empty'}"><span class="full">${cost ? (hand().length ? 'Offer Guide' : 'Martyr') : status}</span><span class="short">${summary}</span></span>
   </button>${route ? '<button class="inspect" aria-label="Inspect ' + loc(x) + '" onclick="inspect(' + x + ')">i</button>' : ''}`;
 }
-function cube(i) {
+function cube(i, castIndex) {
   let n = s.dice?.[i],
     color = i ? '#f2defe' : '#593613',
     spots = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const clickable = diceActions().some((a) => a.index === i || a.index === 2);
+  const clickable = diceActions().some((a) => a.index === i || a.index === BOTH_DICE);
   const tag = clickable ? 'button' : 'div';
   const attrs = clickable
     ? ' onclick="dieMenu(' +
@@ -323,6 +323,7 @@ function cube(i) {
     attrs +
     ' class="die ' +
     (i ? 'dark' : '') +
+    (castIndex === i ? ' cast' : '') +
     '"><svg viewBox="0 0 70 70" aria-hidden="true"><defs><linearGradient id="face' +
     i +
     '" x2="1" y2="1"><stop stop-color="' +
@@ -405,7 +406,7 @@ function choose(t, desc, items) {
     '<p>' + desc + '</p>' + join(items.map(([label, fn]) => button(label, fn, 'choice', true))),
   );
 }
-function changeState(fn, animate = false) {
+function changeState(fn, castIndex = null) {
   closeDialog();
   const from = here(),
     player = s.a,
@@ -413,7 +414,7 @@ function changeState(fn, animate = false) {
   historyStack.push(JSON.stringify(s));
   if (historyStack.length > 70) historyStack.shift();
   fn();
-  render(animate);
+  render(castIndex);
   focusDecision();
   if (
     turn === s.turn &&
@@ -430,8 +431,8 @@ function undo() {
   render();
   focusDecision();
 }
-function act(label, fn, cls = '', anim = false) {
-  return button(label, () => changeState(fn, anim), cls);
+function act(label, fn, cls = '', castIndex = null) {
+  return button(label, () => changeState(fn, castIndex), cls);
 }
 function use(k, owner = s.a) {
   if (!canUse(k, owner)) return guideInfo(k, owner);
@@ -445,7 +446,7 @@ function use(k, owner = s.a) {
       ],
     );
   if (k === 3) return changeState(catchFall);
-  if (k === 0) return changeState(() => change(0, 2), true);
+  if (k === Guide.Seer) return changeState(() => change(k, BOTH_DICE), BOTH_DICE);
   if (k === 1 || k === 2)
     choose('The ' + gname(k), guides[k][2], chooseDie(diceActions().filter((a) => a.source === k)));
   if (k === 4) share(true);
@@ -480,11 +481,11 @@ function dieLabel({ source, index }) {
 function chooseDie(options) {
   return options.map((a) => [
     dieLabel(a),
-    () => changeState(() => change(a.source, a.index), true),
+    () => changeState(() => change(a.source, a.index), a.index),
   ]);
 }
 function dieMenu(index) {
-  const available = diceActions().filter((a) => a.index === index || a.index === 2);
+  const available = diceActions().filter((a) => a.index === index || a.index === BOTH_DICE);
   if (!available.length) return;
   choose(
     (index ? 'Dark' : 'Light') + ' die',
@@ -685,7 +686,7 @@ function providenceReady() {
   return diceActions().some((a) => a.source === skyname(Sky.Providence));
 }
 
-function stage(animate, options) {
+function stage(castIndex, options) {
   const phase = s.phase,
     main = [],
     extra = [];
@@ -717,7 +718,7 @@ function stage(animate, options) {
       for (const k of companions()) main.push(act('Declare ' + gname(k), () => declare(k)));
       main.push(act('No Guide', () => declare(-1)));
     } else {
-      main.push(act('Roll dice', () => roll(), 'primary', true));
+      main.push(act('Roll dice', () => roll(), 'primary', BOTH_DICE));
       if (s.declared !== null && path() === 13)
         desc = s.declared < 0 ? 'No Guide declared.' : 'Vow · ' + gname(s.declared);
     }
@@ -821,7 +822,9 @@ function stage(animate, options) {
   const rolls = phase === 'after' ? s.rollNotes : [];
   return `<small class="turn">${player}</small>
     <h2 tabindex="-1">${title}</h2>
-    <div class="dice ${animate ? 'cast' : ''}">${cube(1)}<span class="gold">✧</span>${cube(0)}</div>
+    <div class="dice ${castIndex === BOTH_DICE ? 'cast' : ''}">
+      ${cube(1, castIndex)}<span class="gold">✧</span>${cube(0, castIndex)}
+    </div>
     <div class="sub">${desc}</div>
     ${join(rolls.slice(-2).map((t) => '<div class="roll-note">' + esc(t) + '</div>'))}
     <div class="controls">${join(main)}</div><div class="controls extra">${join(extra)}</div>
@@ -929,7 +932,7 @@ function paint(node, html) {
     node._html = html;
   }
 }
-function render(anim = false) {
+function render(castIndex = null) {
   actions = [];
   document.documentElement.style.setProperty('--active', colors[s.a]);
   const table = $('table'),
@@ -962,8 +965,7 @@ function render(anim = false) {
   const players = table.querySelector('.table');
   players.className = 'table n' + s.p.length;
   const turnPanel = players.firstElementChild;
-  turnPanel.innerHTML = stage(anim, options);
-  turnPanel.scrollTop = 0;
+  turnPanel.innerHTML = stage(castIndex, options);
   while (players.lastElementChild !== turnPanel) players.lastElementChild.remove();
   players.insertAdjacentHTML('beforeend', join(s.p.map(seat)));
   table.querySelector('footer').innerHTML = `<div>Round ${1 + Math.floor((s.turn - 1) / s.p.length)}

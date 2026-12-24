@@ -242,6 +242,8 @@ function rerollId(name) {
 function alreadyRerolled(name) {
   return s.rerolled.includes(rerollId(name));
 }
+// Dice actions target Light (0), Dark (1), or both, even if the face stays the same.
+const BOTH_DICE = 2;
 function diceActions() {
   if (s.phase !== 'after' || !s.dice) return [];
   const a = [];
@@ -253,9 +255,9 @@ function diceActions() {
     if (!alreadyRerolled(source)) a.push({ source, index });
   }
   if (path() === Path.EchoCave) optional(pathName(Path.EchoCave), 1);
-  if (path() === Path.Crossroads && !hand().length) optional(pathName(Path.Crossroads), 2);
+  if (path() === Path.Crossroads && !hand().length) optional(pathName(Path.Crossroads), BOTH_DICE);
   if (active(Sky.Providence) && s.dice[0] === 1) optional(skyname(Sky.Providence), 0);
-  if (permit(Guide.Seer)) a.push({ source: 0, index: 2 });
+  if (permit(Guide.Seer)) a.push({ source: 0, index: BOTH_DICE });
   return a;
 }
 function change(source, index) {
@@ -264,10 +266,11 @@ function change(source, index) {
   if (isGuide) spend(source);
   else s.rerolled.push(rerollId(source));
   const old = s.dice.slice();
-  if (index === 2) s.dice = [die(), die()];
+  if (index === BOTH_DICE) s.dice = [die(), die()];
   else s.dice[index] = source === Guide.Alchemist ? 7 - old[index] : die();
-  const show = (d) => (index === 2 ? d.join(' / ') : String(d[index]));
-  const note = show(old) === show(s.dice) ? (index === 2 ? ' (same pair)' : ' (same face)') : '';
+  const show = (d) => (index === BOTH_DICE ? d.join(' / ') : String(d[index]));
+  const note =
+    show(old) === show(s.dice) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
   const name = isGuide ? gname(source) : source;
   recordRoll(
     name + ' · ' + ['Light', 'Dark', 'Both'][index] + ' ' + show(old) + ' → ' + show(s.dice) + note,

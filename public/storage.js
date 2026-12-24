@@ -172,9 +172,9 @@ function enterPractice() {
   practice = { game: JSON.stringify(s), history: historyStack };
   historyStack = [];
 }
-function practiceAction(fn, animate = false) {
+function practiceAction(fn, castIndex = null) {
   enterPractice();
-  changeState(fn, animate);
+  changeState(fn, castIndex);
 }
 function returnToJourney() {
   if (!practice) return;

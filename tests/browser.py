@@ -35,12 +35,32 @@ def exercise(page):
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
+    def check_cast(*expected):
+        # Inspect CSS on the actual faces, independent of how fast Chromium finishes the animation.
+        moving = page.locator(".die svg").evaluate_all("""faces => faces
+            .filter(face => getComputedStyle(face).animationName === 'cast')
+            .map(face => face.closest('.die').classList.contains('dark') ? 'Dark' : 'Light')""")
+        assert sorted(moving) == sorted(expected), (moving, expected)
+
     def turn_layout():
         return page.evaluate("""() => {
             const panel = document.querySelector('.stage').getBoundingClientRect()
             const top = selector => document.querySelector(selector).getBoundingClientRect().top
             return [panel.top, panel.height, top('.dice'), top('footer')]
         }""")
+
+    def check_prompt(layout):
+        assert turn_layout() == layout
+        state("""(() => {
+            const panel = document.querySelector('.stage')
+            const bounds = panel.getBoundingClientRect()
+            return panel.scrollHeight <= panel.clientHeight + 1 &&
+                panel.scrollWidth <= panel.clientWidth + 1 &&
+                [...panel.querySelectorAll('button, .roll-note, .hint')].every(el => {
+                    const rect = el.getBoundingClientRect()
+                    return rect.top >= bounds.top && rect.bottom <= bounds.bottom
+                })
+        })()""")
 
     initial_layout = turn_layout()
     click("Reveal Celestial 5")
@@ -117,6 +137,7 @@ def exercise(page):
     state("s.slot[2] === 7 && hand().includes(4)")
     click("↶ Undo")
     state("s.slot[2] === 4 && hand().includes(7)")
+    page.emulate_media(reduced_motion="no-preference")
     # Fix the replacement die, independent of SVG stars and deck randomness.
     page.evaluate("die = () => 1")
     preset("Light and Dark rerolls")
@@ -126,15 +147,19 @@ def exercise(page):
     assert page.locator("#modalHeading").text_content() == "Providence"
     page.locator("dialog .choice").click()
     state("s.rollNotes[0].includes('same face')")
+    check_cast("Light")
     state("!diceActions().some(a => a.source === 'Providence')")
     click("Change Dark die, showing 5")
     page.locator("dialog").get_by_role("button", name="Echo Cave · reroll Dark").click()
     state("result() === 'Quiet' && canUse(2)")
+    check_cast("Dark")
     use("Weaver")
     click("Reroll Light · 1")
+    check_cast("Light")
     state("s.used === 2 && !diceActions().length")
     click("↶ Undo")
     state("canUse(2) && s.rerolled.length === 2")
+    check_cast()
     page.reload()
     state("canUse(2) && s.rerolled.length === 2")
     page.evaluate("die = () => 2")
@@ -163,6 +188,7 @@ def exercise(page):
     use("Alchemist")
     assert page.locator("dialog .choice").all_text_contents() == ["Flip Light · 6 → 1"]
     click("Flip Light · 6 → 1")
+    check_cast("Light")
     assert -1 not in choices()
     click("↶ Undo")
     click("Playtest")
@@ -181,6 +207,7 @@ def exercise(page):
     click("Change Dark die, showing 5")
     assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2"]
     click("Flip Dark · 5 → 2")
+    check_cast("Dark")
     state("usedGuide(1) && !canUse(1) && s.dice.join() === '2,2' && result() === 'Celestial'")
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
@@ -189,6 +216,7 @@ def exercise(page):
     page.locator(".tile.here").click()
     page.locator("dialog .choice").click()
     state("s.dice.join() === '2,2' && alreadyRerolled('The Crossroads')")
+    check_cast("Light", "Dark")
     preset("Guided tie")
     assert choices() == []
     page.locator(".spread .back").first.click()
@@ -201,7 +229,11 @@ def exercise(page):
     assert "5 revealed · 4 in effect" in page.locator(".sky").text_content()
     click("Roll dice")
     state("canUse(0) && !hand().includes(0)")
+    check_cast("Light", "Dark")
     click("Use Seer")
+    check_cast("Light", "Dark")
+    page.emulate_media(reduced_motion="reduce")
+    check_cast()
     state("usedGuide(0) && s.slot[1]===0")
     preset("Guardian · rescue")
     page.locator(".seat.i1 .gCard").filter(has_text="Guardian").click()
@@ -293,12 +325,12 @@ def exercise(page):
     assert "Abyss" in page.locator("dialog").inner_text()
     click("Close")
     preset("Stack up to four steps")
-    # Switching from a short turn to the tallest movement list must keep the board still.
-    for width, height in [(2560, 1440), (1280, 720), (1001, 600)]:
+    # Dense prompts must fit inside the turn panel without shifting the board.
+    for width, height in [(2560, 1440), (1680, 1050), (1440, 901), (1280, 720), (1001, 600), (1024, 560)]:
         page.set_viewport_size({"width": width, "height": height})
         short_turn = turn_layout()
         page.evaluate("preset(10)")
-        assert turn_layout() == short_turn
+        check_prompt(short_turn)
         state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
         page.evaluate("preset(12)")
         assert turn_layout() == short_turn
@@ -306,6 +338,21 @@ def exercise(page):
         state("""Array.from(document.querySelectorAll('.stage,.seat,.sky')).every(
             e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)""")
         state("parseFloat(getComputedStyle(document.querySelector('.gCard small')).fontSize)>=11")
+        # Quiet Skies with two automatic rerolls and a Seer at the location.
+        page.evaluate("""() => {
+            preset(17)
+            ;[s.slot[2], s.slot[-5]] = [s.slot[-5], s.slot[2]]
+            s.revealed.push(Sky.Transcendence)
+            s.sky = Sky.Transcendence
+            roll([6, 1, 6, 1])
+            render()
+        }""")
+        state("result() === 'Quiet' && s.rollNotes.length === 2 && canUse(Guide.Seer)")
+        check_prompt(short_turn)
+        # Arrive at the Precipice with another player and a waiting Guide.
+        page.evaluate("() => {preset(1); s.p[1].x = -5; move(-5); discover(-1); render()}")
+        state("s.phase === 'done' && here() === -5 && transfers().length > 0")
+        check_prompt(short_turn)
 
     for width, height in [(390,844), (320,568)]:
         page.set_viewport_size({"width":width, "height":height})

@@ -565,13 +565,13 @@ nav button:last-child {
 .stage {
   grid-area: 1/2/3/3;
   min-height: 0;
-  overflow: auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   flex-direction: column;
   text-align: center;
-  padding: 1.1em 0.8em;
-  gap: 0.47em;
+  padding: 0.7em 0.8em;
+  gap: 0.32em;
   background: radial-gradient(ellipse at 50% 30%, #3c456330, transparent 60%), #10182aee;
   border-color: #c2b18b59;
 }
@@ -1238,11 +1238,10 @@ dialog.reference {
   .pos {
     flex: none;
   }
-  .stage {
-    position: relative;
-  }
-  .stage .turn {
-    margin-top: clamp(12px, 15vh - 74px, 146px);
+  /* Reserve room for the longest prompt. Only the space above the dice can shrink. */
+  .stage::before {
+    content: '';
+    flex: 0 1 clamp(0px, 100% - 23em, 4em);
   }
   .stage h2 {
     min-height: 1.38em;
@@ -1337,6 +1336,10 @@ dialog.reference {
   }
   .stage .controls {
     gap: 0.3em;
+    margin-top: 0;
+  }
+  .stage .controls button {
+    padding-inline: 0.6em;
   }
   .pair .gCard .sub {
     display: none;
@@ -1352,6 +1355,39 @@ dialog.reference {
   }
   .band .entry .sub {
     -webkit-line-clamp: 1;
+  }
+}
+/* In short desktop windows, keep the dice alongside the prompt. */
+@media (min-width: 1001px) and (max-height: 599px) {
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 2.1em 3em;
+    align-content: start;
+    justify-items: center;
+    padding: 0.45em;
+  }
+  .stage::before {
+    display: none;
+  }
+  .stage > * {
+    grid-column: 1 / -1;
+  }
+  .stage .turn,
+  .stage h2 {
+    grid-column: 1;
+    max-width: 100%;
+    min-width: 0;
+    line-height: 1.15;
+  }
+  .stage .turn b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage .dice {
+    grid-area: 1 / 2 / 3 / 3;
+    gap: 0.7em;
   }
 }
 @media (max-width: 1000px) {

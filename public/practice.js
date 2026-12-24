@@ -59,7 +59,7 @@ function forceRoll() {
     log('Playtest · selected dice ' + d.join(' / '));
     if (path() === 13 && s.declared === null) s.declared = -1;
     roll(d);
-  }, true);
+  }, BOTH_DICE);
 }
 function overrideSky(k) {
   resetSpread(k);
