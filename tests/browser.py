@@ -24,6 +24,14 @@ def exercise(page):
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
+    def turn_layout():
+        return page.evaluate("""() => {
+            const panel = document.querySelector('.stage').getBoundingClientRect()
+            const top = selector => document.querySelector(selector).getBoundingClientRect().top
+            return [panel.top, panel.height, top('.dice'), top('footer')]
+        }""")
+
+    initial_layout = turn_layout()
     click("Reveal Celestial 5")
     state("s.revealed.length===1 && s.revealed[0]===s.spread[4] && s.phase==='before'")
     click("Cards")
@@ -31,7 +39,10 @@ def exercise(page):
         page.get_by_role("tab", name=tab).click()
         assert page.locator("tbody tr").count() == count
     click("Close")
+    assert turn_layout() == initial_layout
     preset("Stack up to four steps")
+    assert turn_layout() == initial_layout
+    state("document.documentElement.scrollHeight === innerHeight")
     click("→ Light II · 4 steps · Wanderer")
     click("Shepherd")
     click("Replace Shepherd")
@@ -94,6 +105,15 @@ def exercise(page):
     click("→ Light II · 4 steps · Wanderer")
     click("Shepherd")
     state("s.slot[2] === 4 && s.used === 7")
+    # Switching from a short turn to the tallest movement list must keep the board still.
+    for width, height in [(2560, 1440), (1280, 720)]:
+        page.set_viewport_size({"width": width, "height": height})
+        short_turn = turn_layout()
+        page.evaluate("preset(10)")
+        assert turn_layout() == short_turn
+        state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
+        page.evaluate("preset(12)")
+        assert turn_layout() == short_turn
     assert not errors, errors
 
 

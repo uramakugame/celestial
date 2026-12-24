@@ -272,7 +272,7 @@ nav button:last-child,
 }
 .tile .art {
   width: 100%;
-  height: clamp(98px, min(11.3vw, 20vh), 300px);
+  height: clamp(98px, min(11.3vw, 18vh), 300px);
   display: block;
 }
 .scene {
@@ -359,6 +359,7 @@ nav button:last-child,
 .band {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--gap);
   margin: var(--gap) 0;
 }
@@ -373,10 +374,11 @@ nav button:last-child,
 .entry {
   text-align: left;
   width: 100%;
+  overflow: auto;
   padding: 0.8em 1.1em;
   min-width: 0;
   display: flex;
-  align-items: center;
+  align-items: safe center;
   gap: 1em;
 }
 .sky {
@@ -419,8 +421,8 @@ nav button:last-child,
 }
 .table {
   display: grid;
-  grid-template-columns: 1fr 1.1fr 1fr;
-  grid-template-rows: repeat(2, minmax(10.1em, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: var(--gap);
 }
 .seat {
@@ -507,15 +509,24 @@ nav button:last-child,
 }
 .stage {
   grid-area: 1/2/3/3;
+  min-height: 0;
+  overflow: auto;
   display: flex;
   align-items: center;
   flex-direction: column;
-  justify-content: center;
   text-align: center;
-  padding: 1em;
-  gap: 0.74em;
+  padding: 0.65em 0.8em;
+  gap: 0.35em;
   background: radial-gradient(ellipse at 50% 30%, #3c456330, transparent 60%), #10182aee;
   border-color: #c2b18b59;
+}
+.stage > * {
+  flex-shrink: 0;
+}
+/* Center the actions below the dice without shifting the dice between rolls. */
+.stage::after {
+  content: '';
+  margin-top: auto;
 }
 .stage .turn {
   color: var(--active);
@@ -529,16 +540,17 @@ nav button:last-child,
   align-items: center;
   justify-content: center;
   gap: 1.8em;
-  padding: 0.35em 0.5em;
+  padding: 0.42em 0.5em;
+  margin-bottom: auto;
 }
 .die {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.62em;
+  gap: 0.58em;
 }
 .die svg {
-  width: clamp(54px, min(5.1vw, 8.7vh), 136px);
+  width: clamp(46px, min(5.1vw, 7.4vh), 120px);
   height: auto;
   border-radius: 20%;
   box-shadow:
@@ -580,6 +592,10 @@ nav button:last-child,
   background: #ffffff09;
   color: #d5d8e5;
   font-size: 0.85em;
+}
+.stage:has(.directions button:nth-child(3)) .hint {
+  padding-block: 0;
+  background: transparent;
 }
 .controls:empty {
   display: none;
@@ -698,36 +714,75 @@ summary {
   animation-direction: normal;
   animation-delay: 0.05s;
 }
-@media (min-width: 1100px) and (min-height: 960px) {
-  .table {
-    grid-template-rows: repeat(2, minmax(19vh, 1fr));
+/* Keep the table in the remaining viewport space regardless of the active menu. */
+@media (min-width: 1001px) {
+  body {
+    --gap: clamp(8px, 1.2vh, 22px);
   }
-  .stage {
-    gap: 1em;
+  header {
+    padding-block: 0.55em;
+  }
+  main {
+    display: grid;
+    height: 100vh;
+    min-height: 42em;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding-bottom: 0.6em;
+  }
+  #table {
+    display: grid;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+    min-width: 0;
+  }
+  .seat {
+    gap: 0.45em;
+    padding: 0.62em 0.8em;
+    overflow: auto;
+  }
+  .hand {
+    min-height: min-content;
+  }
+  .band {
+    height: 6.1em;
+  }
+  .sky,
+  .entry {
+    padding-block: 0.38em;
+  }
+  .route {
+    padding-block: 0.5em;
+  }
+  footer {
+    margin-top: 0.7em;
   }
 }
 @media (max-height: 820px) and (min-width: 1001px) {
   header {
-    padding: 0.45em 0;
+    padding: 0.3em 0;
   }
-  .route {
-    padding: 0.6em 0;
+  main {
+    padding-bottom: 0.35em;
+  }
+  footer {
+    margin-top: 0.4em;
+  }
+  .band {
+    height: 5.5em;
   }
   .sky,
   .entry {
-    padding: 0.54em 0.9em;
-  }
-  .tile .art {
-    height: 18vh;
-  }
-  .seat {
-    padding: 0.65em 0.85em;
+    padding: 0.25em 0.9em;
   }
   .stage {
-    gap: 0.49em;
+    padding: 0.5em;
+    gap: 0.24em;
   }
-  .table {
-    grid-template-rows: repeat(2, minmax(9.2em, 1fr));
+  .tile .art {
+    height: 15vh;
+  }
+  .seat {
+    gap: 0.36em;
+    padding: 0.4em 0.65em;
   }
 }
 @media (max-width: 1150px) {
@@ -758,6 +813,7 @@ summary {
   }
   .stage {
     width: 100%;
+    height: 30em;
     order: -1;
   }
   .seat {
@@ -790,11 +846,13 @@ summary {
     min-width: 35%;
   }
   .band {
+    height: 7.5em;
     grid-template-columns: 1.2fr 1fr;
   }
   .sky,
   .entry {
-    padding: 0.75em;
+    padding: 0.5em;
+    height: 100%;
   }
   .orb {
     width: 2.5em;
@@ -824,10 +882,6 @@ summary {
   nav button:last-child {
     padding: 0.45em 0.5em;
     margin: 0;
-  }
-  .stage {
-    padding: 0.9em;
-    gap: 0.58em;
   }
   .side {
     font-size: 1.06em;
@@ -899,12 +953,6 @@ button.die small {
 }
 .roll-note + .roll-note {
   margin-top: -0.35em;
-}
-.stage .dice {
-  padding-top: 0.54em;
-}
-button.die small {
-  margin-top: 0.18em;
 }
 dialog.reference {
   width: min(95vw, 70em);
@@ -982,30 +1030,30 @@ dialog.reference {
 .directions > div {
   display: flex;
   flex-direction: column;
-  gap: 0.4em;
+  gap: 0.3em;
 }
 .controls .directions button {
   width: 100%;
   min-width: 0;
-  padding: 0.6em 0.35em;
+  padding: 0.35em 0.25em;
   font-size: 0.9em;
 }
 .spread {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 2.8em;
   gap: 0.42em;
-  margin: 0.55em 0;
+  margin: 0.5em 0 0;
 }
 .spread button {
   padding: 0.35em 0.12em;
   min-width: 0;
-  min-height: 3.6em;
+  min-height: 0;
   font-size: clamp(10px, 0.78vw, 16px);
   border-radius: 0.6em;
 }
 .spread .back {
   font-size: 1.28em;
-  min-height: 2.15em;
   color: #a8a5d7;
   opacity: 0.65;
   background: radial-gradient(ellipse, #33345a, #161b35);
@@ -1035,7 +1083,7 @@ dialog.reference {
 .mutedSky {
   border-style: dashed;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1000px) {
   .spread {
     grid-template-columns: repeat(6, 1fr);
   }
@@ -1043,5 +1091,18 @@ dialog.reference {
 @media (max-width: 560px) {
   .spread {
     grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1001px) and (max-width: 1150px) {
+  .spread {
+    gap: 0.2em;
+  }
+  .spread .face {
+    font-size: 0.74em;
+    overflow-wrap: anywhere;
+  }
+  .pair .gCard {
+    padding: 0.36em;
   }
 }
