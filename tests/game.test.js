@@ -164,17 +164,20 @@ test('Healer and Martyr cards become usable at the same time as their action but
     assert.equal(s.slot[2], 5);
     assert.equal(s.phase, 'done');
   }));
-test('Each threshold grants a fresh Guide action, no sky or Path, and no recharge on a tie', () =>
+test('Each threshold grants a fresh Guide action, no sky or Path, and a new turn after a Guided tie', () =>
   check(() => {
     for (const x of [-5, 5]) {
       stage({ x, celestial: 3, h: [1, 2] });
       roll(false, [1, 6]);
       assert.ok(!has('Providence', 0));
       change(1, 0);
-      assert.equal(result(), 'Retry');
+      assert.equal(result(), 'Celestial');
       resolveTest();
+      assert.equal(s.phase, 'done');
+      assert.equal(here(), x);
+      begin();
       roll(false, [1, 5]);
-      assert.equal(diceActions().length, 0);
+      assert.ok(canUse(2));
       resolveTest();
       if (x === 5) assert.equal(here(), 4);
       else assert.equal(s.end, 'Despair');
@@ -240,4 +243,41 @@ test('A Light swap requires a replacement and preserves both counts', () =>
     assert.equal(s.slot[1], 1);
     me().h = [];
     assert.ok(!canReplaceWatcher());
+  }));
+test('Full hand can send Weaver after Seer without changing companions', () =>
+  check(() => {
+    stage({ h: [3, 0], faces: [1, 5, 2, 6] });
+    s.slot[-1] = 2;
+    roll(true);
+    keep(s.choices[0]);
+    move(-1);
+    assert.ok(canUse(3));
+    discover(2);
+    assert.equal(hand().join(), '3,0');
+    assert.equal(s.p[2].h[0], 2);
+    assert.ok(!slot(-1));
+  }));
+test('Threshold arrivals wait, Lost ties are Dark and Guided ones clear the sky', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ h: [], x: x > 0 ? 4 : -4 });
+      s.slot = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5 };
+      roll(false, x > 0 ? [5, 2] : [2, 5]);
+      move(x);
+      assert.equal(s.phase, 'done');
+      assert.ok(!s.test);
+      begin();
+      assert.ok(s.test);
+      roll(false, [4, 4]);
+      assert.equal(result(), 'Dark');
+      resolveTest();
+      if (x < 0) assert.equal(s.end, 'Despair');
+      else assert.equal(here(), 4);
+      stage({ x, celestial: 2 });
+      roll(false, [1, 1]);
+      resolveTest();
+      assert.equal(s.sky, -1);
+      assert.equal(here(), x);
+      assert.equal(s.phase, 'done');
+    }
   }));

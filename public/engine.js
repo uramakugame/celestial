@@ -60,7 +60,7 @@ function fresh(names) {
   drawSky();
   log('The journey begins at Equilibrium.');
 }
-function begin(test = false) {
+function begin(test = Math.abs(here()) === 5) {
   Object.assign(s, {
     test,
     phase: 'before',
@@ -192,13 +192,21 @@ function change(source, index) {
   );
 }
 function healerTargets() {
-  if (s.phase !== 'discover' || !permit(3) || sky() === 6) return [];
+  // The Healer reacts to finding a Guide after the movement action is complete.
+  if (
+    s.phase !== 'discover' ||
+    !hand().includes(3) ||
+    sky() === 6 ||
+    path() === 15 ||
+    (path() === 13 && s.declared !== 3)
+  )
+    return [];
   return s.p.map((_, i) => i).filter((i) => i !== s.a && recipient(i));
 }
 function canUse(k, owner = s.a) {
+  if (k === 3) return owner === s.a && healerTargets().length > 0;
   if (k === 5) return s.phase === 'offer' && owner === eligibleMartyr();
   if (owner !== s.a || !permit(k)) return false;
-  if (k === 3) return healerTargets().length > 0;
   if (s.phase === 'before')
     return (
       k === 0 ||
@@ -215,7 +223,6 @@ function scores() {
 function result() {
   let [l, d] = scores();
   if (l !== d) return l > d !== (sky() === 9) ? 'Light' : 'Dark';
-  if (s.test) return 'Retry';
   if (path() === 11) return 'Dark';
   if (!hand().length) return path() === 3 || sky() === 1 ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
@@ -225,14 +232,17 @@ function done(t) {
   s.done = t;
   log(t);
 }
+function settleTie() {
+  const quiet = result() === 'Quiet';
+  drawSky(quiet);
+  done(
+    (quiet ? 'Quiet Skies. No Celestial is active.' : skyname(s.sky) + ' · ' + skies[s.sky][1]) +
+      (s.test ? ' Stay here and try again next turn.' : ''),
+  );
+}
 function resolveTest() {
   let r = result();
-  if (r === 'Retry') {
-    s.dice = null;
-    s.phase = 'before';
-    log('Threshold tie. Roll again.');
-    return;
-  }
+  if (r === 'Quiet' || r === 'Celestial') return settleTie();
   if (here() > 0 === (r === 'Light')) {
     s.end = here() > 0 ? 'Enlightenment' : 'Despair';
     s.phase = 'end';
@@ -296,8 +306,10 @@ function land() {
   finishLanding();
 }
 function finishLanding(msg) {
-  if (Math.abs(here()) === 5) begin(true);
-  else done(msg || who() + ' reached ' + loc(here()) + '.');
+  done(
+    (msg || who() + ' reached ' + loc(here()) + '.') +
+      (Math.abs(here()) === 5 ? ' ' + testName() + ' on your next turn.' : ''),
+  );
 }
 function canLeave() {
   return (
@@ -340,7 +352,7 @@ function discover(i, leaving = null) {
     delete s.slot[x];
     t = 'The ' + gname(g) + ' joins ' + who(i) + '.';
   }
-  if (x === -5) log(t);
+
   finishLanding(t);
 }
 function recipient(i) {

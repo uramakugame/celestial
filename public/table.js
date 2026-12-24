@@ -563,6 +563,7 @@ function stage(animate) {
     title = esc(who()) + '’s turn',
     test = s.test;
   const phase = s.phase;
+  let directions = '';
   let titleTop = 'Turn ' + s.turn + '  ·  ' + loc(here());
   if (test) {
     title = testName();
@@ -621,39 +622,26 @@ function stage(animate) {
     );
   } else if (phase === 'after') {
     let r = result();
-    if (test) {
+    if (test && (r === 'Light' || r === 'Dark')) {
       title =
-        r === 'Retry'
-          ? 'Matching dice'
-          : r === 'Light'
-            ? here() > 0
-              ? 'Enlightenment awaits'
-              : 'You can escape'
-            : here() > 0
-              ? 'One step back'
-              : 'Despair awaits';
-      desc = testName() + ' · ' + (r === 'Retry' ? 'Ties require another roll.' : r + ' wins.');
-      main.push(act(r === 'Retry' ? 'Continue to reroll' : 'Confirm ' + r, resolveTest, 'primary'));
+        r === 'Light'
+          ? here() > 0
+            ? 'Enlightenment awaits'
+            : 'You can escape'
+          : here() > 0
+            ? 'One step back'
+            : 'Despair awaits';
+      desc =
+        testName() + ' · ' + (scores()[0] === scores()[1] ? 'Lost on a tie. Dark wins.' : r + ' wins.');
+      main.push(act('Confirm ' + r, resolveTest, 'primary'));
     } else if (r === 'Quiet' || r === 'Celestial') {
       title = r === 'Quiet' ? 'Quiet Skies' : 'Matching dice';
       desc =
         r === 'Quiet'
           ? 'Guided double ones clear the sky. Stay here.'
           : 'Your Guide awakens a new Celestial. Stay here.';
-      main.push(
-        act(
-          r === 'Quiet' ? 'Clear the sky' : 'Draw Celestial',
-          () => {
-            drawSky(r === 'Quiet');
-            done(
-              r === 'Quiet'
-                ? 'Quiet Skies. No Celestial is active.'
-                : skyname(s.sky) + ' · ' + skies[s.sky][1],
-            );
-          },
-          'primary',
-        ),
-      );
+      if (test) desc += ' Try again next turn.';
+      main.push(act(r === 'Quiet' ? 'Clear the sky' : 'Draw Celestial', settleTie, 'primary'));
     } else {
       const rs = routes(),
         legal = rs.filter((v) => !v.block);
@@ -674,8 +662,22 @@ function stage(animate) {
       const bonusesHere = [...new Set(legal.flatMap((v) => v.effects))];
       if (bonusesHere.length)
         desc += ' <span class="gold">' + bonusesHere.map((v) => v + ' +1').join(' · ') + '</span>';
-      for (let v of legal)
-        main.push(act(v.text, () => move(v.x, v.w), v.d === 1 ? 'primary' : 'purple'));
+      if (legal.length)
+        directions =
+          '<div class="directions">' +
+          join(
+            [-1, 1].map(
+              (d) =>
+                '<div>' +
+                join(
+                  legal
+                    .filter((v) => v.d === d)
+                    .map((v) => act(v.text, () => move(v.x, v.w), d === 1 ? 'primary' : 'purple')),
+                ) +
+                '</div>',
+            ),
+          ) +
+          '</div>';
       if (legal.some((v) => v.x > 0 && !slot(v.x)))
         subtitle = 'Entering an unguarded Light location requires a Guide.';
       if (rs.some((v) => v.block))
@@ -706,11 +708,24 @@ function stage(animate) {
     title = 'The ' + gname(k) + ' awaits';
     desc = guides[k][2];
     if (hand().length < 2) main.push(act('Take ' + gname(k), () => discover(s.a), 'primary'));
-    else subtitle = 'Both slots are full. Swap a companion or leave the waiting Guide here.';
+    const targets = healerTargets();
+    if (targets.length) {
+      subtitle = 'Send the ' + gname(k) + ' directly without using a hand slot.';
+      for (let i of targets) main.push(act('Healer → ' + esc(who(i)), () => discover(i), 'primary'));
+    } else if (hand().includes(3)) {
+      subtitle =
+        sky() === 6
+          ? 'Isolation blocks the Healer.'
+          : path() === 15
+            ? 'Devotion blocks the Healer.'
+            : path() === 13 && s.declared !== 3
+              ? 'Faith requires declaring the Healer.'
+              : 'No recipient available. Other hands are full or protected by Solitude.';
+    } else if (hand().length === 2)
+      subtitle = 'Both slots are full. Swap a companion or leave the waiting Guide here.';
     for (let g of hand())
       main.push(act('Swap ' + gname(g) + ' for ' + gname(k), () => discover(s.a, g), 'outline'));
     main.push(act('Leave here', () => discover(-1)));
-    for (let i of healerTargets()) extra.push(act('Healer → ' + esc(who(i)), () => discover(i)));
   } else if (phase === 'done') {
     title = 'Turn complete';
     desc = esc(s.done);
@@ -758,6 +773,7 @@ function stage(animate) {
     '<div class="sub">' +
     desc +
     '</div><div class="controls">' +
+    directions +
     join(main) +
     '</div><div class="controls extra">' +
     join(extra) +

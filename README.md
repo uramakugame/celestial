@@ -27,7 +27,7 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Humility · blocked sky** shows why a visible Celestial can be inactive for one turn.
 - **Solace · Lost** lets a player without a Guide reroll both dice.
 
-Each optional Path and Celestial effect has its own allowance. Guide abilities share one use during a turn. A threshold test grants one fresh dice Guide use across all tie rerolls in that test. Thresholds ignore Path and Celestial modifiers.
+Each optional Path and Celestial effect has its own allowance. Guide abilities share one use during a turn. The Healer may also send a newly found Guide on discovery. Reach a threshold, finish the turn and test on your next turn. Lost ties count as Dark. Guided ties change or clear the sky and delay the next attempt until your next turn. Thresholds ignore Path and Celestial modifiers.
 
 ## Tests
 
