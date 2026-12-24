@@ -281,3 +281,43 @@ test('Threshold arrivals wait, Lost ties are Dark and Guided ones clear the sky'
       assert.equal(s.phase, 'done');
     }
   }));
+test('Dark falls through Light gaps even when carrying a Guide. Light can step back and fill one', () =>
+  check(() => {
+    for (const h of [[], [0]]) {
+      stage({ tile: 8, h, x: 3 });
+      s.slot = { 1: 2, 3: 4 };
+      roll(false, [2, 5]);
+      assert.equal(
+        routes()
+          .map((r) => r.x)
+          .join(),
+        '1',
+      );
+      delete s.slot[1];
+      assert.equal(routes()[0].x, 0);
+    }
+    stage({ tile: 8, h: [0], x: 3 });
+    s.slot = { 1: 2, 3: 4 };
+    roll(false, [5, 2]);
+    assert.ok(routes().some((r) => r.x === 2 && !r.block));
+    move(2);
+    offer(0, 0);
+    assert.equal(s.slot[2], 0);
+    assert.equal(s.phase, 'done');
+  }));
+test('Repeated Dark swaps preserve the roll and each Guide has its own timing', () =>
+  check(() => {
+    stage({ tile: 1, h: [0, 1], faces: [2, 4, 3, 5] });
+    s.slot[-1] = 2;
+    replaceWatcher(0);
+    assert.equal(s.slot[-1], 0);
+    replaceWatcher(2);
+    assert.equal(s.slot[-1], 2);
+    assert.ok(!canUse(1));
+    roll(true);
+    keep(s.choices[0]);
+    assert.ok(canUse(1));
+    change(1, 0);
+    assert.ok(!canUse(1));
+    assert.ok(!canReplaceWatcher());
+  }));

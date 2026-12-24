@@ -67,6 +67,7 @@ function begin(test = Math.abs(here()) === 5) {
     dice: null,
     choices: null,
     used: null,
+    usedGuides: [],
     ignored: false,
     declared: null,
     rerolled: [],
@@ -104,13 +105,18 @@ const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Despair Roll');
 function permit(k) {
   return (
     hand().includes(k) &&
-    s.used === null &&
+    !usedGuide(k) &&
     path() !== 15 &&
     (path() !== 13 || s.declared === k) &&
     (!s.test || k < 3)
   );
 }
+function usedGuide(k) {
+  return (s.usedGuides ?? [s.used]).includes(k);
+}
 function spend(k) {
+  s.usedGuides ??= s.used === null ? [] : [s.used];
+  s.usedGuides.push(k);
   s.used = k;
   log(who() + ' calls on the ' + gname(k) + '.');
 }
@@ -264,6 +270,9 @@ function offers(x) {
 }
 function target(d, n, soft = false) {
   let x = Math.max(-5, Math.min(5, here() + d * n));
+  if (d < 0 && result() === 'Dark') {
+    while (x > 0 && !slot(x)) x--;
+  }
   if (x < 0 && result() === 'Dark' && !soft) while (x > -5 && !slot(x)) x--;
   return x;
 }
@@ -275,7 +284,7 @@ function barred(x) {
 function move(x, w = false) {
   if (barred(x)) return;
   if (w) spend(7);
-  if (x < 0 && result() === 'Dark' && here() - x > 1) s.stats.falls++;
+  if (result() === 'Dark' && here() - x > 1) s.stats.falls++;
   s.to = x;
   if (x > 0 && !slot(x)) s.phase = 'offer';
   else land();
@@ -298,7 +307,7 @@ function land() {
     s.map[old] = pool[rand(pool.length)];
     log('Transformation reveals ' + paths[at(old)][0] + ' at ' + loc(old) + '.');
   }
-  if (x < 0 && slot(x) && x < old) {
+  if (x < 0 && slot(x)) {
     s.phase = 'discover';
     s.known[x] = true;
     return;
@@ -437,7 +446,7 @@ function routes() {
 
 function canReplaceWatcher() {
   return (
-    here() > 0 &&
+    here() !== 0 &&
     slot(here()) &&
     hand().length > 0 &&
     at(here()) !== 12 &&
@@ -449,6 +458,7 @@ function replaceWatcher(g) {
     index = hand().indexOf(g);
   if (!canReplaceWatcher() || index < 0) return;
   const watcher = s.slot[x];
+  s.known[x] = true;
   [s.slot[x], hand()[index]] = [g, watcher];
   if (s.declared === g) s.declared = null;
   const t =

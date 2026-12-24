@@ -466,7 +466,7 @@ function guideReason(k, owner) {
   }
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
   if (s.test && k > 2) return 'Only dice Guides can help with a threshold roll.';
-  if (s.used !== null) return gname(s.used) + ' already used this ' + (s.test ? 'test.' : 'turn.');
+  if (usedGuide(k)) return gname(k) + ' already used this ' + (s.test ? 'test.' : 'turn.');
   if (path() === 15) return 'Devotion blocks your Guide abilities.';
   if (path() === 13 && s.declared !== k)
     return s.declared === null
@@ -727,11 +727,11 @@ function stage(animate) {
       main.push(act('Swap ' + gname(g) + ' for ' + gname(k), () => discover(s.a, g), 'outline'));
     main.push(act('Leave here', () => discover(-1)));
   } else if (phase === 'done') {
-    title = 'Turn complete';
+    title = 'Ready to end your turn?';
     desc = esc(s.done);
     main.push(
       act(
-        'Next · ' + esc(who((s.a + 1) % s.p.length)) + ' →',
+        'End turn · Next up: ' + esc(who((s.a + 1) % s.p.length)) + ' →',
         () => {
           s.turn++;
           s.a = (s.a + 1) % s.p.length;
@@ -749,7 +749,6 @@ function stage(animate) {
   if (canReplaceWatcher())
     extra.push(button('Replace ' + gname(s.slot[here()]), watcherMenu, 'outline'));
   if (canLeave()) extra.push(button('Leave a Guide here', leavePrompt, 'outline'));
-  if (s.phase === 'before' && test && s.used !== null) subtitle = 'One Guide per threshold test.';
   if (s.used !== null && ['before', 'after'].includes(phase)) subtitle += ' ' + gname(s.used) + ' used.';
   const feedback =
     phase === 'after' || phase === 'choose'
