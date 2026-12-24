@@ -714,12 +714,6 @@ dialog .choice {
   margin-bottom: 0.4em;
   overflow-wrap: anywhere;
 }
-dialog .choice:disabled {
-  opacity: 1;
-  color: var(--mist);
-  background: transparent;
-  border-style: dashed;
-}
 dialog label {
   display: flex;
   align-items: center;

@@ -30,7 +30,7 @@ Connect the service to the development branch at the repository root. The includ
 
 Open **Playtest** and choose a scenario. Use **Undo** to reverse individual changes. Practice stays separate in the current tab, including across refreshes when storage is available. Select **Return to journey** to leave practice.
 
-- **Light and Dark rerolls** starts with Light 1 and Dark 5 at Echo Cave. Tap Light to choose Providence, the Weaver or the Seer. Tap Dark to choose Echo Cave, the Weaver or the Seer. The Seer rerolls both dice. Each effect can be used once per turn. Providence requires a Light 1.
+- **Light and Dark rerolls** puts the Weaver on Echo Cave under Providence. The Weaver can reroll either die. Echo Cave can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
 - **Oppression · Light 6** shows one mandatory reroll. A second 6 stands when Oppression acts alone.
 - **The Narrow Gate + Oppression** starts at Light 6 and Dark 4. The Gate rerolls Light to 6, then Oppression rerolls it to 2. Each card acts once. Keep the third Light face even if it is a 6. Optional dice abilities come afterward.
 - **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6. The Alchemist can flip only Light 6 to 1 here. Replace the dice with matching faces to see the Alchemist fall silent.

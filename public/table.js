@@ -302,14 +302,11 @@ function tile(x, options) {
     <span class="watch ${cost ? 'cost' : slot(x) ? 'on' : 'empty'}"><span class="full">${cost ? (hand().length ? 'Offer Guide' : 'Martyr') : status}</span><span class="short">${summary}</span></span>
   </button>${route ? '<button class="inspect" aria-label="Inspect ' + loc(x) + '" onclick="inspect(' + x + ')">i</button>' : ''}`;
 }
-function actionsForDie(index) {
-  return diceActions().filter((a) => a.index === index || a.index === BOTH_DICE);
-}
 function cube(i, castIndex) {
   let n = s.dice?.[i],
     color = i ? '#f2defe' : '#593613',
     spots = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const clickable = actionsForDie(i).length > 0;
+  const clickable = diceActions().some((a) => a.index === i || a.index === BOTH_DICE);
   const tag = clickable ? 'button' : 'div';
   const attrs = clickable
     ? ' onclick="dieMenu(' +
@@ -404,12 +401,10 @@ function pop(title, html) {
 }
 function choose(t, desc, items) {
   dlgActions = [];
-  const choices = items.map(([label, fn]) =>
-    fn === null
-      ? '<button class="choice" disabled>' + esc(label) + '</button>'
-      : button(label, fn, 'choice', true),
+  pop(
+    t,
+    '<p>' + desc + '</p>' + join(items.map(([label, fn]) => button(label, fn, 'choice', true))),
   );
-  pop(t, '<p>' + desc + '</p>' + join(choices));
 }
 function changeState(fn, castIndex = null) {
   closeDialog();
@@ -475,32 +470,27 @@ function use(k, owner = s.a) {
         );
   }
 }
-function dieLabel({ source, index }, fromDie) {
-  const n = s.dice[index],
-    name = ['Light', 'Dark', 'both'][index],
-    card = typeof source === 'number' ? gname(source) : source;
-  if (source === Guide.Alchemist)
-    return (fromDie ? card + ' · ' : '') + 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
-  if (source === Guide.Weaver && !fromDie) return 'Reroll ' + name + ' · ' + n;
-  return card + ' · reroll ' + name;
+function dieLabel({ source, index }) {
+  let n = s.dice[index],
+    name = ['Light', 'Dark', 'both dice'][index];
+  if (source === 0) return 'Seer · reroll both';
+  if (source === 1) return 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
+  if (source === 2) return 'Reroll ' + name + ' · ' + n;
+  return source + ' · reroll ' + ['Light', 'Dark', 'both'][index];
 }
-function chooseDie(options, fromDie = false) {
+function chooseDie(options) {
   return options.map((a) => [
-    dieLabel(a, fromDie),
+    dieLabel(a),
     () => changeState(() => change(a.source, a.index), a.index),
   ]);
 }
 function dieMenu(index) {
-  const available = actionsForDie(index);
+  const available = diceActions().filter((a) => a.index === index || a.index === BOTH_DICE);
   if (!available.length) return;
-  const items = chooseDie(available, true);
-  if (index === 0 && s.revealed.includes(Sky.Providence) && !providenceReady(available)) {
-    items.push([skyname(Sky.Providence) + ' · ' + skyStatus(Sky.Providence, true), null]);
-  }
   choose(
-    (index ? 'Dark' : 'Light') + ' die · ' + s.dice[index],
-    'Choose one effect. Each can be used once this turn.',
-    items,
+    (index ? 'Dark' : 'Light') + ' die',
+    'Choose one effect. A reroll can land on the same face.',
+    chooseDie(available),
   );
 }
 function spreadRow() {
@@ -537,19 +527,16 @@ function spreadRow() {
     '</section>'
   );
 }
-function skyStatus(k = s.sky, fromDie = false) {
+function skyStatus(k = s.sky) {
   if (k < 0 || ['done', 'end'].includes(s.phase)) return '';
   if (s.test) return 'Threshold rolls ignore Celestials.';
   if (s.origin === 0) return 'Equilibrium · Celestial effects suspended this turn.';
   if (protectedByFool()) return 'The Fool silences the sky.';
   if (k === 11 && active(6)) return 'Isolation blocks Communion.';
-  if (!active(k))
-    return fromDie
-      ? 'Blocked by ' + pathName(path()) + '.'
-      : pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';
-  if (s.phase === 'after' && k === Sky.Providence) {
-    if (alreadyRerolled(skyname(Sky.Providence))) return 'Already used this turn.';
-    if (s.dice[0] !== 1) return 'Requires a Light 1.';
+  if (!active(k)) return paths[path()][0] + ' blocks ' + skyname(k) + ' this turn.';
+  if (s.phase === 'after' && k === 3) {
+    if (alreadyRerolled(skyname(Sky.Providence))) return 'Providence already used this turn.';
+    if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
     return 'Ready · Reroll Light';
   }
   if (s.phase === 'after' && k === 7)
@@ -697,8 +684,8 @@ function drawSky(i) {
     reveal(i);
   });
 }
-function providenceReady(options = diceActions()) {
-  return options.some((a) => a.source === skyname(Sky.Providence));
+function providenceReady() {
+  return diceActions().some((a) => a.source === skyname(Sky.Providence));
 }
 
 function stage(castIndex, options) {
