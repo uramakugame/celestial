@@ -129,8 +129,27 @@ def exercise(page):
     state("s.phase === 'done' && here() === -1")
     click("↶ Undo")
     click("Use Alchemist")
+    assert page.locator("dialog .choice").all_text_contents() == ["Flip Light · 6 → 1"]
     click("Flip Light · 6 → 1")
     assert page.get_by_role("button", name="Stay · The Rampart").count() == 0
+    click("↶ Undo")
+    click("Playtest")
+    page.select_option("#ld", "3")
+    page.select_option("#dd", "3")
+    click("Replace dice")
+    assert page.get_by_role("button", name="Use Alchemist").count() == 0
+    assert page.locator("button.die").count() == 0
+    page.locator(".seat.i0 .gCard").click()
+    assert "The dice match" in page.locator("dialog").inner_text()
+    click("Close")
+    click("Playtest")
+    page.select_option("#ld", "2")
+    page.select_option("#dd", "5")
+    click("Replace dice")
+    click("Change Dark die, showing 5")
+    assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2"]
+    click("Flip Dark · 5 → 2")
+    state("usedGuide(1) && !canUse(1) && s.dice.join() === '2,2' && result() === 'Celestial'")
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
     state("!diceActions().some(a => a.source === 'Providence')")

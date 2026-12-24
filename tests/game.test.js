@@ -158,11 +158,65 @@ test('Seer may reroll both after Echo Cave without refreshing it', () =>
     assert.equal(s.dice.join(), '4,1');
     assert.equal(diceActions().length, 0);
   }));
-test('Light 6 created by the Alchemist is not an initial 6', () =>
+test('The Alchemist can flip only the higher face and never spends a use on an invalid flip', () =>
   check(() => {
-    stage({ h: [1], tile: 1, celestial: 7 });
-    roll([1, 6]);
+    stage({ h: [1] });
+    for (let light = 1; light <= 6; light++)
+      for (let dark = 1; dark <= 6; dark++) {
+        begin();
+        roll([light, dark]);
+        assert.equal(canUse(1), light !== dark);
+        assert.equal(has(1, 0), light > dark);
+        assert.equal(has(1, 1), dark > light);
+        const before = JSON.stringify(s);
+        if (light <= dark) change(1, 0);
+        if (dark <= light) change(1, 1);
+        assert.equal(JSON.stringify(s), before);
+        if (light === dark) continue;
+        change(1, light > dark ? 0 : 1);
+        assert.deepEqual(s.dice, light > dark ? [7 - light, dark] : [light, 7 - dark]);
+        assert.ok(usedGuide(1) && !canUse(1));
+      }
+  }));
+test('The Alchemist checks current faces after rerolls, before modifiers and even when borrowed', () =>
+  check(() => {
+    stage({ h: [1, 2], tile: 0, celestial: 9, faces: [3] });
+    roll([2, 2]);
+    assert.equal(result(), 'Dark'); // Beacon Hill adds 1, then Reversal favors Dark.
+    assert.ok(!canUse(1) && canUse(2));
+    change(2, 1);
+    assert.equal(result(), 'Celestial');
+    assert.ok(has(1, 1) && !has(1, 0));
+    stage({ h: [], tile: 1, celestial: 10, faces: [2] });
+    s.slot[-1] = 1;
+    roll([4, 5]);
+    assert.ok(has(1, 1));
+    change('Echo Cave', 1);
+    assert.ok(has(1, 0) && !has(1, 1));
     change(1, 0);
+    assert.equal(s.slot[-1], 1);
+    assert.equal(hand().length, 0);
+  }));
+test('Optimal Alchemist play wins 30 of 36 rolls at either threshold', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ x, h: [1] });
+      let wins = 0;
+      for (let light = 1; light <= 6; light++)
+        for (let dark = 1; dark <= 6; dark++) {
+          begin();
+          roll([light, dark]);
+          if (result() === 'Dark') change(1, 1);
+          if (result() === 'Light') wins++;
+        }
+      assert.equal(wins, 30);
+    }
+  }));
+test('A Light 6 created by the Weaver is not an initial 6', () =>
+  check(() => {
+    stage({ h: [2], tile: 1, celestial: 7, faces: [6] });
+    roll([1, 6]);
+    change(2, 0);
     assert.equal(result(), 'Celestial');
     assert.equal(s.rollNotes.length, 1);
   }));
@@ -218,7 +272,8 @@ test('Each threshold grants a fresh Guide action, no sky or Path, and Light on a
       stage({ x, celestial: 3, h: [1, 2] });
       roll([1, 6]);
       assert.ok(!has('Providence', 0));
-      change(1, 0);
+      change(1, 1);
+      assert.deepEqual(s.dice, [1, 1]);
       assert.equal(result(), 'Light');
       resolveTest();
       if (x > 0) assert.equal(s.end, 'Enlightenment');
@@ -353,7 +408,8 @@ test('Repeated Dark swaps preserve the roll and each Guide has its own timing', 
     roll();
     change(0, 2);
     assert.ok(canUse(1));
-    change(1, 0);
+    change(1, 1);
+    assert.deepEqual(s.dice, [3, 2]);
     assert.ok(!canUse(1));
     assert.ok(!canReplaceWatcher());
   }));

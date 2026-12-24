@@ -25,7 +25,7 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Light and Dark rerolls** puts the Weaver on Echo Cave under Providence. The Weaver can reroll either die. Echo Cave can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
 - **Oppression · Light 6** shows one mandatory reroll. A second 6 stands when Oppression acts alone.
 - **The Narrow Gate + Oppression** starts at Light 6 and Dark 4. The Gate rerolls Light to 6, then Oppression rerolls it to 2. Each card acts once. Keep the third Light face even if it is a 6. Optional dice abilities come afterward.
-- **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6.
+- **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6. The Alchemist can flip only Light 6 to 1 here. Replace the dice with matching faces to see the Alchemist fall silent.
 - **Meet on Light I** lets Player 1 move one step into Light to meet Player 2. Choose **Share Guides** to give the Shepherd before ending the turn. Player 2 keeps the Seer.
 - **Sunless Court · blocked sky** shows why a visible Celestial can be inactive for one turn.
 - **The Crossroads · Lost** lets a player without a Guide reroll both dice.
@@ -40,6 +40,8 @@ Before rolling and again after resolving the turn, the active player may offer a
 Communion extends gifts across any distance before rolling. You can give the Shepherd through normal sharing, including Communion. The Shepherd's own ability sends a different Guide anywhere before rolling or while deciding the roll. Isolation blocks sharing. Equilibrium suspends all Celestial effects.
 
 Each Guide is usable once per turn at its stated time. Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
+
+The Alchemist may flip the higher die to its opposite face once after rolling, including during a threshold test. Compare the current faces before bonuses or Reversal. The Alchemist can create a tie and cannot change matching faces. Other eligible rerolls are still available.
 
 ## Tests
 

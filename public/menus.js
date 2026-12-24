@@ -65,7 +65,7 @@ function inspect(x) {
 function guideInfo(k, owner) {
   const notes = [
     'Use the Seer after rolling. You must keep the new pair.',
-    'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Bonuses apply after the flip.',
+    'Compare the faces showing before bonuses or Reversal. Opposite faces are 1 and 6, 2 and 5, or 3 and 4.',
     'The new face replaces the old face.',
     'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
     'This ability cannot send the Shepherd itself. You can still give the Shepherd through Share Guides.',
@@ -226,6 +226,7 @@ function rules() {
 <p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
 <p>The Narrow Gate and Oppression each reroll a Light 6 once. If both apply, the Gate goes first. If Light is still 6, Oppression rerolls it again. Keep the third result, even a 6. Dark stays the same. You can then use the Seer or other optional dice abilities without triggering these rerolls again.</p>
 <p>At the Rampart, you may stay on a Dark win if either die shows 6. Under Reversal, for example, Light 6 and Dark 2 give you that choice.</p>
+<p>The Alchemist may flip only the higher die, even under Reversal. Compare the faces showing before bonuses. Matching faces leave the Alchemist unable to act. If another effect rerolls a die, compare the new faces.</p>
 <p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Echo Cave lets you reroll Dark. The Crossroads lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
 <p class="muted">Click a Path to inspect it. Undo steps back one choice. Playtest offers fixed rolls and practice situations. This table saves on this device when the browser permits it.</p>`,
   );

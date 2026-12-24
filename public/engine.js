@@ -178,11 +178,11 @@ function keep(d) {
 // Path / Celestial details. Recompute it after every change, even for ties.
 function diceActions() {
   if (s.phase !== 'after' || !s.dice) return [];
-  let a = [];
-  for (let source of [1, 2])
-    if (permit(source)) {
-      for (let index of [0, 1]) a.push({ source, index });
-    }
+  const a = [];
+  // The Alchemist compares the visible faces before bonuses or Reversal.
+  const [light, dark] = s.dice;
+  if (light !== dark && permit(1)) a.push({ source: 1, index: light > dark ? 0 : 1 });
+  if (permit(2)) a.push({ source: 2, index: 0 }, { source: 2, index: 1 });
   function optional(source, index) {
     if (!s.rerolled.includes(source)) a.push({ source, index });
   }

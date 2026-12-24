@@ -1,6 +1,6 @@
 const guides = [
   ['Seer', 'After rolling', 'Reroll both dice once. Keep the new pair.'],
-  ['Alchemist', 'After rolling', 'Flip one die to its opposite face.'],
+  ['Alchemist', 'After rolling', 'You may flip the higher die to its opposite face.'],
   ['Weaver', 'After rolling', 'Reroll either die once.'],
   [
     'Guardian',

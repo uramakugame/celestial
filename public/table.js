@@ -504,6 +504,8 @@ function guideReason(k, owner) {
     return s.declared === null
       ? 'Declare one Guide at the ' + pathName(13) + ' before rolling.'
       : 'Only your declared Guide can act at the ' + pathName(13) + '.';
+  if (k === 1 && s.phase === 'after' && s.dice[0] === s.dice[1])
+    return 'The dice match. The Alchemist leaves them in balance.';
   if (k === 3) return 'Catch another player falling through an empty Dark location.';
   if (k === 4 && ['before', 'after'].includes(s.phase)) {
     if (active(6)) return 'Isolation prevents sharing.';
