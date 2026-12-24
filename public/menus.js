@@ -223,7 +223,8 @@ function rules() {
 <p>Both tests ignore Paths and Celestials. Use each dice Guide once per attempt. A Lost tie counts as Dark. A Guided tie counts as Light, even double ones. Neither changes the sky. A return to IV never triggers a landing effect.</p></details>
 <details><summary>Celestials and dice timing</summary>
 <p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
-<p>The Narrow Gate and Oppression reroll an initial Light 6 automatically, once per pair even when both apply. The Seer rerolls both dice after seeing the first pair. Optional changes never trigger another mandatory reroll.</p>
+<p>The Narrow Gate and Oppression each reroll a Light 6 once. If both apply, the Gate goes first. If Light is still 6, Oppression rerolls it again. Keep the third result, even a 6. Dark stays the same. You can then use the Seer or other optional dice abilities without triggering these rerolls again.</p>
+<p>At the Rampart, you may stay on a Dark win if either die shows 6. Under Reversal, for example, Light 6 and Dark 2 give you that choice.</p>
 <p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Echo Cave lets you reroll Dark. The Crossroads lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
 <p class="muted">Click a Path to inspect it. Undo steps back one choice. Playtest offers fixed rolls and practice situations. This table saves on this device when the browser permits it.</p>`,
   );
@@ -349,6 +350,8 @@ function lab() {
           pathName(14) + ' · blocked sky',
           pathName(7) + ' · Lost',
           'Stacked skies',
+          pathName(9) + ' + Oppression',
+          pathName(5) + ' + Reversal',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -482,8 +485,8 @@ function preset(i) {
       Object.assign(s.slot, { 1: 6, 2: 1 });
       overrideSky(3);
     }
-    if (i === 13 || i === 14) {
-      me().x = 1;
+    if (i === 13 || i === 14 || i === 17) {
+      me().x = i === 17 ? 2 : 1;
       giveTo(0, 2);
       giveTo(1, 4);
       Object.assign(s.slot, { 1: 6, 2: 1 });
@@ -506,6 +509,14 @@ function preset(i) {
       s.revealed = [0, 8, 11, 6, 10];
       s.sky = 10;
     }
+    if (i === 18) {
+      me().x = -1;
+      s.map[-1] = 5;
+      giveTo(0, 1);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 2 });
+      overrideSky(9);
+    }
     for (let n of nums) if ((n > 0 && slot(n)) || s.p.some((p) => p.x === n)) s.seen[n] = true;
     let rest = arr(9, (j) => j).filter(
       (g) => !s.p.some((p) => p.h.includes(g)) && !Object.values(s.slot).includes(g),
@@ -515,6 +526,8 @@ function preset(i) {
     begin();
     log('Playtest position · Undo to return.');
     if (i === 16) return;
+    if (i === 17) return roll([6, 4, 6, 2]);
+    if (i === 18) return roll([6, 2]);
     if (i >= 12) roll(i === 13 ? [6, 2] : [1, 5]);
     else if (i !== 5 && i !== 8)
       roll([6, 7].includes(i) ? [3, 3] : [1, 4, 9, 11].includes(i) ? [2, 5] : [5, 2]);

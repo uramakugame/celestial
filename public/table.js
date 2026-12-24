@@ -471,7 +471,7 @@ function skyStatus(k = s.sky) {
   if (s.phase === 'after' && k === 7)
     return s.rollNotes.some((t) => t.includes('Oppression'))
       ? 'Automatic reroll applied.'
-      : 'Triggers only on an initial Light 6.';
+      : 'No automatic reroll needed.';
   return '';
 }
 function pathStatus(x) {
@@ -485,7 +485,7 @@ function pathStatus(x) {
     if (path() === 9)
       return s.rollNotes.some((t) => t.includes(name))
         ? 'Automatic reroll applied.'
-        : 'Requires an initial Light 6.';
+        : 'No automatic reroll needed.';
   }
   return '';
 }
@@ -762,7 +762,7 @@ function stage(animate) {
         main.push(
           act('Stay · blocked', () => done(who() + ' could not enter an unprotected location.')),
         );
-      if (r === 'Dark' && path() === 5 && s.dice[1] === 6)
+      if (canStayAtRampart())
         main.push(
           act('Stay · ' + pathName(5), () => done(who() + ' stands firm at ' + pathName(5) + '.')),
         );

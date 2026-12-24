@@ -80,12 +80,11 @@ test('A Weaver reroll can unlock Providence on a tie, including with a +1 Path',
     assert.equal(result(), 'Light');
     assert.equal(s.used, 2);
   }));
-test('Oppression and The Narrow Gate each handle initial sixes, even on Playtest replacement', () =>
+test('Oppression or The Narrow Gate alone rerolls Light once, even on Playtest replacement', () =>
   check(() => {
     for (let [tile, celestial] of [
       [1, 7],
       [9, -1],
-      [9, 7],
     ]) {
       stage({ tile, celestial, faces: [6, 2] });
       roll([6, 5]);
@@ -98,6 +97,57 @@ test('Oppression and The Narrow Gate each handle initial sixes, even on Playtest
     stage({ tile: 4, celestial: 7 });
     roll([6, 5]);
     assert.equal(s.dice[0], 6);
+  }));
+test('The Narrow Gate and Oppression check consecutive Light sixes and keep the third face', () =>
+  check(() => {
+    for (const last of [2, 4, 6]) {
+      stage({ tile: 9, celestial: 7, faces: [6, 4, 6, last] });
+      roll();
+      assert.equal(s.dice.join(), last + ',4');
+      assert.equal(s.rollNotes.length, 2);
+      assert.match(s.rollNotes[0], /^The Narrow Gate · Light 6 → 6/);
+      assert.match(s.rollNotes[1], /^Oppression · Light 6 → /);
+      assert.equal(result(), last === 2 ? 'Dark' : last === 4 ? 'Celestial' : 'Light');
+    }
+    stage({ tile: 9, celestial: 7, faces: [3] });
+    roll([6, 6]);
+    assert.equal(s.dice.join(), '3,6');
+    assert.equal(s.rollNotes.length, 1);
+    assert.match(s.rollNotes[0], /^The Narrow Gate/);
+    roll([5, 6]);
+    assert.equal(s.rollNotes.length, 0);
+  }));
+test('Ignoring the Gate leaves Oppression active, and the Hermit suppresses both', () =>
+  check(() => {
+    stage({ tile: 9, celestial: 7, faces: [6] });
+    s.ignored = true;
+    roll([6, 2]);
+    assert.equal(s.rollNotes.length, 1);
+    assert.match(s.rollNotes[0], /^Oppression/);
+    s.hermit = true;
+    roll([6, 2]);
+    assert.equal(s.rollNotes.length, 0);
+  }));
+test('The Rampart checks either final face for a 6 only on a Dark win, including Reversal', () =>
+  check(() => {
+    for (const celestial of [-1, 9])
+      for (const h of [[], [1]]) {
+        stage({ tile: 5, celestial, h });
+        for (let light = 1; light <= 6; light++)
+          for (let dark = 1; dark <= 6; dark++) {
+            roll([light, dark]);
+            const darkWins = light === dark ? !h.length : celestial === 9 ? dark < light : dark > light;
+            assert.equal(canStayAtRampart(), darkWins && (light === 6 || dark === 6));
+          }
+      }
+    stage({ tile: 5, celestial: 9, h: [1] });
+    roll([6, 2]);
+    assert.ok(canStayAtRampart());
+    change(1, 0);
+    assert.ok(!canStayAtRampart());
+    stage({ tile: 5, celestial: 5 });
+    roll([2, 6]);
+    assert.ok(!canStayAtRampart());
   }));
 test('Seer may reroll both after Echo Cave without refreshing it', () =>
   check(() => {

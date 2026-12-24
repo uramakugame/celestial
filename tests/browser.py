@@ -90,6 +90,25 @@ def exercise(page):
     page.select_option("#ld", "6")
     click("Replace dice")
     state("s.dice[0] === 2 && s.rollNotes[0].includes('Oppression')")
+    preset("The Narrow Gate + Oppression")
+    state("s.dice.join() === '2,4' && result() === 'Dark'")
+    assert page.locator(".roll-note").all_text_contents() == [
+        "The Narrow Gate · Light 6 → 6 (same face)",
+        "Oppression · Light 6 → 2",
+    ]
+    click("Playtest")
+    page.select_option("#ld", "6")
+    click("Replace dice")
+    state("s.rollNotes.length === 1 && s.rollNotes[0].includes('The Narrow Gate')")
+    assert "No automatic reroll needed" in page.locator(".sky").inner_text()
+    preset("The Rampart + Reversal")
+    state("s.dice.join() === '6,2' && result() === 'Dark' && routes().length > 0")
+    click("Stay · The Rampart")
+    state("s.phase === 'done' && here() === -1")
+    click("↶ Undo")
+    click("Use Alchemist")
+    click("Flip Light · 6 → 1")
+    assert page.get_by_role("button", name="Stay · The Rampart").count() == 0
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
     state("!diceActions().some(a => a.source === 'Providence')")

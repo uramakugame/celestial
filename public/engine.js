@@ -143,22 +143,18 @@ function die() {
   return rand(6) + 1;
 }
 
-// Roll once per initial pair, including playtest rolls.
-// Both cards refer to the same initial 6, so they share the forced reroll.
-function pair(dice, which = '') {
-  const d = dice ? [...dice] : [die(), die()];
-  if (d[0] === 6) {
-    const causes = [];
-    if (path() === 9) causes.push(pathName(9));
-    if (active(7)) causes.push('Oppression');
-    if (causes.length) {
-      d[0] = die();
-      recordRoll(
-        which + causes.join(' + ') + ' · Light 6 → ' + d[0] + (d[0] === 6 ? ' (same face)' : ''),
-      );
-    }
+// Playtest can supply replacement Light faces after the starting pair.
+function pair(dice) {
+  let [light, dark, ...rerolls] = dice ?? [die(), die()];
+  function rerollSix(source) {
+    if (light !== 6) return;
+    light = rerolls.shift() ?? die();
+    recordRoll(source + ' · Light 6 → ' + light + (light === 6 ? ' (same face)' : ''));
   }
-  return d;
+  // Each card checks the face left by the previous card, exactly once.
+  if (path() === 9) rerollSix(pathName(9));
+  if (active(7)) rerollSix(skyname(7));
+  return [light, dark];
 }
 function recordRoll(t) {
   s.rollNotes.push(t);
@@ -244,6 +240,9 @@ function result() {
   if (path() === 11) return 'Dark';
   if (!hand().length) return path() === 3 || active(1) ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
+}
+function canStayAtRampart() {
+  return s.phase === 'after' && path() === 5 && s.dice.includes(6) && result() === 'Dark';
 }
 function done(t) {
   s.phase = 'done';

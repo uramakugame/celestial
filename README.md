@@ -23,7 +23,9 @@ Connect the service to the development branch at the repository root. The includ
 Open **Playtest** and choose a scenario. Use **Undo** to reverse individual changes. The scenario replaces the current table, so undo back to your original turn before refreshing.
 
 - **Light and Dark rerolls** puts the Weaver on Echo Cave under Providence. The Weaver can reroll either die. Echo Cave can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
-- **Oppression · Light 6** shows a mandatory reroll. The Narrow Gate and Oppression react to the same initial face, so they cause one reroll even when both apply. The resulting face can still be a 6.
+- **Oppression · Light 6** shows one mandatory reroll. A second 6 stands when Oppression acts alone.
+- **The Narrow Gate + Oppression** starts at Light 6 and Dark 4. The Gate rerolls Light to 6, then Oppression rerolls it to 2. Each card acts once. Keep the third Light face even if it is a 6. Optional dice abilities come afterward.
+- **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6.
 - **Sunless Court · blocked sky** shows why a visible Celestial can be inactive for one turn.
 - **The Crossroads · Lost** lets a player without a Guide reroll both dice.
 
