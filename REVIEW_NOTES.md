@@ -1,0 +1,44 @@
+# Celestial 0.8.0 · Review follow-up
+
+The [0.7.6 source](https://github.com/uramakugame/celestial/tree/26a813e601ad5028aed5f88ca1ba27f40f028b20) was the basis of the review. This release builds on 0.7.7.
+
+## What to try at the table
+
+Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. Try its **i** first to see the cost without moving. A star marks the extra step from the Wanderer. Go back during an offering and the same roll is still available. **Return to journey** restores your regular table, even if you refreshed the practice game.
+
+## Findings
+
+| Review | What changed | How to check |
+| --- | --- | --- |
+| 01 · Martyr | The owner can decline for this turn. Back cancels a proposed move. The Wanderer is spent only when someone commits to the landing. | In **Martyr · rescue**, choose Light I, reload, ask the owner and decline. Stay or descend. |
+| 02 · Shrine of Vows | Gifts and swaps leave the original vow in place. Only a legitimate Path waiver or a new turn lifts the restriction. | Declare the Shepherd, send the other Guide and swap the Shepherd with the watcher. The new Guide cannot act under that vow. |
+| 03 · Playtest | The regular journey and tab-specific practice table have separate storage. Practice has its own Undo history. | Use two presets, refresh and return to the journey. |
+| 04 · Sky | The summary distinguishes revealed cards from effects in force. Available Providence opens its own reroll even after another reveal. | Try **Stacked skies** and **Light and Dark rerolls**. |
+| 05 · Guardian | One destination can have several rescue points. A choice appears only when the rescue differs. | With the Wanderer at Dark I and a Guardian elsewhere, leave II and III empty and a watcher at IV. Select IV to choose a possible catch. |
+| 06 · Hidden Guide | Returning to Dark IV reveals the location and its Guide together. It skips the landing prompt. | Survive after skipping IV. The tile, inspection and swap now agree. |
+| 07 · Saves | A versioned loader checks the table before drawing it. An unreadable save remains untouched during unsaved play. Starting over from recovery first attempts a backup. | Recovery, older names, missing fields and unavailable storage have automated checks. |
+| 08 · Keyboard | Focus follows the decision. Arrow keys step through available destinations. Enter selects. A sensitive choice receives focus on its heading first. | Try **Meet on Light I** using the keyboard. Escape closes the dialog. |
+| 09 · Resize | The board follows the active token and accounts for legal destinations on narrow screens. | Resize a four-player table with a move pending. |
+| 10 · Phones | Reference rows group each card’s name, timing and full effect vertically. On long moves, narrow tiles use positions with details under **i**. | Check all four tabs at 320 px. |
+| 11 · Names | A colored seat marker identifies each gift recipient. Duplicate names include seat numbers in prompts and the log. | Name two travelers Sam and give to the second one. |
+| 12 · Guardian timing | The explanation describes another traveler’s fall even outside the owner’s turn. | Inspect the Guardian before moving in **Guardian · rescue**. |
+| 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
+| 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
+| 15 · Falls | The log counts a long fall only if an empty gap extends the completed move. A rescue at the intended landing or extra steps alone do not count. | Compare accepting and declining a rescue, then Undo. |
+| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | The tests cover all 60 setups. |
+
+## Rule decisions
+
+- Once a threshold roll sends someone back to IV, normal same-space giving resumes. Isolation applies again. No one gives during the test.
+- The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hermitage on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
+- The Alchemist keeps the 0.7.7 rule. Flip only the higher visible face. Matching faces stay in balance. This supersedes the review’s earlier suggestion to keep the guaranteed result for another session.
+
+## Implementation and limits
+
+- The rules now validate destinations, commitments, offers and threshold actions. Practice and saving have their own files. Optional rerolls use stable identifiers in saved games. The original card numbers and local save key remain compatible.
+- The board and turn region stay mounted. Path illustrations are cached and unchanged tiles keep their DOM. Timing, hover, keyboard, reload, the two endings and both delivery formats have automated checks.
+- **No deck reorder or wholesale ID migration.** Existing journeys refer to numeric slots. Renumbering them would risk changing live games without adding a player benefit. Named IDs and a save schema provide a starting point for future changes.
+- **No new balance changes, round limit or player tracking.** Simulated turns can detect broken choices. They cannot establish how often real groups collaborate well, how the Alchemist feels or whether everyone felt involved.
+- **Keep all twelve Celestials visible.** Hiding them on small screens would make it harder to see stacked effects. The spread wraps there. Very short windows can show a shorter summary in a paired hand. Inspect the Guide or open Cards for the full text.
+- **Keep the explicit handoff.** End turn protects the opportunity to give, pick up or replace a Guide. Ordinary movement needs no second confirmation. Offering a Guide, accepting a rescue and resolving a threshold still require a decision.
+- **Keep the larger simulations out of per-push checks.** They are useful for stress testing but add variable runtime. Repeatable interaction tests run on each development push.

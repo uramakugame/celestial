@@ -1,0 +1,243 @@
+function lab() {
+  const r = arr(6, (i) => [i + 1, i + 1]),
+    before = s.phase === 'before',
+    after = s.phase === 'after';
+  pop(
+    'Playtest',
+    '<p>Practice saves separately in this tab. Return to your journey at any time.</p>' +
+      (before || after
+        ? '<h3>Dice</h3><div class="flex wrap">Light ' +
+          select('ld', r, 5) +
+          ' Dark ' +
+          select('dd', r, 2) +
+          '<button onclick="forceRoll()">' +
+          (after ? 'Replace dice' : 'Roll this pair') +
+          '</button></div>'
+        : '<p class="muted">Set dice before a roll or before accepting it.</p>') +
+      (before && !s.test
+        ? '<h3>Stage a card</h3><label>Celestial ' +
+          select('event', [[-1, 'Quiet Skies'], ...skies.map(([n], i) => [i, n])], s.sky) +
+          '</label><button onclick="setSky()">Add / clear sky</button><label>Guide ' +
+          select(
+            'guide',
+            guides.map(([n], i) => [i, n]),
+            1,
+          ) +
+          '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
+        : '') +
+      '<h3>Jump to a situation</h3><p class="muted">Each preset stages a new position with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
+      join(
+        [
+          'Light IV · final climb',
+          'Dark fall · survival',
+          'Wanderer · gap',
+          'Martyr · rescue',
+          'Guardian · rescue',
+          'Architect · swap',
+          'Guided tie',
+          'Lost tie',
+          'Leave a Guide',
+          'Full hand · swap',
+          'Stack up to four steps',
+          pathName(10) + ' + Undertow',
+          'Light and Dark rerolls',
+          'Oppression · Light 6',
+          pathName(14) + ' · blocked sky',
+          pathName(7) + ' · Lost',
+          'Stacked skies',
+          pathName(9) + ' + Oppression',
+          pathName(5) + ' + Reversal',
+          'Meet on Light I',
+        ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
+      ) +
+      '</div>',
+  );
+}
+function forceRoll() {
+  let d = [+$('ld').value, +$('dd').value];
+  practiceAction(() => {
+    log('Playtest · selected dice ' + d.join(' / '));
+    if (path() === 13 && s.declared === null) s.declared = -1;
+    roll(d);
+  }, true);
+}
+function overrideSky(k) {
+  resetSpread(k);
+}
+function setSky() {
+  let k = +$('event').value;
+  practiceAction(() => {
+    if (k < 0) resetSpread();
+    else if (!s.revealed.includes(k)) {
+      s.revealed.push(k);
+      s.sky = k;
+    }
+    log('Playtest · ' + skyname(k));
+  });
+}
+function placeGuide() {
+  const k = +$('guide').value;
+  if (!hand().length) {
+    pop('No companion', '<p>You need a Guide to exchange. Try the Guided tie preset first.</p>');
+    return;
+  }
+  practiceAction(() => {
+    const first = hand()[0];
+    for (let p of s.p) if (p.h.includes(k)) p.h[p.h.indexOf(k)] = first;
+    for (let x of nums) if (s.slot[x] === k) s.slot[x] = first;
+    hand()[0] = k;
+    s.declared = null;
+    log('Playtest · ' + gname(k) + ' accompanies ' + who() + '.');
+  });
+}
+function preset(i) {
+  practiceAction(() => {
+    fresh(s.p.map((p) => p.name));
+    s.log = [];
+    overrideSky(-1);
+    s.stats.draws = 0;
+    s.p.forEach((p) => (p.h = []));
+    s.slot = {};
+    s.map = { 1: 8, 2: 9, 3: 11, 4: 10, '-1': 1, '-2': 2, '-3': 6, '-4': 0 };
+    let giveTo = (j, ...ks) => (s.p[j].h = ks);
+    if (i === 0) {
+      me().x = 4;
+      giveTo(0, 1, 6);
+      Object.assign(s.slot, { 1: 3, 2: 7, 3: 8, 4: 0 });
+    }
+    if (i === 1) {
+      giveTo(0, 4);
+      giveTo(1, 2);
+      Object.assign(s.slot, { 1: 6, 2: 7, 3: 3, 4: 5, '-5': 1 });
+      if (s.p.length > 2) giveTo(2, 0);
+      else s.p[1].h.push(0);
+      if (s.p.length === 2) s.p[0].h.push(8);
+      else s.p[2].h.push(8);
+    }
+    if (i === 2) {
+      me().x = 2;
+      giveTo(0, 7, 3);
+      Object.assign(s.slot, { 1: 2, 2: 6 });
+      s.map[2] = 10;
+      s.map[4] = 9;
+    }
+    if (i === 3) {
+      giveTo(1, 5, 7);
+      s.p[1].x = -2;
+      Object.assign(s.slot, { 2: 6, 3: 0 });
+    }
+    if (i === 4) {
+      giveTo(0, 1);
+      giveTo(1, 3);
+      s.slot[-3] = 0;
+      Object.assign(s.slot, { 1: 6, 2: 4, 3: 7, 4: 2, 5: 5 });
+      s.p[1].h.push(8);
+    }
+    if (i === 5) {
+      giveTo(0, 8);
+      giveTo(1, 1);
+      Object.assign(s.slot, { 1: 6, 2: 5 });
+      s.seen[-2] = s.seen[-1] = true;
+    }
+    if (i === 6) {
+      giveTo(0, 2);
+      giveTo(1, 3);
+      Object.assign(s.slot, { 1: 6, 2: 4 });
+      overrideSky(3);
+    }
+    if (i === 7) {
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 2, 2: 1, 3: 7 });
+    }
+    if (i === 8) {
+      me().x = -1;
+      giveTo(0, 8, 6);
+      giveTo(1, 1);
+      Object.assign(s.slot, { 1: 3, 2: 4 });
+    }
+    if (i === 9) {
+      giveTo(0, 3, 7);
+      giveTo(1, 2);
+      Object.assign(s.slot, { 1: 5, 2: 6, '-1': 1 });
+    }
+    if (i === 10) {
+      me().x = -2;
+      giveTo(0, 7, 4);
+      giveTo(1, 6);
+      Object.assign(s.slot, { 1: 8, '-1': 0 });
+      overrideSky(8);
+    }
+    if (i === 11) {
+      me().x = 4;
+      giveTo(0, 7);
+      giveTo(1, 3);
+      Object.assign(s.slot, { 1: 2, 2: 6, 3: 1, 4: 4 });
+      overrideSky(4);
+    }
+    if (i === 12) {
+      me().x = -1;
+      giveTo(0, 2);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1 });
+      overrideSky(3);
+    }
+    if (i === 13 || i === 14 || i === 17) {
+      me().x = i === 17 ? 2 : 1;
+      giveTo(0, 2);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1 });
+      s.map[1] = i === 14 ? 14 : 8;
+      overrideSky(i === 14 ? 3 : 7);
+    }
+    if (i === 15) {
+      me().x = -1;
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 1, 3: 8 });
+      s.map[-1] = 7;
+      overrideSky(3);
+    }
+    if (i === 16) {
+      me().x = 1;
+      s.map[1] = 9;
+      s.map[2] = 8;
+      giveTo(0, 7);
+      giveTo(1, 4);
+      s.slot[1] = 0;
+      s.revealed = [0, 8, 11, 6, 10];
+      s.sky = 10;
+    }
+    if (i === 18) {
+      me().x = -1;
+      s.map[-1] = 5;
+      giveTo(0, 1);
+      giveTo(1, 4);
+      Object.assign(s.slot, { 1: 6, 2: 2 });
+      overrideSky(9);
+    }
+    if (i === 19) {
+      giveTo(0, 4);
+      giveTo(1, 0);
+      s.p[1].x = 1;
+      Object.assign(s.slot, { 1: 2, 2: 1 });
+    }
+    for (let n of nums) {
+      const occupied = s.p.some((p) => p.x === n);
+      if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
+      if (occupied && n < 0) s.known[n] = true;
+    }
+    let rest = arr(9, (j) => j).filter(
+      (g) => !s.p.some((p) => p.h.includes(g)) && !Object.values(s.slot).includes(g),
+    );
+    for (let x = -5; x < 0 && rest.length; x++) if (!slot(x)) s.slot[x] = rest.shift();
+    for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
+    begin();
+    log('Practice position.');
+    if (i === 16) return;
+    if (i === 17) return roll([6, 4, 6, 2]);
+    if (i === 18) return roll([6, 2]);
+    if (i === 19) return roll([5, 2]);
+    if (i >= 12) roll(i === 13 ? [6, 2] : [1, 5]);
+    else if (i !== 5 && i !== 8)
+      roll([6, 7].includes(i) ? [3, 3] : [1, 4, 9, 11].includes(i) ? [2, 5] : [5, 2]);
+  });
+}

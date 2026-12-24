@@ -1,0 +1,190 @@
+// The original key stays stable so existing journeys survive updates. Practice
+// belongs to this tab and never writes to the saved journey.
+const saveKey = 'celestial-playtest-0.7';
+const practiceKey = saveKey + '-practice';
+let practice = null;
+let recovery = false;
+
+function decodeSave(raw) {
+  const state = JSON.parse(raw);
+  if (!state || (state.schema != null && state.schema !== 1)) throw Error('Unknown save');
+  const { p, a, slot, seen, known, map, phase, stats, spread, revealed, dice } = state;
+  const ids = (xs, size) =>
+    Array.isArray(xs) &&
+    new Set(xs).size === xs.length &&
+    xs.every((i) => Number.isInteger(i) && i >= 0 && i < size);
+  const record = (obj) => obj && typeof obj === 'object' && !Array.isArray(obj);
+  const strings = (xs) => Array.isArray(xs) && xs.every((v) => typeof v === 'string');
+  if (
+    !Array.isArray(p) ||
+    p.length < 2 ||
+    p.length > 4 ||
+    !Number.isInteger(a) ||
+    !p[a] ||
+    !p.every(
+      (v) => typeof v.name === 'string' && nums.includes(v.x) && ids(v.h, 9) && v.h.length <= 2,
+    ) ||
+    !record(slot) ||
+    !record(map) ||
+    !record(known) ||
+    !record(seen) ||
+    !nums.includes(state.origin) ||
+    !nums
+      .filter(isPath)
+      .every((x) => Number.isInteger(map[x]) && paths[map[x]] && map[x] < 8 === x < 0) ||
+    !ids(spread, 12) ||
+    spread.length !== 12 ||
+    !ids(revealed, 12) ||
+    !record(stats) ||
+    ![stats.falls, stats.tests, stats.draws, state.turn].every(Number.isInteger) ||
+    !Array.isArray(state.log) ||
+    !state.log.every(
+      (v) => Array.isArray(v) && Number.isInteger(v[0]) && typeof v[1] === 'string',
+    ) ||
+    !strings(state.rerolled) ||
+    !strings(state.rollNotes ?? []) ||
+    !['spread', 'before', 'after', 'offer', 'catch', 'discover', 'done', 'end'].includes(phase)
+  ) {
+    throw Error('Incomplete save');
+  }
+  if (
+    p.some((v) => v.x > 0 && slot[v.x] == null) ||
+    (state.end === 'Enlightenment' &&
+      phase === 'end' &&
+      [1, 2, 3, 4, 5].some((x) => slot[x] == null)) ||
+    (state.test && !['done', 'end'].includes(phase) && Math.abs(p[a].x) !== 5)
+  )
+    throw Error('Invalid journey');
+  const all = [...p.flatMap((v) => v.h), ...Object.values(slot)];
+  if (
+    !ids(all, 9) ||
+    all.length !== 9 ||
+    Object.keys(slot).some((k) => !nums.includes(+k) || +k === 0) ||
+    (state.declared != null && state.declared !== -1 && !ids([state.declared], 9)) ||
+    (state.used != null && !ids([state.used], 9)) ||
+    !ids(state.usedGuides ?? [], 9) ||
+    (phase === 'spread' && revealed.length === 12) ||
+    (phase === 'offer' && (!nums.includes(state.to) || state.to <= 0 || slot[state.to] != null)) ||
+    (phase === 'catch' &&
+      (!nums.includes(state.catchAt) ||
+        state.catchAt >= 0 ||
+        !nums.includes(state.to) ||
+        !p.some((v, i) => i !== a && v.h.includes(3)))) ||
+    (phase === 'discover' && (p[a].x >= 0 || slot[p[a].x] == null)) ||
+    (phase === 'end' && (!state.log.length || !['the Abyss', 'Enlightenment'].includes(state.end)))
+  ) {
+    throw Error('Invalid game position');
+  }
+  if (dice != null || ['after', 'catch', 'offer', 'end'].includes(phase)) {
+    if (
+      !Array.isArray(dice) ||
+      dice.length !== 2 ||
+      !dice.every((v) => Number.isInteger(v) && v >= 1 && v <= 6)
+    )
+      throw Error('Invalid roll');
+  }
+
+  // Preserve old usage limits and any Hermit protection already invoked.
+  const formerNames = { Refuge: pathName(1), Solace: pathName(7) };
+  state.rerolled = state.rerolled.map((name) => rerollId(formerNames[name] ?? name));
+  state.rollNotes = (state.rollNotes ?? []).map((note) => note.replace(/^Trial\b/, pathName(9)));
+  state.shieldedLegacy ??= !!state.hermit;
+  delete state.hermit;
+  state.sky = revealed.at(-1) ?? -1;
+  state.declared ??= null;
+  state.used ??= null;
+  if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
+  if (
+    phase === 'offer' &&
+    !p[a].h.length &&
+    (state.martyrDeclined || !p.some((v, i) => i !== a && v.h.includes(Guide.Martyr)))
+  ) {
+    // An older interrupted offer has no possible owner. Resume at the dice.
+    state.phase = 'after';
+    state.to = state.pending = null;
+  }
+  for (const player of p) {
+    if (player.x < 0 && slot[player.x] != null) known[player.x] = true;
+  }
+  return state;
+}
+
+function saveGame() {
+  if (!practice && recovery) return 'Unsaved · Recovery';
+  try {
+    const store = practice ? sessionStorage : localStorage;
+    store.setItem(practice ? practiceKey : saveKey, JSON.stringify({ ...s, schema: 1 }));
+    return practice ? 'Practice' : 'Saved locally';
+  } catch {
+    return 'Session only';
+  }
+}
+function load() {
+  let raw;
+  try {
+    raw = localStorage.getItem(saveKey);
+  } catch {}
+  if (raw != null) {
+    try {
+      s = decodeSave(raw);
+    } catch {
+      recovery = true;
+    }
+  }
+  if (!s) fresh(defaults(4));
+  if (!recovery) {
+    try {
+      const data = sessionStorage.getItem(practiceKey);
+      if (data) {
+        const sandbox = decodeSave(data);
+        enterPractice();
+        s = sandbox;
+      }
+    } catch {
+      // A broken practice table must never prevent returning to the journey.
+      try {
+        sessionStorage.removeItem(practiceKey);
+      } catch {}
+    }
+  }
+  render();
+  if (recovery) recoveryPrompt();
+}
+function recoveryPrompt() {
+  pop(
+    'Saved journey unavailable',
+    '<p>Your old save is untouched. Play this table without saving, or start a new journey and keep a backup of the old save.</p>' +
+      '<div class="controls"><button onclick="closeDialog()">Play without saving</button>' +
+      '<button onclick="setup()">New journey</button></div>',
+  );
+}
+function archiveSave() {
+  try {
+    const raw = localStorage.getItem(saveKey);
+    if (raw != null) localStorage.setItem(saveKey + '-backup-' + Date.now(), raw);
+    recovery = false;
+  } catch {
+    // Keep the original untouched if there is no space for a backup.
+  }
+}
+function enterPractice() {
+  if (practice) return;
+  practice = { game: JSON.stringify(s), history: historyStack };
+  historyStack = [];
+}
+function practiceAction(fn, animate = false) {
+  enterPractice();
+  changeState(fn, animate);
+}
+function returnToJourney() {
+  if (!practice) return;
+  closeDialog();
+  s = JSON.parse(practice.game);
+  historyStack = practice.history;
+  practice = null;
+  try {
+    sessionStorage.removeItem(practiceKey);
+  } catch {}
+  render();
+  focusDecision();
+}

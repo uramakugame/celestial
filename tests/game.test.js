@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 // Run the actual classic browser scripts without DOM or a network.
 const game = new vm.Script(
-  ['cards.js', 'engine.js']
+  ['cards.js', 'engine.js', 'storage.js', 'practice.js']
     .map((file) => readFileSync(join(__dirname, '../public', file), 'utf8'))
     .join('\n') +
     `
@@ -117,14 +117,15 @@ test('The Narrow Gate and Oppression check consecutive Light sixes and keep the 
     roll([5, 6]);
     assert.equal(s.rollNotes.length, 0);
   }));
-test('Ignoring the Gate leaves Oppression active, and the Hermit suppresses both', () =>
+test('Ignoring the Gate leaves Oppression active, and the Fool suppresses both', () =>
   check(() => {
     stage({ tile: 9, celestial: 7, faces: [6] });
     s.ignored = true;
     roll([6, 2]);
     assert.equal(s.rollNotes.length, 1);
     assert.match(s.rollNotes[0], /^Oppression/);
-    s.hermit = true;
+    s.ignored = false;
+    me().h = [6];
     roll([6, 2]);
     assert.equal(s.rollNotes.length, 0);
   }));
@@ -136,7 +137,8 @@ test('The Rampart checks either final face for a 6 only on a Dark win, including
         for (let light = 1; light <= 6; light++)
           for (let dark = 1; dark <= 6; dark++) {
             roll([light, dark]);
-            const darkWins = light === dark ? !h.length : celestial === 9 ? dark < light : dark > light;
+            const darkWins =
+              light === dark ? !h.length : celestial === 9 ? dark < light : dark > light;
             assert.equal(canStayAtRampart(), darkWins && (light === 6 || dark === 6));
           }
       }
@@ -457,14 +459,13 @@ test('Stacked skies respect prohibitions, alignment shields and additive movemen
     s.revealed.push(5);
     assert.equal(path(), -1);
   }));
-test('Transcendence grants the Hermit while Lost and protection persists', () =>
+test('Transcendence grants the watching Fool while Lost without spending an ability', () =>
   check(() => {
     stage({ tile: 1, h: [] });
     s.slot[-1] = 6;
     s.revealed = [9, 10];
-    assert.ok(canUse(6));
-    spend(6);
-    s.hermit = true;
+    assert.ok(!canUse(6));
+    assert.ok(protectedByFool());
     assert.ok(!active(10));
     assert.equal(path(), -1);
     roll([2, 2]);
@@ -627,7 +628,11 @@ test('The Shepherd ability only sends another carried Guide, before or after rol
       if (after) roll([1, 5]);
       assert.ok(canUse(4));
       assert.equal(transfers(true).length, 3);
-      assert.deepEqual(transfers(true), [[1, 0], [2, 0], [3, 0]]);
+      assert.deepEqual(transfers(true), [
+        [1, 0],
+        [2, 0],
+        [3, 0],
+      ]);
       give(1, 4, true);
       give(1, 0, 5, true);
       assert.equal(hand().join(), '4,0');
@@ -658,29 +663,240 @@ test('The Hermitage prevents receiving, and the Shepherd can give once across lo
     assert.equal(s.p[2].h.join(), '0');
     assert.equal(transfers(true).length, 0);
   }));
-test('The Hermit is optional before rolling and blocked by the Temple of Silence until waived', () =>
+test('The passive Fool silences the Temple, harmful skies and helpful skies', () =>
   check(() => {
-    stage({ tile: 15, h: [6], celestial: 2 });
+    stage({ tile: 15, h: [6, 0], celestial: 2 });
+    s.revealed.push(7, 9);
+    assert.equal(path(), -1);
+    assert.equal(canIgnorePath(), false);
     assert.equal(canUse(6), false);
-    assert.equal(path(), 15);
-    s.ignored = true;
-    assert.ok(canUse(6));
-    roll([3, 2]);
-    assert.equal(canUse(6), false);
+    roll([6, 3]);
+    assert.equal(result(), 'Light');
+    assert.equal(canUse(0), true);
+    assert.equal(s.rollNotes.length, 0);
   }));
-test('The Hermit can waive the Hermitage for its owner before a swap', () =>
+test('The Fool protects its holder on arrival at the Hermitage until they leave it behind', () =>
   check(() => {
-    stage({ tile: 12, h: [6] });
+    stage({ h: [6] });
+    s.map[1] = 12;
     s.slot[1] = 8;
     s.p[1].x = 1;
-    assert.ok(!canReplaceWatcher());
-    assert.ok(canUse(6));
-    spend(6);
-    s.hermit = true;
-    s.ignored = true;
+    roll([5, 4]);
+    move(1);
+    assert.equal(s.phase, 'done');
     assert.ok(canReplaceWatcher());
     assert.equal(transfers().length, 0);
     replaceWatcher(6);
     assert.equal(hand()[0], 8);
     assert.equal(s.slot[1], 6);
+    assert.ok(!canReplaceWatcher());
+    s.p[1].h = [6];
+    assert.ok(recipient(1));
+  }));
+test('The Shrine holds its original vow after gifts and watcher swaps', () =>
+  check(() => {
+    stage({ tile: 13, h: [4, 1], celestial: 2 });
+    s.slot[1] = 2;
+    roll([5, 1]);
+    assert.equal(s.phase, 'before');
+    declare(4);
+    give(2, 1, true);
+    replaceWatcher(4);
+    assert.equal(needsVow(), false);
+    declare(2);
+    assert.equal(s.declared, 4);
+    roll([1, 4]);
+    assert.equal(canUse(2), false);
+    begin();
+    assert.ok(needsVow());
+    declare(-1);
+    ignorePath();
+    roll([1, 4]);
+    assert.ok(canUse(2));
+    begin();
+    s.p[1].x = 1;
+    declare(2);
+    give(1, 2);
+    assert.equal(s.declared, 2);
+  }));
+test('Declining the Martyr leaves a Lost player able to stay or descend with the same dice', () =>
+  check(() => {
+    stage({ h: [] });
+    roll([5, 2]);
+    move(1);
+    assert.equal(s.phase, 'offer');
+    cancelMove(true);
+    assert.equal(s.phase, 'after');
+    assert.equal(s.dice.join(), '5,2');
+    assert.deepEqual(s.p[1].h, [5]);
+    assert.equal(stayReason(), 'Blocked');
+    assert.ok(routes().some((r) => !r.block && r.x === -1));
+    stay();
+    assert.equal(here(), 0);
+    assert.equal(s.phase, 'done');
+  }));
+test('Canceling or declining a proposed Wanderer move does not spend it', () =>
+  check(() => {
+    stage({ h: [7] });
+    roll([4, 1]);
+    move(2, true, 2);
+    cancelMove();
+    assert.ok(canUse(7));
+    move(2, true, 2);
+    cancelMove(true);
+    assert.ok(!usedGuide(7));
+    move(2, true, 2);
+    assert.deepEqual(offers(), [[0, 7]]);
+    offer(0, 7);
+    assert.ok(usedGuide(7));
+    assert.equal(s.slot[2], 7);
+  }));
+test('Guardian decisions keep distinct catches and count only completed long falls', () =>
+  check(() => {
+    for (const accept of [true, false])
+      for (const steps of [1, 2]) {
+        stage({ tile: 1, h: [7] });
+        s.slot[-4] = 2;
+        s.p[1].h = [3];
+        roll([2, 4]);
+        assert.deepEqual(
+          routes().map((r) => r.catchAt),
+          [-2, -3],
+        );
+        move(-4, steps === 2, steps);
+        assert.equal(s.catchAt, -1 - steps);
+        assert.equal(s.stats.falls, 0);
+        if (accept) catchFall();
+        else land();
+        assert.equal(here(), accept ? -1 - steps : -4);
+        assert.equal(s.stats.falls, accept ? 0 : 1);
+        assert.equal(usedGuide(7), steps === 2);
+      }
+    stage({ tile: 1, h: [7] });
+    s.slot[-4] = 2;
+    roll([1, 5]);
+    assert.equal(routes().length, 1);
+  }));
+test('Returns to either IV resume normal gifts, show waiting Guides, and respect Isolation', () =>
+  check(() => {
+    for (const x of [-5, 5])
+      for (const sky of [-1, 6])
+        for (const known of [true, false])
+          for (const h of [[], [0]]) {
+            stage({ x, celestial: sky, h });
+            const home = Math.sign(x) * 4;
+            s.map[home] = x > 0 ? 9 : 1;
+            s.slot[home] = 2;
+            s.known[home] = known;
+            s.p[1].x = home;
+            roll(x < 0 ? [6, 3] : [1, 3]);
+            assert.equal(transfers().length, 0);
+            resolveTest();
+            assert.equal(s.phase, 'done');
+            assert.equal(here(), home);
+            assert.equal(s.test, false);
+            assert.ok(s.seen[home]);
+            if (home < 0) assert.ok(s.known[home]);
+            assert.equal(transfers().length, sky === 6 ? 0 : h.length);
+          }
+  }));
+test('The Shepherd can send a companion and reclaim a waiting Guide without taking a Light watcher', () =>
+  check(() => {
+    stage({ tile: 1, h: [4, 1] });
+    s.slot[-1] = 2;
+    replaceWatcher(1);
+    give(1, 2, true);
+    assert.ok(canPickUp());
+    pickUp();
+    assert.deepEqual(hand(), [4, 1]);
+    assert.equal(slot(-1), false);
+    assert.ok(!canUse(4));
+    stage({ tile: 9, h: [4] });
+    s.slot[1] = 2;
+    pickUp();
+    assert.deepEqual(hand(), [4]);
+    assert.equal(s.slot[1], 2);
+  }));
+test('Out-of-phase moves, claims, offerings and threshold rolls leave all state untouched', () =>
+  check(() => {
+    stage({ h: [7] });
+    let old = JSON.stringify(s);
+    move(1);
+    stay();
+    nextTurn();
+    resolveTest();
+    offer(0, 7);
+    declare(7);
+    ignorePath();
+    pickUp();
+    assert.equal(JSON.stringify(s), old);
+    roll([4, 3]);
+    old = JSON.stringify(s);
+    move(-5);
+    move(2);
+    move(1, true, 2);
+    resolveTest();
+    swap(1, 2);
+    assert.equal(JSON.stringify(s), old);
+    move(1);
+    old = JSON.stringify(s);
+    offer(0, 1);
+    offer(1, 7);
+    offer(-1, 7);
+    discover(0);
+    land();
+    assert.equal(JSON.stringify(s), old);
+  }));
+test('Stored journeys preserve nine Guides and migrate previous roll and protection fields', () =>
+  check(() => {
+    fresh(['Alex', 'Alex', 'Uma']);
+    assert.equal(who(1), 'Alex (#2)');
+    assert.equal(who(2), 'Uma');
+    const save = JSON.stringify(s);
+    assert.equal(JSON.stringify(decodeSave(save)), save);
+    for (const data of [
+      'bad',
+      '{}',
+      'null',
+      JSON.stringify({ ...s, rerolled: null }),
+      JSON.stringify({ ...s, slot: {} }),
+      JSON.stringify({ ...s, phase: 'after' }),
+      JSON.stringify({ ...s, schema: 500 }),
+    ])
+      assert.throws(() => decodeSave(data));
+    const old = decodeSave(
+      JSON.stringify({
+        ...s,
+        hermit: true,
+        shieldedLegacy: undefined,
+        rerolled: ['Refuge', 'Solace', 'Providence'],
+        rollNotes: ['Trial · Light 6 → 2'],
+      }),
+    );
+    assert.deepEqual(old.rerolled, ['path:1', 'path:7', 'sky:3']);
+    assert.ok(old.shieldedLegacy);
+    assert.match(old.rollNotes[0], /^The Narrow Gate/);
+  }));
+
+test('Every practice deal has nine unique Guides and eight unique Paths for all player counts', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    for (let seats = 2; seats <= 4; seats++) {
+      fresh(arr(seats, (i) => 'Player ' + i));
+      for (let i = 0; i < 20; i++) {
+        preset(i);
+        const decoded = decodeSave(JSON.stringify(s));
+        assert.equal(decoded.p.length, seats);
+        assert.equal(new Set(Object.values(decoded.map)).size, 8);
+      }
+    }
+  }));
+test('A forced step with no gap is not a long fall, and only actual landings count', () =>
+  check(() => {
+    stage({ tile: 10, x: 3 });
+    s.slot[1] = 4;
+    roll([2, 4]);
+    move(1, false, 2);
+    assert.equal(here(), 1);
+    assert.equal(s.stats.falls, 0);
   }));

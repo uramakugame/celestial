@@ -10,8 +10,30 @@ test('Railway health, home and linked assets work without serving private source
   const html = await (await get('')).text();
   assert.match(html, /CELESTIAL/);
   const files = [...html.matchAll(/(?:href|src)="([\w.-]+)"/g)].map((m) => m[1]);
-  assert.equal(files.length, 5);
+  assert.equal(files.length, 7);
   for (let file of files) assert.equal((await get(file)).status, 200);
   for (let file of ['.git/config', 'server.js', 'package.json', '.env'])
     assert.equal((await get(file)).status, 404);
+});
+
+test('The offline filename, browser title, version badge and script order match the release', () => {
+  const { execFileSync } = require('node:child_process');
+  const { readFileSync } = require('node:fs');
+  const { resolve } = require('node:path');
+  const { version } = require('../package.json');
+  const read = (path) => readFileSync(resolve(__dirname, '..', path), 'utf8');
+  execFileSync(process.execPath, [resolve(__dirname, '../scripts/offline.js')]);
+  const online = read('public/index.html');
+  const offline = read('dist/Celestial-v' + version + '.html');
+  for (const html of [online, offline]) {
+    assert.ok(html.match(/<title>(.*?)<\/title>/)[1].endsWith(version));
+    assert.ok(html.includes('<span class="version">V' + version + '</span>'));
+  }
+  assert.doesNotMatch(offline, /<script src=|<link rel="stylesheet"/);
+  let previous = 0;
+  for (const [, name] of online.matchAll(/<script src="(.+?)">/g)) {
+    const offset = offline.indexOf(read('public/' + name));
+    assert.ok(offset > previous, 'Inline asset ' + name);
+    previous = offset;
+  }
 });

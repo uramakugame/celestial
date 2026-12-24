@@ -1,3 +1,47 @@
+// Persisted IDs. Keep each card in its existing slot when editing names or copy.
+const Guide = Object.freeze({
+  Seer: 0,
+  Alchemist: 1,
+  Weaver: 2,
+  Guardian: 3,
+  Shepherd: 4,
+  Martyr: 5,
+  Fool: 6,
+  Wanderer: 7,
+  Architect: 8,
+});
+const Path = Object.freeze({
+  BeaconHill: 0,
+  EchoCave: 1,
+  SunrisePass: 2,
+  MercysWell: 3,
+  HallowedGrove: 4,
+  Rampart: 5,
+  Ledge: 6,
+  Crossroads: 7,
+  ValeOfDoubt: 8,
+  NarrowGate: 9,
+  GlassRidge: 10,
+  FaultLine: 11,
+  Hermitage: 12,
+  ShrineOfVows: 13,
+  SunlessCourt: 14,
+  TempleOfSilence: 15,
+});
+const Sky = Object.freeze({
+  Radiance: 0,
+  Harmony: 1,
+  Benevolence: 2,
+  Providence: 3,
+  Undertow: 4,
+  Eclipse: 5,
+  Isolation: 6,
+  Oppression: 7,
+  Duality: 8,
+  Reversal: 9,
+  Transcendence: 10,
+  Communion: 11,
+});
 const guides = [
   ['Seer', 'After rolling', 'Reroll both dice once. Keep the new pair.'],
   ['Alchemist', 'After rolling', 'You may flip the higher die to its opposite face.'],
@@ -9,7 +53,7 @@ const guides = [
   ],
   ['Shepherd', 'Before or after rolling', 'Give another Guide you carry to any other player.'],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
-  ['Hermit', 'Before rolling', 'Ignore all Path and Celestial effects for this turn.'],
+  ['Fool', 'Passive', 'Ignore all Path and Celestial effects, even those that help you.'],
   [
     'Wanderer',
     'After rolling',
@@ -35,7 +79,11 @@ const paths = [
     'You cannot receive Guides here. The Martyr can still watch over a Path.',
     'While here',
   ],
-  ['Shrine of Vows', 'Before rolling, declare the only Guide you may use this turn.', 'Before rolling'],
+  [
+    'Shrine of Vows',
+    'Before rolling, declare the only Guide you may use this turn.',
+    'Before rolling',
+  ],
   ['Sunless Court', 'Ignore all Light Celestials this turn.', 'Throughout turn'],
   ['Temple of Silence', 'You cannot use your own Guide abilities this turn.', 'Throughout turn'],
 ];
@@ -51,6 +99,9 @@ const skies = [
   ['Oppression', 'Reroll a Light 6 once.'],
   ['Duality', 'You may add 1 step in either direction.'],
   ['Reversal', 'The lower die wins. Matching dice resolve as usual.'],
-  ['Transcendence', 'Use the Guide watching your location without taking it. Lost players remain Lost.'],
+  [
+    'Transcendence',
+    'Use the Guide watching your location without taking it. Lost players remain Lost.',
+  ],
   ['Communion', 'Before rolling, you may give Guides to other players across any distance.'],
 ];

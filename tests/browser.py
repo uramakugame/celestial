@@ -17,6 +17,17 @@ def exercise(page):
         page.get_by_role("button", name=text, exact=True).click()
         assert not errors, errors
 
+    def move(x):
+        page.locator(f'.tile.reachable[data-x="{x}"]').click()
+        assert not errors, errors
+
+    def choices():
+        return page.locator(".tile.reachable").evaluate_all("els => els.map(el=>Number(el.dataset.x))")
+
+    def use(name):
+        page.locator(".seat.active .gCard.use").filter(has_text=name).click()
+        assert not errors, errors
+
     def preset(text):
         click("Playtest")
         click(text)
@@ -35,7 +46,7 @@ def exercise(page):
     click("Reveal Celestial 5")
     state("s.revealed.length===1 && s.revealed[0]===s.spread[4] && s.phase==='before'")
     hand = page.evaluate("s.p.map(p=>p.h[0])")
-    click("Share Guides")
+    click("Give Guide")
     give = page.locator("dialog .choice")
     assert give.count() == 3
     assert all(label.startswith("Give ") for label in give.all_text_contents())
@@ -45,7 +56,7 @@ def exercise(page):
     give.first.click()
     assert page.evaluate("s.p[1].h") == [hand[1], hand[0]]
     state("!hand().length && !transfers().length")
-    assert page.get_by_role("button", name="Share Guides").count() == 0
+    assert page.get_by_role("button", name="Give Guide", exact=True).count() == 0
     click("↶ Undo")
     assert page.evaluate("s.p.map(p=>p.h[0])") == hand
     click("Cards")
@@ -54,35 +65,54 @@ def exercise(page):
         assert page.locator("tbody tr").count() == count
     click("Close")
     assert turn_layout() == initial_layout
+    normal = page.evaluate("localStorage.getItem(saveKey)")
     preset("Meet on Light I")
     state("s.phase === 'after' && !transfers().length")
-    click("→ Light I")
+    assert choices() == [-1, 1]
+    assert page.locator(".stage .directions").count() == 0
+    click("Inspect Light I")
+    state("here()===0 && s.phase==='after' && m.open")
+    page.keyboard.press("Escape")
+    page.locator('.tile.reachable[data-x="-1"]').focus()
+    page.keyboard.press("ArrowRight")
+    state("document.activeElement.dataset.x==='1'")
+    page.keyboard.press("Enter")
     state("s.phase === 'done' && here() === s.p[1].x")
-    click("Share Guides")
+    state("document.activeElement.matches('.stage .primary')")
+    page.keyboard.press("Tab")
+    state("document.activeElement.textContent==='Give Guide'")
+    page.keyboard.press("Enter")
+    state("m.open")
+    page.keyboard.press("Escape")
+    state("!m.open && document.activeElement.textContent==='Give Guide'")
+    click("Give Guide")
     assert give.all_text_contents() == ["Give Shepherd to Player 2"]
     assert page.locator("dialog details").count() == 0
     click("Give Shepherd to Player 2")
     state("s.a === 0 && s.phase === 'done' && !hand().length && s.p[1].h.join() === '0,4'")
     click("↶ Undo")
     state("hand().join() === '4' && s.p[1].h.join() === '0' && s.slot[1] === 2")
-    click("End turn · Next up: Player 2 →")
+    click("End turn →")
     state("s.a === 1 && s.phase === 'before' && hand().join() === '0'")
-    click("Share Guides")
+    click("Give Guide")
     assert give.all_text_contents() == ["Give Seer to Player 1"]
     click("Give Seer to Player 1")
     state("!hand().length && s.p[0].h.join() === '4,0' && s.slot[1] === 2")
     preset("Stack up to four steps")
-    click("Use Shepherd")
+    assert choices() == [-5,-4,-3,-1,0,1,2]
+    state("document.querySelectorAll('.tile.wanderer').length===2")
+    use("Shepherd")
     gifts = page.locator("dialog .choice").all_text_contents()
     assert gifts and all(label.startswith("Give Wanderer to ") for label in gifts)
     click("Give Wanderer to Player 2")
     state("hand().join() === '4' && s.p[1].h.includes(7) && usedGuide(4)")
+    assert choices() == [-4,-3,-1,0,1]
     click("↶ Undo")
     assert turn_layout() == initial_layout
     state("document.documentElement.scrollHeight === innerHeight")
-    click("→ Light II · 4 steps · Wanderer")
+    move(2)
     click("Shepherd")
-    click("Replace Shepherd")
+    click("Swap with Shepherd")
     click("Leave Wanderer · Take Shepherd")
     state("s.slot[2] === 7 && hand().includes(4)")
     click("↶ Undo")
@@ -91,14 +121,16 @@ def exercise(page):
     page.evaluate("die = () => 1")
     preset("Light and Dark rerolls")
     state("s.dice.join() === '1,5'")
-    page.locator(".sky").click()
-    page.locator("dialog button.primary").click()
+    page.evaluate("s.revealed.push(8);s.sky=8;render()")
+    page.locator(".sky.ready").click()
+    assert page.locator("#modalHeading").text_content() == "Providence"
+    page.locator("dialog .choice").click()
     state("s.rollNotes[0].includes('same face')")
     state("!diceActions().some(a => a.source === 'Providence')")
     click("Change Dark die, showing 5")
     page.locator("dialog").get_by_role("button", name="Echo Cave · reroll Dark").click()
     state("result() === 'Quiet' && canUse(2)")
-    click("Use Weaver")
+    use("Weaver")
     click("Reroll Light · 1")
     state("s.used === 2 && !diceActions().length")
     click("↶ Undo")
@@ -125,19 +157,19 @@ def exercise(page):
     assert "No automatic reroll needed" in page.locator(".sky").inner_text()
     preset("The Rampart + Reversal")
     state("s.dice.join() === '6,2' && result() === 'Dark' && routes().length > 0")
-    click("Stay · The Rampart")
+    move(-1)
     state("s.phase === 'done' && here() === -1")
     click("↶ Undo")
-    click("Use Alchemist")
+    use("Alchemist")
     assert page.locator("dialog .choice").all_text_contents() == ["Flip Light · 6 → 1"]
     click("Flip Light · 6 → 1")
-    assert page.get_by_role("button", name="Stay · The Rampart").count() == 0
+    assert -1 not in choices()
     click("↶ Undo")
     click("Playtest")
     page.select_option("#ld", "3")
     page.select_option("#dd", "3")
     click("Replace dice")
-    assert page.get_by_role("button", name="Use Alchemist").count() == 0
+    assert page.locator(".seat.active .gCard.use").count() == 0
     assert page.locator("button.die").count() == 0
     page.locator(".seat.i0 .gCard").click()
     assert "The dice match" in page.locator("dialog").inner_text()
@@ -155,33 +187,114 @@ def exercise(page):
     state("!diceActions().some(a => a.source === 'Providence')")
     preset("The Crossroads · Lost")
     page.locator(".tile.here").click()
-    page.locator("dialog button.primary").click()
-    state("s.dice.join() === '2,2' && s.rerolled.includes('The Crossroads')")
+    page.locator("dialog .choice").click()
+    state("s.dice.join() === '2,2' && alreadyRerolled('The Crossroads')")
     preset("Guided tie")
-    click("Choose Celestial")
+    assert choices() == []
     page.locator(".spread .back").first.click()
     state("s.revealed.length===2 && s.phase==='done'")
     page.reload()
     state("s.revealed.length===2")
     preset("Stacked skies")
-    state("canUse(6) && !active(11) && s.revealed.length===5")
-    click("Use Hermit")
-    state("s.hermit && !active(10) && s.slot[1]===6")
+    state("active(10) && !active(11) && s.revealed.length===5")
+    state("new Set(Object.values(s.map)).size===8")
+    assert "5 revealed · 4 in effect" in page.locator(".sky").text_content()
+    click("Roll dice")
+    state("canUse(0) && !hand().includes(0)")
+    click("Use Seer")
+    state("usedGuide(0) && s.slot[1]===0")
     preset("Guardian · rescue")
-    click("Fall to Dark III")
+    page.locator(".seat.i1 .gCard").filter(has_text="Guardian").click()
+    assert "only on" not in page.locator("dialog").inner_text()
+    click("Close")
+    assert choices() == [-3]
+    move(-3)
     click("Place Guardian")
-    state("s.slot[-1]===3 && here()===-1")
+    state("s.slot[-1]===3 && here()===-1 && !s.stats.falls")
     preset("Martyr · rescue")
-    click("→ Light I")
+    move(1)
+    state("s.phase==='offer'")
+    page.reload()
+    state("s.phase==='offer' && practice")
+    page.locator(".seat.i1 .gCard.use").click()
+    click("Decline for this turn")
+    state("s.phase==='after' && s.p[1].h.includes(5)")
+    assert choices() == [-1,0]
+    move(0)
+    state("s.phase==='done' && here()===0")
+    preset("Martyr · rescue")
+    move(1)
+    click("Back")
+    state("s.phase==='after' && !s.martyrDeclined")
+    move(1)
     page.locator(".seat.i1 .gCard.use").click()
     page.locator("dialog").get_by_role("button", name="Player 2 offers Martyr").click()
     state("s.slot[1] === 5")
     preset("Stack up to four steps")
-    click("→ Light II · 4 steps · Wanderer")
+    move(2)
     click("Shepherd")
     state("s.slot[2] === 4 && s.used === 7")
+    assert normal == page.evaluate("localStorage.getItem(saveKey)")
+    click("Return to journey")
+    state("!practice && s.phase==='before' && s.turn===1 && !sessionStorage.getItem(practiceKey)")
+    assert normal == page.evaluate("localStorage.getItem(saveKey)")
+
+    # Stay in the same practice table longer than the Undo buffer.
+    page.evaluate("() => {preset(19);for (let n=0;n<75;n++) changeState(() => log('Practice'))}")
+    page.reload()
+    state("practice && s.log.length > 70")
+    click("Return to journey")
+    assert normal == page.evaluate("localStorage.getItem(saveKey)")
+
+    # One destination with two distinct possible catches. Make both playable.
+    preset("Guardian · rescue")
+    page.evaluate("""() => {
+        s.p[0].h=[7];s.slot[3]=1;
+        s.slot[-4]=s.slot[-3];delete s.slot[-3];
+        me().x=-1;s.seen[-1]=true;begin();roll([2,5]);render()
+    }""")
+    assert choices() == [-4]
+    move(-4)
+    click("Catch at Dark III · Wanderer")
+    state("s.phase==='catch' && s.catchAt===-3 && !usedGuide(7)")
+    click("Place Guardian")
+    state("here()===-3 && usedGuide(7) && !s.stats.falls")
+
+    # A threshold landing is separate from the next player's turn and the test.
+    def rotate():
+        click("End turn →")
+        for _ in range(3):
+            click("Roll dice")
+            move(-1)
+            if page.evaluate("s.phase === 'discover'"):
+                click("Leave here")
+            click("End turn →")
+        state("s.a===0 && s.test && s.phase==='before'")
+        click("Roll dice")
+
+    page.evaluate("() => {const seq = [4,2,4,2,4,2,4,2]; die = () => seq.shift()}")
+    preset("Light IV · final climb")
+    move(5)
+    click("Fool")
+    state("here()===5 && s.phase==='done' && !s.test")
+    rotate()
+    click("Confirm Light")
+    state("s.phase==='end' && s.end==='Enlightenment' && [1,2,3,4,5].every(slot)")
+    page.reload()
+    state("s.phase==='end' && s.end==='Enlightenment'")
+    preset("Dark fall · survival")
+    move(-5)
+    click("Leave here")
+    page.evaluate("() => {const seq = [5,2,5,2,5,2,1,6]; die = () => seq.shift()}")
+    rotate()
+    click("Confirm Dark")
+    state("s.phase==='end' && s.end==='the Abyss' && s.dice.join()==='1,6'")
+    page.locator(".stage").get_by_role("button", name="Journey log").click()
+    assert "Abyss" in page.locator("dialog").inner_text()
+    click("Close")
+    preset("Stack up to four steps")
     # Switching from a short turn to the tallest movement list must keep the board still.
-    for width, height in [(2560, 1440), (1280, 720)]:
+    for width, height in [(2560, 1440), (1280, 720), (1001, 600)]:
         page.set_viewport_size({"width": width, "height": height})
         short_turn = turn_layout()
         page.evaluate("preset(10)")
@@ -189,6 +302,44 @@ def exercise(page):
         state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
         page.evaluate("preset(12)")
         assert turn_layout() == short_turn
+        # Check inside the panels too. Page height alone misses hidden options.
+        state("""Array.from(document.querySelectorAll('.stage,.seat,.sky')).every(
+            e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)""")
+        state("parseFloat(getComputedStyle(document.querySelector('.gCard small')).fontSize)>=11")
+
+    for width, height in [(390,844), (320,568)]:
+        page.set_viewport_size({"width":width, "height":height})
+        page.wait_for_function("""() => {
+            const t = document.querySelector('.here').getBoundingClientRect()
+            return t.left>=0 && t.right<=innerWidth
+        }""")
+        page.evaluate("preset(10)")
+        state("""Array.from(document.querySelectorAll('.tile.reachable,.tile.here')).every(
+            e=>e.getBoundingClientRect().left>=0 && e.getBoundingClientRect().right<=innerWidth)""")
+        click("Cards")
+        for tab in ["Guides","Dark Paths","Light Paths","Celestials"]:
+            page.get_by_role("tab", name=tab).click()
+            page.get_by_role("tab", name=tab).hover()
+            state("""document.querySelector('.cardScroll').scrollWidth<=document.querySelector('.cardScroll').clientWidth""")
+            state("""getComputedStyle(document.querySelector('[aria-selected=true]')).backgroundColor==='rgb(244, 211, 152)'""")
+        click("Close")
+        move(2)
+        state("s.phase==='offer' && !usedGuide(7)")
+        click("Shepherd")
+        state("s.phase==='done' && usedGuide(7)")
+
+    click("Return to journey")
+    page.evaluate("localStorage.setItem(saveKey, '{}')")
+    page.reload()
+    assert page.locator("#modalHeading").inner_text() == "Saved journey unavailable"
+    click("Play without saving")
+    state("localStorage.getItem(saveKey)==='{}' && recovery")
+    click("＋ New game")
+    click("Start journey")
+    state("!recovery && Object.keys(localStorage).some(k=>k.includes('backup') && localStorage.getItem(k)==='{}')")
+    page.add_init_script("Storage.prototype.setItem = () => {throw new Error('disabled')}")
+    page.reload()
+    assert page.locator("#saved").inner_text() == "Session only"
     assert not errors, errors
 
 

@@ -1,6 +1,6 @@
 {
   "name": "celestial",
-  "version": "0.7.7",
+  "version": "0.8.0",
   "description": "A cooperative tabletop journey for two to four players.",
   "private": true,
   "scripts": {
