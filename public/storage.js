@@ -136,6 +136,8 @@ function load() {
       recovery = true;
     }
   }
+  // First-time players can start directly from the spread without opening setup.
+  openingPending = !s && !recovery;
   if (!s) fresh(defaults(4));
   if (!recovery) {
     try {

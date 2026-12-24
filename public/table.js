@@ -677,12 +677,21 @@ function pickingSky() {
     (s.phase === 'after' && result() === 'Celestial' && s.revealed.length < 12)
   );
 }
+let openingPending = false;
+function showOpening() {
+  openingPending = false;
+  const opening = $('opening');
+  opening.showModal();
+  const timer = setTimeout(() => opening.close(), 4200);
+  opening.onclose = () => clearTimeout(timer);
+}
 function drawSky(i) {
   if (!pickingSky() || s.revealed.includes(s.spread[i])) return;
   changeState(() => {
     if (s.phase === 'after') settleTie();
     reveal(i);
   });
+  if (!practice && openingPending) showOpening();
 }
 function providenceReady() {
   return diceActions().some((a) => a.source === skyname(Sky.Providence));

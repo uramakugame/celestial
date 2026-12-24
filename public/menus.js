@@ -315,6 +315,7 @@ function newJourney() {
   fresh(names);
   render();
   focusDecision();
+  if (!practice) showOpening();
 }
 m.addEventListener('click', (e) => {
   const r = m.getBoundingClientRect();

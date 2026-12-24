@@ -40,6 +40,48 @@ main {
   max-width: 2450px;
   margin: auto;
   padding-bottom: 1em;
+  transition: opacity 0.8s ease-in;
+}
+/* Let the opening share the table's own star field. */
+body:has(#opening[open]) main {
+  opacity: 0;
+  transition: none;
+}
+#opening {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  width: min(94vw, 18em);
+  padding: 0.5em;
+  color: #fff0cf;
+  font: italic clamp(1.45rem, min(3vw, 6vh), 3.5rem)/1.4 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transition:
+    opacity 0.7s ease,
+    display 0.7s allow-discrete,
+    overlay 0.7s allow-discrete;
+}
+#opening[open] {
+  opacity: 1;
+}
+@starting-style {
+  #opening[open] {
+    opacity: 0;
+  }
+}
+#opening::backdrop {
+  background: transparent;
+}
+#openingLine span {
+  display: block;
+}
+#opening svg {
+  display: block;
+  margin: auto;
+  width: 1.4em;
+  color: var(--gold);
 }
 h1,
 h2,

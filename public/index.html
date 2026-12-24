@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Celestial · The shared journey · 0.8.2</title>
+    <title>Celestial · The shared journey · 0.8.3</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -11,14 +11,14 @@
     <main>
       <header>
         <div class="brand flex">
-          <svg viewBox="0 0 50 50" fill="none" stroke="currentColor">
+          <svg id="compass" viewBox="0 0 50 50" fill="none" stroke="currentColor">
             <circle cx="25" cy="25" r="17" />
             <circle cx="25" cy="25" r="22" stroke-dasharray="1 4" />
             <path d="M25 1L30 20L49 25L30 30L25 49L20 30L1 25L20 20Z" fill="#192238" />
             <path d="M25 12L27 23L38 25L27 27L25 38L23 27L12 25L23 23Z" fill="currentColor" />
           </svg>
           <h1>CELESTIAL</h1>
-          <span class="version">V0.8.2</span>
+          <span class="version">V0.8.3</span>
         </div>
         <nav>
           <button id="returnJourney" hidden onclick="returnToJourney()">Return to journey</button>
@@ -30,6 +30,10 @@
       <div id="table"></div>
     </main>
     <dialog id="modal" aria-labelledby="modalHeading"></dialog>
+    <dialog id="opening" aria-labelledby="openingLine" onclick="this.close()">
+      <svg aria-hidden="true" viewBox="0 0 50 50"><use href="#compass" /></svg>
+      <p id="openingLine">Someone has come a very long way <span>to walk beside you.</span></p>
+    </dialog>
     <script src="cards.js"></script>
     <script src="engine.js"></script>
     <script src="table.js"></script>

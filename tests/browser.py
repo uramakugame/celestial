@@ -63,8 +63,17 @@ def exercise(page):
         })()""")
 
     initial_layout = turn_layout()
+    opening = page.locator("#opening")
+    assert not opening.is_visible()
     click("Reveal Celestial 5")
+    assert opening.is_visible()
+    assert page.locator("#openingLine").text_content() == "Someone has come a very long way to walk beside you."
+    page.keyboard.press("Escape")
+    opening.wait_for(state="hidden")
     state("s.revealed.length===1 && s.revealed[0]===s.spread[4] && s.phase==='before'")
+    click("↶ Undo")
+    click("Reveal Celestial 5")
+    assert not opening.is_visible()
     hand = page.evaluate("s.p.map(p=>p.h[0])")
     click("Give Guide")
     give = page.locator("dialog .choice")
@@ -198,7 +207,7 @@ def exercise(page):
     assert page.locator(".seat.active .gCard.use").count() == 0
     assert page.locator("button.die").count() == 0
     page.locator(".seat.i0 .gCard").click()
-    assert "The dice match" in page.locator("dialog").inner_text()
+    assert "The dice match" in page.locator("#modal").inner_text()
     click("Close")
     click("Playtest")
     page.select_option("#ld", "2")
@@ -237,7 +246,7 @@ def exercise(page):
     state("usedGuide(0) && s.slot[1]===0")
     preset("Guardian · rescue")
     page.locator(".seat.i1 .gCard").filter(has_text="Guardian").click()
-    assert "only on" not in page.locator("dialog").inner_text()
+    assert "only on" not in page.locator("#modal").inner_text()
     click("Close")
     assert choices() == [-3]
     move(-3)
@@ -288,7 +297,7 @@ def exercise(page):
     assert choices() == [-4]
     state("!canUse(Guide.Wanderer) && !document.querySelector('.tile.wanderer')")
     page.locator(".seat.active .gCard").filter(has_text="Wanderer").click()
-    assert "The Wanderer needs a Light win." in page.locator("dialog").inner_text()
+    assert "The Wanderer needs a Light win." in page.locator("#modal").inner_text()
     click("Close")
     move(-4)
     state("s.phase==='catch' && s.catchAt===-2 && !s.pending.w")
@@ -330,7 +339,7 @@ def exercise(page):
     click("Confirm Dark")
     state("s.phase==='end' && s.end==='the Abyss' && s.dice.join()==='1,6'")
     page.locator(".stage").get_by_role("button", name="Journey log").click()
-    assert "Abyss" in page.locator("dialog").inner_text()
+    assert "Abyss" in page.locator("#modal").inner_text()
     click("Close")
     preset("Stack up to four steps")
     # Dense prompts must fit inside the turn panel without shifting the board.
@@ -383,6 +392,9 @@ def exercise(page):
         click("Shepherd")
         state("s.phase==='done' && usedGuide(7)")
 
+    click("＋ New game")
+    click("Start practice")
+    assert not opening.is_visible()
     click("Return to journey")
     page.evaluate("localStorage.setItem(saveKey, '{}')")
     page.reload()
@@ -390,10 +402,17 @@ def exercise(page):
     click("Play without saving")
     state("localStorage.getItem(saveKey)==='{}' && recovery")
     click("＋ New game")
+    page.emulate_media(reduced_motion="no-preference")
     click("Start journey")
+    assert opening.is_visible()
+    opening.wait_for(state="hidden")
+    state("s.phase==='spread' && document.activeElement.matches('.picking .back')")
+    click("Reveal Celestial 1")
+    assert not opening.is_visible()
     state("!recovery && Object.keys(localStorage).some(k=>k.includes('backup') && localStorage.getItem(k)==='{}')")
     page.add_init_script("Storage.prototype.setItem = () => {throw new Error('disabled')}")
     page.reload()
+    assert not opening.is_visible()
     assert page.locator("#saved").inner_text() == "Session only"
     assert not errors, errors
 
