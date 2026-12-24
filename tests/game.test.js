@@ -41,15 +41,15 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
               has('Providence', 0),
               celestial === 3 && tile >= 0 && tile !== 14 && light === 1,
             );
-            assert.equal(has('Refuge', 1), tile === 1 && celestial !== 5);
+            assert.equal(has('Echo Cave', 1), tile === 1 && celestial !== 5);
             for (const i of [0, 1]) assert.equal(has(2, i), ![13, 15].includes(tile));
             me().h = [];
-            assert.equal(has('Solace', 2), tile === 7 && celestial !== 5);
+            assert.equal(has('The Crossroads', 2), tile === 7 && celestial !== 5);
             me().h = [2];
           }
       }
   }));
-test('Light 1, Refuge, and Weaver have independent limits, including identical outcomes', () =>
+test('Light 1, Echo Cave, and Weaver have independent limits, including identical outcomes', () =>
   check(() => {
     stage({ tile: 1, celestial: 3, faces: [1, 5, 3] });
     roll([1, 5]);
@@ -57,16 +57,16 @@ test('Light 1, Refuge, and Weaver have independent limits, including identical o
     assert.match(s.rollNotes[0], /same face/);
     assert.equal(has('Providence', 0), false);
     change('Providence', 0);
-    change('Refuge', 1);
+    change('Echo Cave', 1);
     assert.equal(s.used, null);
-    assert.equal(has('Refuge', 1), false);
+    assert.equal(has('Echo Cave', 1), false);
     assert.equal(has(2, 0), true);
     change(2, 0);
     assert.equal(s.dice.join(), '3,5');
     assert.equal(diceActions().length, 0);
     begin();
     roll([1, 2]);
-    assert.ok(has('Providence', 0) && has('Refuge', 1));
+    assert.ok(has('Providence', 0) && has('Echo Cave', 1));
   }));
 test('A Weaver reroll can unlock Providence on a tie, including with a +1 Path', () =>
   check(() => {
@@ -80,7 +80,7 @@ test('A Weaver reroll can unlock Providence on a tie, including with a +1 Path',
     assert.equal(result(), 'Light');
     assert.equal(s.used, 2);
   }));
-test('Oppression and Trial each handle initial sixes, even on Playtest replacement', () =>
+test('Oppression and The Narrow Gate each handle initial sixes, even on Playtest replacement', () =>
   check(() => {
     for (let [tile, celestial] of [
       [1, 7],
@@ -91,7 +91,7 @@ test('Oppression and Trial each handle initial sixes, even on Playtest replaceme
       roll([6, 5]);
       assert.match(s.rollNotes[0], /same face/);
       if (celestial === 7) assert.match(s.rollNotes[0], /Oppression/);
-      if (tile === 9) assert.match(s.rollNotes[0], /Trial/);
+      if (tile === 9) assert.match(s.rollNotes[0], /The Narrow Gate/);
       roll([6, 5]);
       assert.equal(s.dice.join(), '2,5');
     }
@@ -99,11 +99,11 @@ test('Oppression and Trial each handle initial sixes, even on Playtest replaceme
     roll([6, 5]);
     assert.equal(s.dice[0], 6);
   }));
-test('Seer may reroll both after Refuge without refreshing it', () =>
+test('Seer may reroll both after Echo Cave without refreshing it', () =>
   check(() => {
     stage({ tile: 1, h: [0], faces: [3, 4, 1] });
     roll([1, 6]);
-    change('Refuge', 1);
+    change('Echo Cave', 1);
     change(0, 2);
     assert.equal(s.dice.join(), '4,1');
     assert.equal(diceActions().length, 0);
@@ -116,18 +116,18 @@ test('Light 6 created by the Alchemist is not an initial 6', () =>
     assert.equal(result(), 'Celestial');
     assert.equal(s.rollNotes.length, 1);
   }));
-test('Solace rerolls both for a Lost player and can activate Providence', () =>
+test('The Crossroads rerolls both for a Lost player and can activate Providence', () =>
   check(() => {
     stage({ h: [], tile: 7, celestial: 3, faces: [1, 1, 4] });
     roll([2, 6]);
-    change('Solace', 2);
+    change('The Crossroads', 2);
     assert.equal(result(), 'Dark');
     assert.ok(has('Providence', 0));
-    assert.ok(!has('Solace', 2));
+    assert.ok(!has('The Crossroads', 2));
     change('Providence', 0);
     assert.equal(result(), 'Light');
   }));
-test('Faith allows the declared Guide and Devotion blocks all own Guides', () =>
+test('Shrine of Vows allows the declared Guide and Temple of Silence blocks all own Guides', () =>
   check(() => {
     stage({ tile: 13, h: [1, 2] });
     s.declared = 2;
@@ -181,7 +181,7 @@ test('Each threshold grants a fresh Guide action, no sky or Path, and Light on a
       else assert.equal(s.end, 'the Abyss');
     }
   }));
-test('Wanderer, Resurgence and Duality stack while preserving the shortest equivalent action', () =>
+test('Wanderer, Sunrise Pass and Duality stack while preserving the shortest equivalent action', () =>
   check(() => {
     stage({ x: -2, tile: 2, celestial: 8, h: [7] });
     roll([6, 1]);
@@ -345,6 +345,7 @@ test('Stacked skies respect prohibitions, alignment shields and additive movemen
     assert.equal(transfers().length, 0);
     assert.equal(routes().filter((r) => r.d === 1).length, 4);
     s.map[-1] = 4;
+    begin();
     assert.ok(active(11) && !active(6) && transfers().length);
     s.map[-1] = 1;
     s.revealed.push(5);
@@ -364,13 +365,95 @@ test('Transcendence grants the Hermit while Lost and protection persists', () =>
     assert.equal(result(), 'Dark');
     assert.equal(s.slot[-1], 6);
   }));
-test('Ordinary exchanges require both players at Equilibrium', () =>
+test('Give and Take work before rolling on the same space, in either direction', () =>
   check(() => {
-    stage();
-    assert.ok(transfers().length);
-    for (const p of s.p) p.x = 1;
-    begin();
+    for (const tile of [-1, 1, 8]) {
+      stage({ tile });
+      s.p[1].x = here();
+      s.p[2].x = here() + 1;
+      s.p[3].x = here() + 2;
+      assert.equal(transfers().length, 3);
+      assert.ok(transfers().every(([i]) => i === 1));
+      give(2, 2, null);
+      assert.equal(hand().join(), '2');
+      give(1, 2, null);
+      assert.equal(hand().length, 0);
+      assert.equal(s.p[1].h.join(), '5,2');
+      give(1, null, 5);
+      assert.equal(hand().join(), '5');
+      assert.equal(s.p[1].h.join(), '2');
+      assert.equal(s.used, null);
+      roll([3, 4]);
+      assert.equal(transfers().length, 0);
+      give(1, null, 2);
+      assert.equal(hand().join(), '5');
+    }
+  }));
+test('Communion allows distant sharing, Isolation blocks it and Equilibrium ignores both', () =>
+  check(() => {
+    stage({ tile: 8 });
     assert.equal(transfers().length, 0);
     s.revealed = [11];
     assert.ok(transfers().length);
+    s.p[1].x = here();
+    s.revealed.push(6);
+    assert.equal(transfers().length, 0);
+    me().x = 0;
+    begin();
+    assert.ok(transfers().length);
+    assert.ok(transfers().every(([i]) => i !== 1));
+    for (const x of [-5, 5]) {
+      me().x = s.p[1].x = x;
+      begin();
+      assert.equal(transfers().length, 0);
+    }
+  }));
+test('A full hand can swap but cannot take, and an exchange conserves Guides', () =>
+  check(() => {
+    stage({ tile: 8, h: [0, 1] });
+    s.p[1].h = [5, 7];
+    s.p[1].x = here();
+    assert.equal(transfers().length, 4);
+    give(1, null, 7);
+    assert.equal(hand().join(), '0,1');
+    give(1, 0, 7);
+    assert.equal(hand().join(), '1,7');
+    assert.equal(s.p[1].h.join(), '5,0');
+  }));
+test('The Hermitage prevents receiving, and the Shepherd can give once across locations', () =>
+  check(() => {
+    stage({ tile: 12, h: [4, 0] });
+    s.p[1].x = here();
+    assert.equal(transfers().length, 0);
+    assert.ok(transfers(true).every(([i]) => i !== 1));
+    roll([5, 3]);
+    give(2, 0, null, true);
+    assert.equal(s.p[2].h.join(), '0');
+    assert.equal(transfers(true).length, 0);
+  }));
+test('The Hermit is optional before rolling and blocked by the Temple of Silence until waived', () =>
+  check(() => {
+    stage({ tile: 15, h: [6], celestial: 2 });
+    assert.equal(canUse(6), false);
+    assert.equal(path(), 15);
+    s.ignored = true;
+    assert.ok(canUse(6));
+    roll([3, 2]);
+    assert.equal(canUse(6), false);
+  }));
+test('The Hermit can waive the Hermitage for its owner before a swap', () =>
+  check(() => {
+    stage({ tile: 12, h: [6] });
+    s.slot[1] = 8;
+    s.p[1].x = 1;
+    assert.ok(!canReplaceWatcher());
+    assert.ok(canUse(6));
+    spend(6);
+    s.hermit = true;
+    s.ignored = true;
+    assert.ok(canReplaceWatcher());
+    assert.ok(transfers().every(([, g]) => g === null));
+    replaceWatcher(6);
+    assert.equal(hand()[0], 8);
+    assert.equal(s.slot[1], 6);
   }));

@@ -143,13 +143,13 @@ function die() {
   return rand(6) + 1;
 }
 
-// Roll once per initial pair, including both Seer candidates and playtest rolls.
+// Roll once per initial pair, including playtest rolls.
 // Both cards refer to the same initial 6, so they share the forced reroll.
 function pair(dice, which = '') {
   const d = dice ? [...dice] : [die(), die()];
   if (d[0] === 6) {
     const causes = [];
-    if (path() === 9) causes.push('Trial');
+    if (path() === 9) causes.push(pathName(9));
     if (active(7)) causes.push('Oppression');
     if (causes.length) {
       d[0] = die();
@@ -190,8 +190,8 @@ function diceActions() {
   function optional(source, index) {
     if (!s.rerolled.includes(source)) a.push({ source, index });
   }
-  if (path() === 1) optional('Refuge', 1);
-  if (path() === 7 && !hand().length) optional('Solace', 2);
+  if (path() === 1) optional(pathName(1), 1);
+  if (path() === 7 && !hand().length) optional(pathName(7), 2);
   if (active(3) && s.dice[0] === 1) optional('Providence', 0);
   if (permit(0)) a.push({ source: 0, index: 2 });
   return a;
@@ -228,7 +228,7 @@ function canUse(k, owner = s.a) {
   if (k === 3) return s.phase === 'catch' && owner === guardianOwner();
   if (k === 5) return s.phase === 'offer' && owner === eligibleMartyr();
   if (owner !== s.a || !permit(k)) return false;
-  if (k === 4) return ['before', 'after'].includes(s.phase) && transfers(true).length > 0;
+  if (k === 4) return transfers(true).length > 0;
   if (s.phase === 'before')
     return (k === 6 && (path() >= 0 || s.revealed.some(active))) || (k === 8 && swaps().length > 0);
   if (k === 7) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
@@ -376,8 +376,12 @@ function discover(i, leaving = null) {
 
   finishLanding(t);
 }
+function allowsReceiving(i) {
+  // Only the current traveler can have waived their own location effect.
+  return at(s.p[i].x) !== 12 || (i === s.a && here() === s.origin && path() !== 12);
+}
 function recipient(i) {
-  return s.p[i].h.length < 2 && at(s.p[i].x) !== 12;
+  return s.p[i].h.length < 2 && allowsReceiving(i);
 }
 function swaps() {
   let a = [];
@@ -393,17 +397,23 @@ function swap(x, y) {
 }
 function transfers(shepherd = false) {
   let a = [];
-  if (active(6)) return a;
+  if (s.test || active(6)) return a;
+  if (shepherd ? !permit(4) || !['before', 'after'].includes(s.phase) : s.phase !== 'before') return a;
   s.p.forEach((p, i) => {
-    if (i === s.a || (!shepherd && !active(11) && (p.x !== 0 || here() !== 0))) return;
+    if (i === s.a || (!shepherd && !active(11) && p.x !== here())) return;
     if (recipient(i)) for (let g of hand()) a.push([i, g, null]);
     if (shepherd) return;
     if (recipient(s.a)) for (let g of p.h) a.push([i, null, g]);
-    if (at(here()) !== 12 && at(p.x) !== 12) for (let g of hand()) for (let h of p.h) a.push([i, g, h]);
+    if (allowsReceiving(s.a) && allowsReceiving(i))
+      for (let g of hand()) for (let h of p.h) a.push([i, g, h]);
   });
   return a;
 }
 function give(i, g, h, shepherd = false) {
+  if (
+    !transfers(shepherd).some(([player, out, incoming]) => player === i && out === g && incoming === h)
+  )
+    return;
   if (shepherd) spend(4);
   function send(a, b, k) {
     if (k === null) return;
@@ -420,10 +430,10 @@ function bonuses(d) {
   const forced = [],
     optional = [];
   if (result() === 'Dark') {
-    if (path() === 10) forced.push('Pride');
+    if (path() === 10) forced.push(pathName(10));
     if (active(4)) forced.push('Undertow');
   } else if (d === 1) {
-    if (path() === 2) optional.push('Resurgence');
+    if (path() === 2) optional.push(pathName(2));
     if (active(0)) optional.push('Radiance');
   }
   if (active(8)) optional.push('Duality');
@@ -447,7 +457,7 @@ function routes() {
       if (effects.length > 1 || forced.length || (effects.length && !w))
         text += ' · ' + Math.abs(x - here()) + ' steps';
       if (w) text += ' · Wanderer';
-      if (soft) text += ' · Respite';
+      if (soft) text += ' · ' + pathName(6);
       a.push({ x, text, w, block: barred(x), d, effects });
     }
     for (let n = 0; n <= optional.length; n++) add(forced.concat(optional.slice(0, n)));
@@ -461,7 +471,7 @@ function canReplaceWatcher() {
     here() !== 0 &&
     slot(here()) &&
     hand().length > 0 &&
-    at(here()) !== 12 &&
+    allowsReceiving(s.a) &&
     (s.phase === 'done' || (s.phase === 'before' && !s.rolled))
   );
 }

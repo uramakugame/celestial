@@ -7,6 +7,10 @@ function load() {
   } catch (e) {}
   if (!s) fresh(defaults(4));
   s.rollNotes ??= [];
+  // A saved 0.7 turn may already have spent a reroll under the old location name.
+  const formerNames = { Refuge: pathName(1), Solace: pathName(7) };
+  s.rerolled = s.rerolled.map((name) => formerNames[name] ?? name);
+  s.rollNotes = s.rollNotes.map((note) => note.replace(/^Trial\b/, pathName(9)));
   render();
 }
 function diceDetail(name, status) {
@@ -60,13 +64,13 @@ function inspect(x) {
 }
 function guideInfo(k, owner) {
   const notes = [
-    'Pick the pair before resolving any optional rerolls.',
+    'Use the Seer after rolling. You must keep the new pair.',
     'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Bonuses apply after the flip.',
     'The new face replaces the old face.',
-    'The option appears when you find a Guide while descending, even with a full hand.',
+    'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
     'The recipient needs a free slot. The Shepherd may give itself.',
     'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
-    'You can ignore Devotion using Benevolence. Devotion blocks the Hermit itself.',
+    'Invoke the Hermit before rolling. The Temple of Silence blocks this ability unless you ignore the Path with Benevolence first.',
     'A destination marked Wanderer adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
     'You need two revealed ordinary Paths on one side. Players and Guides stay in place.',
   ];
@@ -142,25 +146,9 @@ function showCards(index, focus = true) {
   } else {
     const dark = index === 1;
     headers = ['Path', 'Timing', 'Effect'];
-    rows = paths.slice(dark ? 0 : 8, dark ? 8 : 16).map(([name, effect]) => [
-      name,
-      {
-        Hope: 'Compare dice',
-        Doubt: 'Compare dice',
-        Trial: 'Initial roll',
-        Mercy: 'Matching dice',
-        Vulnerability: 'Matching dice',
-        Courage: 'Dark win',
-        Respite: 'Dark win',
-        Pride: 'Dark win',
-        Resurgence: 'Light win',
-        Faith: 'Before rolling',
-        Refuge: 'After rolling',
-        Solace: 'After rolling',
-        Solitude: 'While here',
-      }[name] || 'Throughout turn',
-      effect,
-    ]);
+    rows = paths
+      .slice(dark ? 0 : 8, dark ? 8 : 16)
+      .map(([name, effect, timing]) => [name, timing, effect]);
     note =
       'Four of eight Paths are dealt. ' +
       (dark ? 'The Precipice is the Dark threshold.' : 'The Summit is the Light threshold.');
@@ -216,27 +204,27 @@ function rules() {
     `
 <p>Build a shared route to Enlightenment. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
 <details open><summary>On your turn</summary>
-<p>Check your current Path and the Celestial. You may share Guides by mutual agreement at Equilibrium before rolling. Communion allows sharing from other locations at any distance. Isolation overrides Communion. Select an available Guide or roll the dice. You can still use an eligible after-roll ability before you confirm.</p>
+<p>Before rolling, you may give, take or swap Guides by mutual agreement with players on your space, including Equilibrium. Threshold rolls do not allow sharing. Communion extends sharing across the board. Isolation blocks sharing even with Communion. Equilibrium ignores both effects. Select an available Guide or roll the dice. You can still use an eligible after-roll ability before you confirm.</p>
 <p><b>Light wins</b> · Choose one step in either direction. A voluntary descent can stop on an empty space.</p>
 <p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Precipice.</p>
 <p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
 <details><summary>Guides and cooperation</summary>
 <p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
-<p>Use each Guide once per turn at its stated time. Your companion stays with you. The Guardian and Martyr can intervene on another turn. The Guardian may catch another traveler on the first empty Dark landing after counting movement bonuses. Transfers and the Martyr require the owner’s consent. Transcendence lets you use the Guide here without taking it or changing Lost status. Abilities that require giving away the watching Guide cannot be used. The Hermit’s protection lasts all turn even when borrowed. Before rolling or at turn end, you may swap a companion with the Guide on your Light or Dark location as often as you like. This keeps the location guarded and uses no ability. Solitude prevents receiving a Guide.</p></details>
+<p>Use each Guide once per turn at its stated time. Your companion stays with you. The Guardian and Martyr can intervene on another turn. The Guardian may catch another traveler on the first empty Dark landing after counting movement bonuses. Transfers and the Martyr require the owner’s consent. Transcendence lets you use the Guide here without taking it or changing Lost status. Abilities that require giving away the watching Guide cannot be used. The Hermit’s protection lasts all turn even when borrowed. Before rolling or at turn end, you may swap a companion with the Guide on your Light or Dark location as often as you like. This keeps the location guarded and uses no ability. The Hermitage prevents receiving a Guide.</p></details>
 <details><summary>Travel and discovery</summary>
 <p>On arrival at any Dark location, take the waiting Guide, leave it, or swap one companion for it, even with a full hand. You can climb out through empty Dark locations. Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.</p>
 <p><b>Leave a Guide here</b> · Before your roll or at turn end, you may leave a companion face up on your current empty Dark location. That Guide can catch a future fall and rejoin a player. You can leave your last Guide and become Lost. Placing and swapping do not use your Guide ability.</p>
-<p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Pride and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Resurgence can add a fourth toward Light. You stop at a threshold. A forced fall through empty spaces happens after counting steps. If several routes reach the same location, the game saves the Wanderer whenever possible.</p>
+<p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. A forced fall through empty spaces happens after counting steps. If several routes reach the same location, the game saves the Wanderer whenever possible.</p>
 <p>Each side uses four of its eight Paths. Arriving reveals the card. Its effect governs turns that start there. The Architect swaps the cards alone.</p></details>
 <details><summary>Thresholds</summary>
 <p>Reach Light V with a Guide on all five Light locations. You may place the last one when entering. End your turn. Roll for Enlightenment on your next turn. A Light win brings Enlightenment. Dark returns you to Light IV.</p>
 <p>At Dark V, you may swap, take or leave a waiting Guide. End your turn and roll for survival on your next turn. If the location is empty, you may leave a Guide before the first survival roll. Dark brings the Abyss. Light returns you to Dark IV.</p>
 <p>Both tests ignore Paths and Celestials. Use each dice Guide once per attempt. A Lost tie counts as Dark. A Guided tie counts as Light, even double ones. Neither changes the sky. A return to IV never triggers a landing effect.</p></details>
 <details><summary>Celestials and dice timing</summary>
-<p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Sanctuary blocks Dark Celestials, including Eclipse. Humility blocks Light Celestials.</p>
-<p>Trial and Oppression reroll an initial Light 6 automatically, once per pair even when both apply. The Seer rerolls both dice after seeing the first pair. Optional changes never trigger another mandatory reroll.</p>
-<p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Refuge lets you reroll Dark. Solace lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
+<p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
+<p>The Narrow Gate and Oppression reroll an initial Light 6 automatically, once per pair even when both apply. The Seer rerolls both dice after seeing the first pair. Optional changes never trigger another mandatory reroll.</p>
+<p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Echo Cave lets you reroll Dark. The Crossroads lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
 <p class="muted">Click a Path to inspect it. Undo steps back one choice. Playtest offers fixed rolls and practice situations. This table saves on this device when the browser permits it.</p>`,
   );
 }
@@ -355,11 +343,11 @@ function lab() {
           'Leave a Guide',
           'Full hand · swap',
           'Stack up to four steps',
-          'Pride + Undertow',
+          pathName(10) + ' + Undertow',
           'Light and Dark rerolls',
           'Oppression · Light 6',
-          'Humility · blocked sky',
-          'Solace · Lost',
+          pathName(14) + ' · blocked sky',
+          pathName(7) + ' · Lost',
           'Stacked skies',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +

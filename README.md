@@ -22,17 +22,17 @@ Connect the service to the development branch at the repository root. The includ
 
 Open **Playtest** and choose a scenario. Use **Undo** to reverse individual changes. The scenario replaces the current table, so undo back to your original turn before refreshing.
 
-- **Light and Dark rerolls** puts the Weaver on Refuge under Providence. The Weaver can reroll either die. Refuge can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
-- **Oppression · Light 6** shows a mandatory reroll. Trial and Oppression react to the same initial face, so they cause one reroll even when both apply. The resulting face can still be a 6.
-- **Humility · blocked sky** shows why a visible Celestial can be inactive for one turn.
-- **Solace · Lost** lets a player without a Guide reroll both dice.
+- **Light and Dark rerolls** puts the Weaver on Echo Cave under Providence. The Weaver can reroll either die. Echo Cave can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
+- **Oppression · Light 6** shows a mandatory reroll. The Narrow Gate and Oppression react to the same initial face, so they cause one reroll even when both apply. The resulting face can still be a 6.
+- **Sunless Court · blocked sky** shows why a visible Celestial can be inactive for one turn.
+- **The Crossroads · Lost** lets a player without a Guide reroll both dice.
 
 - **Stacked skies** shows Radiance, Duality, Communion, Isolation and Transcendence together. Borrow the Hermit or roll to see movement bonuses.
 - **Guardian · rescue** lets a companion catch a fall through an empty Dark location.
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-Each Guide is usable once per turn at its stated time. Equilibrium suspends all Celestial effects. Reach the Summit or the Precipice, finish the turn and test on your next turn. Thresholds ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
+Before rolling, players on the same space can give, take or swap Guides by agreement. Sharing is unavailable at the two thresholds. Communion allows distant sharing and Isolation forbids it. Equilibrium ignores both. Each Guide is usable once per turn at its stated time. Equilibrium suspends all Celestial effects. Reach the Summit or the Precipice, finish the turn and test on your next turn. Thresholds ignore Paths and Celestials. Lost ties count as Dark and Guided ties count as Light, including double ones.
 
 ## Tests
 
@@ -58,3 +58,7 @@ The script also accepts a file URL for the offline export. Set `CHROMIUM_PATH` t
 - `public/menus.js` contains card details, rules, setup and playtest presets.
 - `public/index.html` and `public/styles.css` define the layout.
 - `server.js` serves public assets. `scripts/offline.js` exports a standalone copy.
+
+## Card artwork
+
+Follow the [Celestial art direction](ART_DIRECTION.md) when designing new cards or tabletop mockups.

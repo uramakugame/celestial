@@ -481,9 +481,9 @@ function pathStatus(x) {
   if (s.phase === 'after') {
     let name = paths[path()][0];
     if (s.rerolled.includes(name)) return name + ' already used this turn.';
-    if (path() === 7 && hand().length) return 'Solace requires you to be Lost.';
+    if (path() === 7 && hand().length) return name + ' requires you to be Lost.';
     if (path() === 9)
-      return s.rollNotes.some((t) => t.includes('Trial'))
+      return s.rollNotes.some((t) => t.includes(name))
         ? 'Automatic reroll applied.'
         : 'Requires an initial Light 6.';
   }
@@ -499,11 +499,11 @@ function guideReason(k, owner) {
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
   if (s.test && k > 2) return 'Only dice Guides can help with a threshold roll.';
   if (usedGuide(k)) return gname(k) + ' already used this ' + (s.test ? 'test.' : 'turn.');
-  if (path() === 15) return 'Devotion blocks your Guide abilities.';
+  if (path() === 15) return 'The ' + pathName(15) + ' blocks your Guide abilities.';
   if (path() === 13 && s.declared !== k)
     return s.declared === null
-      ? 'Faith requires you to declare a Guide first.'
-      : 'Faith allows only your declared Guide.';
+      ? 'Declare one Guide at the ' + pathName(13) + ' before rolling.'
+      : 'Only your declared Guide can act at the ' + pathName(13) + '.';
   if (k === 3) return 'Catch another player falling through an empty Dark location.';
   if (k === 4 && s.phase === 'before')
     return active(6)
@@ -515,19 +515,42 @@ function guideReason(k, owner) {
   return guides[k][1] + ' only.';
 }
 function share(shepherd = false) {
-  choose(
+  dlgActions = [];
+  const giveButtons = [],
+    takeButtons = [],
+    swaps = [];
+  for (const [i, g, h] of transfers(shepherd)) {
+    const player = esc(who(i));
+    const option = (label) =>
+      button(label, () => changeState(() => give(i, g, h, shepherd)), 'choice', true);
+    if (h === null) giveButtons.push(option('Give ' + gname(g) + ' to ' + player));
+    else if (g === null) takeButtons.push(option('Take ' + gname(h) + ' from ' + player));
+    else swaps.push(option('Swap your ' + gname(g) + ' for ' + player + '’s ' + gname(h)));
+  }
+  const group = (name, buttons) =>
+    buttons.length
+      ? '<section aria-label="' + name + '"><h3>' + name + '</h3>' + join(buttons) + '</section>'
+      : '';
+  const choices = group('Give', giveButtons) + group('Take', takeButtons);
+  const exchange = swaps.length
+    ? '<details' +
+      (choices ? '' : ' open') +
+      '><summary>Swap Guides</summary>' +
+      join(swaps) +
+      '</details>'
+    : '';
+  pop(
     shepherd ? 'The Shepherd' : 'Share Guides',
-    shepherd
-      ? 'Send one of your Guides to another player, including the Shepherd.'
-      : 'Both players must agree. Players may carry up to two Guides each.',
-    transfers(shepherd).map(([i, g, h]) => [
-      g === null
-        ? 'Receive the ' + gname(h) + ' from ' + esc(who(i))
-        : h === null
-          ? 'Give the ' + gname(g) + ' to ' + esc(who(i))
-          : 'Exchange your ' + gname(g) + ' for ' + esc(who(i)) + '’s ' + gname(h),
-      () => changeState(() => give(i, g, h, shepherd)),
-    ]),
+    '<p><b>' +
+      esc(who()) +
+      '</b> · ' +
+      (shepherd
+        ? 'Give one of your Guides to another player anywhere on the Path.'
+        : 'Both players must agree. Each player can carry two Guides.') +
+      '</p><div class="share-options">' +
+      choices +
+      '</div>' +
+      exchange,
   );
 }
 function seat(p, i) {
@@ -629,7 +652,7 @@ function stage(animate) {
         main.push(
           act('Declare ' + gname(k), () => {
             s.declared = k;
-            log(who() + ' chose the ' + gname(k) + ' for Faith.');
+            log(who() + ' chose the ' + gname(k) + ' at the ' + pathName(13) + '.');
           }),
         );
       main.push(act('No Guide', () => (s.declared = -1)));
@@ -693,7 +716,7 @@ function stage(animate) {
       const tied = scores()[0] === scores()[1];
       desc = tied
         ? path() === 11
-          ? 'Vulnerability turns ties toward Dark.'
+          ? pathName(11) + ' turns ties toward Dark.'
           : r === 'Dark'
             ? 'Lost players fall on a tie.'
             : 'This tie counts as Light.'
@@ -740,7 +763,9 @@ function stage(animate) {
           act('Stay · blocked', () => done(who() + ' could not enter an unprotected location.')),
         );
       if (r === 'Dark' && path() === 5 && s.dice[1] === 6)
-        main.push(act('Stay · Courage', () => done('Courage keeps ' + who() + ' in place.')));
+        main.push(
+          act('Stay · ' + pathName(5), () => done(who() + ' stands firm at ' + pathName(5) + '.')),
+        );
     }
     for (let k of [0, 1, 2, 4]) if (canUse(k)) extra.push(button('Use ' + gname(k), () => use(k)));
     for (const a of diceActions())
