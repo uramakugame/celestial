@@ -53,7 +53,7 @@ function guideInfo(k, owner) {
   const notes = [
     'Use the Seer after rolling. You must keep the new pair.',
     'Compare the faces showing before bonuses or Reversal. Opposite faces are 1 and 6, 2 and 5, or 3 and 4.',
-    'The new face replaces the old face.',
+    'Keep the new result. Under Harmony, the Weaver rerolls both dice together.',
     'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
     'Send as many Guides as you can, including one you just picked up. Send the Shepherd itself only through Give Guide.',
     'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
@@ -224,10 +224,11 @@ function rules() {
 <p>Reach Light V with a Guide on all five Light locations. You may place the last one when entering. End your turn. Roll for Enlightenment on your next turn. A Light win brings Enlightenment. Dark returns you to Light IV.</p>
 <p>At Dark V, you may swap, take or leave a waiting Guide. End your turn and roll for survival on your next turn. If the location is empty, you may leave a Guide before the first survival roll. Dark brings the Abyss. Light returns you to Dark IV.</p>
 <p>All Celestials and Guides keep their usual conditions. A threshold tests the dice without a movement choice, so movement bonuses cannot extend it. The Shepherd can send Guides, and Transcendence lets you call on the watching Guide.</p>
-<p>Guided ties count as Light. Lost ties count as Dark unless Harmony makes them Light. This includes double ones. A threshold tie never changes the sky. Returning to IV reveals the location and its watcher. You can still manage Guides before ending your turn.</p></details>
+<p>Guided ties count as Light. Lost ties count as Dark. This includes double ones. A threshold tie never changes the sky. Returning to IV reveals the location and its watcher. You can still manage Guides before ending your turn.</p></details>
 <details><summary>Celestials and dice timing</summary>
 <p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
-<p>The Narrow Gate and Oppression each reroll a Light 6 once. If both apply, the Gate goes first. If Light is still 6, Oppression rerolls it again. Keep the third result, even a 6. Dark stays the same. You can then use the Seer or other optional dice abilities without triggering these rerolls again.</p>
+<p><b>Harmony</b> · Whenever an effect rerolls one die, reroll both together and keep the new pair. Each effect still needs its usual trigger. Providence still requires a Light 1. The Alchemist still flips only the higher die.</p>
+<p>The Narrow Gate and Oppression each reroll a Light 6 once. If both apply, the Gate goes first. If Light is still 6, Oppression rerolls it again. Keep the third result, even a 6. Under Harmony, Dark rolls again each time too. You can then use the Seer or other optional dice abilities without triggering these rerolls again.</p>
 <p>At the Rampart, you may stay on a Dark win if either die shows 6. Under Reversal, for example, Light 6 and Dark 2 give you that choice.</p>
 <p>The Alchemist may flip only the higher die, even under Reversal. Compare the faces showing before bonuses. Matching faces leave the Alchemist unable to act. If another effect rerolls a die, compare the new faces.</p>
 <p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Echo Cave lets you reroll Dark. The Crossroads lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>

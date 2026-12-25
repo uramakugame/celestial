@@ -44,7 +44,8 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Shepherd · three gifts** starts at Dark I with the Shepherd and Weaver. Send the Weaver, pick up the Seer and send it too. Use Playtest to roll Light 2 and Dark 5. Pick up the Architect at Dark II, swap two Paths if you like and send the Architect before ending your turn. With two players, the only recipient has room for two gifts.
 - **Fool + Reversal** shows Light 2 and Dark 6. Swap the Fool for the Seer to change the winner without rerolling.
 - **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Equilibrium. The Seer catches the fall.
-- **Summit · Lost with Harmony** lets you confirm a Light win with an empty hand and matching dice.
+- **Harmony · optional rerolls** starts on Echo Cave with Light 1 and Dark 5. Tap either die to see the Weaver, Echo Cave and Providence. Each rerolls both dice. The Alchemist can still flip Dark 5 to 2.
+- **Harmony · stacked sixes** starts at the Narrow Gate. The Gate rerolls 6 / 4 to 6 / 2. Light is still 6, so Oppression rerolls both dice again to 3 / 5.
 
 ## Rules at a glance
 
@@ -56,13 +57,13 @@ The Shepherd can send another Guide you carry across any distance as often as yo
 
 Each active Guide except the Shepherd may act once per turn when eligible. Exchanging a Guide never refreshes its ability. The Fool passively ignores helpful and harmful Path and Celestial effects. After a swap, ongoing effects and legal destinations update immediately. Completed actions stand.
 
-Transcendence is Light and grants access to the Guide watching your location without changing your hand. Harmony is Neutral and makes Lost ties count as Light. Each alignment has four Celestials. Sunless Court blocks Transcendence, including a watching Fool, while Harmony still works there.
+Transcendence is Light and grants access to the Guide watching your location without changing your hand. Harmony is Neutral. While active, every reroll rolls both dice together. Each effect keeps its usual trigger and use limit. Each alignment has four Celestials. Sunless Court blocks Transcendence, including a watching Fool, while Harmony still works there.
 
 On a Dark win, count one step plus one for each active forced effect, Undertow and Glass Ridge. If that landing is empty, a fall continues to the next Guide or the end of that side. On the Dark side the Guardian can catch you at the first empty landing after those steps. The Ledge can stop you there. Duality offers an extra step only before a fall begins. On a Light win you choose the direction. Radiance offers one extra step toward Light and Duality offers one extra step in either direction.
 
 The Architect may swap two revealed ordinary Paths on one side once during your turn, even after arriving. The dice, vows, players and watching Guides stay in place.
 
-Finish the turn when you reach the Summit or the Precipice and test on your next turn. All Celestials and Guides follow their usual activation conditions. Tests offer no movement bonuses. Guided ties count as Light. Lost ties count as Dark unless Harmony applies. Neither tie changes the sky, even on double ones. Returning to IV still leaves time to use an eligible Guide or give one away.
+Finish the turn when you reach the Summit or the Precipice and test on your next turn. All Celestials and Guides follow their usual activation conditions. Tests offer no movement bonuses. Guided ties count as Light. Lost ties count as Dark. Neither tie changes the sky, even on double ones. Returning to IV still leaves time to use an eligible Guide or give one away.
 
 The Alchemist may flip the higher die to its opposite face once after rolling, including during a threshold test. Compare the current faces before bonuses or Reversal. The Alchemist can create a tie and cannot change matching faces. Other eligible rerolls are still available.
 

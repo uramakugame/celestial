@@ -199,18 +199,42 @@ function die() {
   return rand(6) + 1;
 }
 
-// Playtest can supply replacement Light faces after the starting pair.
+const BOTH_DICE = 2;
+// Resolve the target before displaying a choice. Harmony changes which dice
+// are rolled, never the source, its trigger or its use limit.
+function rerollAction(source, index) {
+  return index !== BOTH_DICE && active(Sky.Harmony)
+    ? { source, index: BOTH_DICE, harmony: true }
+    : { source, index };
+}
+function applyDiceAction({ source, index, harmony }, old, nextFace = die) {
+  const faces = old.slice();
+  if (source === Guide.Alchemist) faces[index] = 7 - old[index];
+  else if (index === BOTH_DICE) [faces[0], faces[1]] = [nextFace(), nextFace()];
+  else faces[index] = nextFace();
+  const show = (d) => (index === BOTH_DICE ? d.join(' / ') : String(d[index]));
+  const note =
+    show(old) === show(faces) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
+  const name = typeof source === 'number' ? gname(source) : source;
+  recordRoll(
+    name + (harmony ? ' + Harmony' : '') + ' · ' + ['Light', 'Dark', 'Both'][index] +
+      ' ' + show(old) + ' → ' + show(faces) + note,
+  );
+  return faces;
+}
+
+// Playtest replacement faces are consumed in Light, then Dark order.
 function pair(dice) {
-  let [light, dark, ...rerolls] = dice ?? [die(), die()];
+  const [light, dark, ...rerolls] = dice ?? [die(), die()];
+  let faces = [light, dark];
   function rerollSix(source) {
-    if (light !== 6) return;
-    light = rerolls.shift() ?? die();
-    recordRoll(source + ' · Light 6 → ' + light + (light === 6 ? ' (same face)' : ''));
+    if (faces[0] !== 6) return;
+    faces = applyDiceAction(rerollAction(source, 0), faces, () => rerolls.shift() ?? die());
   }
   // Each card checks the face left by the previous card, exactly once.
   if (path() === Path.NarrowGate) rerollSix(pathName(Path.NarrowGate));
   if (active(Sky.Oppression)) rerollSix(skyname(Sky.Oppression));
-  return [light, dark];
+  return faces;
 }
 function recordRoll(t) {
   s.rollNotes.push(t);
@@ -249,38 +273,33 @@ function alreadyRerolled(name) {
   return s.rerolled.includes(rerollId(name));
 }
 // Dice actions target Light (0), Dark (1), or both, even if the face stays the same.
-const BOTH_DICE = 2;
 function diceActions() {
   if (s.phase !== 'after' || !s.dice) return [];
   const a = [];
   // The Alchemist compares the visible faces before bonuses or Reversal.
   const [light, dark] = s.dice;
-  if (light !== dark && permit(Guide.Alchemist)) a.push({ source: 1, index: light > dark ? 0 : 1 });
-  if (permit(Guide.Weaver)) a.push({ source: 2, index: 0 }, { source: 2, index: 1 });
+  if (light !== dark && permit(Guide.Alchemist))
+    a.push({ source: Guide.Alchemist, index: light > dark ? 0 : 1 });
+  if (permit(Guide.Weaver)) {
+    const weaver = rerollAction(Guide.Weaver, 0);
+    a.push(weaver);
+    if (weaver.index !== BOTH_DICE) a.push({ source: Guide.Weaver, index: 1 });
+  }
   function optional(source, index) {
-    if (!alreadyRerolled(source)) a.push({ source, index });
+    if (!alreadyRerolled(source)) a.push(rerollAction(source, index));
   }
   if (path() === Path.EchoCave) optional(pathName(Path.EchoCave), 1);
   if (path() === Path.Crossroads && !hand().length) optional(pathName(Path.Crossroads), BOTH_DICE);
   if (active(Sky.Providence) && s.dice[0] === 1) optional(skyname(Sky.Providence), 0);
-  if (permit(Guide.Seer)) a.push({ source: 0, index: BOTH_DICE });
+  if (permit(Guide.Seer)) a.push({ source: Guide.Seer, index: BOTH_DICE });
   return a;
 }
 function change(source, index) {
-  if (!diceActions().some((a) => a.source === source && a.index === index)) return;
-  let isGuide = typeof source === 'number';
-  if (isGuide) spend(source);
+  const action = diceActions().find((a) => a.source === source && a.index === index);
+  if (!action) return;
+  if (typeof source === 'number') spend(source);
   else s.rerolled.push(rerollId(source));
-  const old = s.dice.slice();
-  if (index === BOTH_DICE) s.dice = [die(), die()];
-  else s.dice[index] = source === Guide.Alchemist ? 7 - old[index] : die();
-  const show = (d) => (index === BOTH_DICE ? d.join(' / ') : String(d[index]));
-  const note =
-    show(old) === show(s.dice) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
-  const name = isGuide ? gname(source) : source;
-  recordRoll(
-    name + ' · ' + ['Light', 'Dark', 'Both'][index] + ' ' + show(old) + ' → ' + show(s.dice) + note,
-  );
+  s.dice = applyDiceAction(action, s.dice);
 }
 function guardianOwner() {
   return s.p.findIndex((p, i) => i !== s.a && p.h.includes(Guide.Guardian));
@@ -313,9 +332,9 @@ function scores() {
 function result() {
   let [l, d] = scores();
   if (l !== d) return l > d !== active(Sky.Reversal) ? 'Light' : 'Dark';
-  if (s.test) return hand().length || active(Sky.Harmony) ? 'Light' : 'Dark';
+  if (s.test) return hand().length ? 'Light' : 'Dark';
   if (path() === Path.FaultLine) return 'Dark';
-  if (!hand().length) return path() === Path.MercysWell || active(Sky.Harmony) ? 'Light' : 'Dark';
+  if (!hand().length) return path() === Path.MercysWell ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
 }
 function canStayAtRampart() {

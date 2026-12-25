@@ -53,7 +53,8 @@ function lab() {
           s.p.length > 2 ? 'Shepherd · three gifts' : 'Shepherd · two gifts',
           'Fool + Reversal',
           'Seer · catch a fall',
-          'Summit · Lost with Harmony',
+          'Harmony · optional rerolls',
+          'Harmony · stacked sixes',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -266,11 +267,18 @@ function preset(i) {
       s.seen[-1] = s.seen[-2] = s.seen[-3] = true;
     }
     if (i === 25) {
-      me().x = 5;
-      Object.assign(s.slot, {
-        1: Guide.Guardian, 2: Guide.Weaver, 3: Guide.Wanderer, 4: Guide.Seer, 5: Guide.Martyr,
-      });
-      overrideSky(Sky.Harmony);
+      me().x = -1;
+      giveTo(0, Guide.Weaver, Guide.Alchemist);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
+      s.revealed = [Sky.Providence, Sky.Harmony];
+      s.sky = Sky.Harmony;
+    }
+    if (i === 26) {
+      me().x = 2;
+      giveTo(0, Guide.Weaver);
+      Object.assign(s.slot, { 1: Guide.Guardian, 2: Guide.Seer });
+      s.revealed = [Sky.Oppression, Sky.Harmony];
+      s.sky = Sky.Harmony;
     }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
@@ -287,7 +295,8 @@ function preset(i) {
     if (i === 16 || i === 21 || i === 22) return;
     if (i === 23) return roll([2, 6]);
     if (i === 24) return roll([4, 2]);
-    if (i === 25) return roll([3, 3]);
+    if (i === 25) return roll([1, 5]);
+    if (i === 26) return roll([6, 4, 6, 2, 3, 5]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);

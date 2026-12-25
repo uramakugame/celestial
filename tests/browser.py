@@ -410,12 +410,40 @@ def exercise(page):
     click("Take Seer")
     state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
 
-    preset("Summit · Lost with Harmony")
-    assert "Harmony" in page.locator(".stage .sub").inner_text()
+    preset("Harmony · optional rerolls")
     assert page.locator(".spread .face.Neutral").inner_text() == "Harmony"
-    state("s.test && !pickingSky() && !hand().length")
-    click("Confirm Light")
-    state("s.end==='Enlightenment'")
+    page.emulate_media(reduced_motion="no-preference")
+    page.evaluate("() => {const seq = [1,4,3,2,4,1]; die = () => seq.shift()}")
+    for die in ["Light die, showing 1", "Dark die, showing 5"]:
+        click("Change " + die)
+        assert page.locator("dialog .choice").filter(has_text="reroll").all_text_contents() == [
+            "Weaver · reroll both", "Echo Cave · reroll both", "Providence · reroll both",
+        ]
+        click("Close")
+    use("Alchemist")
+    click("Flip Dark · 5 → 2")
+    check_cast("Dark")
+    state("s.dice.join()==='1,2'")
+    click("↶ Undo")
+    page.locator(".sky.ready").click()
+    click("Providence · reroll both")
+    check_cast("Light", "Dark")
+    state("s.dice.join()==='1,4' && !diceActions().some(a => a.source === 'Providence')")
+    page.locator(".tile.here").click()
+    click("Echo Cave · reroll both")
+    check_cast("Light", "Dark")
+    state("s.dice.join()==='3,2'")
+    use("Weaver")
+    click("Weaver · reroll both")
+    check_cast("Light", "Dark")
+    state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
+    page.emulate_media(reduced_motion="reduce")
+    preset("Harmony · stacked sixes")
+    state("s.dice.join()==='3,5' && s.rollNotes.length===2")
+    assert page.locator(".roll-note").all_text_contents() == [
+        "The Narrow Gate + Harmony · Both 6 / 4 → 6 / 2",
+        "Oppression + Harmony · Both 6 / 2 → 3 / 5",
+    ]
 
     # A threshold landing is separate from the next player's turn and the test.
     def rotate():
@@ -455,6 +483,8 @@ def exercise(page):
         page.set_viewport_size({"width": width, "height": height})
         short_turn = turn_layout()
         page.evaluate("preset(10)")
+        check_prompt(short_turn)
+        page.evaluate("preset(26)")
         check_prompt(short_turn)
         state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
         page.evaluate("preset(12)")

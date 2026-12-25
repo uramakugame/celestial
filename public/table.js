@@ -422,6 +422,11 @@ function undo() {
 function act(label, fn, cls = '', castIndex = null) {
   return button(label, () => changeState(fn, castIndex), cls);
 }
+function guideEffect(k, owner) {
+  if (k === Guide.Weaver && owner === s.a && active(Sky.Harmony))
+    return 'Harmony · Reroll both dice once.';
+  return guides[k][2];
+}
 function use(k, owner = s.a) {
   if (!canUse(k, owner)) return guideInfo(k, owner);
   if (k === 5)
@@ -435,8 +440,8 @@ function use(k, owner = s.a) {
     );
   if (k === 3) return changeState(catchFall);
   if (k === Guide.Seer) return changeState(() => change(k, BOTH_DICE), BOTH_DICE);
-  if (k === 1 || k === 2)
-    choose('The ' + gname(k), guides[k][2], chooseDie(diceActions().filter((a) => a.source === k)));
+  if (k === Guide.Alchemist || k === Guide.Weaver)
+    choose('The ' + gname(k), guideEffect(k, owner), chooseDie(diceActions().filter((a) => a.source === k)));
   if (k === 4) share(true);
   if (k === Guide.Architect)
     choose(
@@ -459,12 +464,12 @@ function use(k, owner = s.a) {
   }
 }
 function dieLabel({ source, index }) {
-  let n = s.dice[index],
-    name = ['Light', 'Dark', 'both dice'][index];
-  if (source === 0) return 'Seer · reroll both';
-  if (source === 1) return 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
-  if (source === 2) return 'Reroll ' + name + ' · ' + n;
-  return source + ' · reroll ' + ['Light', 'Dark', 'both'][index];
+  if (index === BOTH_DICE)
+    return (typeof source === 'number' ? gname(source) : source) + ' · reroll both';
+  const n = s.dice[index], name = ['Light', 'Dark'][index];
+  if (source === Guide.Alchemist) return 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
+  if (source === Guide.Weaver) return 'Reroll ' + name + ' · ' + n;
+  return source + ' · reroll ' + name;
 }
 function chooseDie(options) {
   return options.map((a) => [
@@ -477,7 +482,9 @@ function dieMenu(index) {
   if (!available.length) return;
   choose(
     (index ? 'Dark' : 'Light') + ' die',
-    'Choose one effect. A reroll can land on the same face.',
+    available.some((a) => a.harmony)
+      ? 'Harmony rerolls both dice together. A flip still changes one die.'
+      : 'Choose one effect. A reroll can land on the same face.',
     chooseDie(available),
   );
 }
@@ -529,10 +536,10 @@ function skyStatus(k = s.sky) {
       return 'The ' + gname(watcher) + ' must leave a hand to intervene.';
     return gname(watcher) + ' · ' + guideReason(watcher, s.a);
   }
-  if (s.phase === 'after' && k === 3) {
+  if (s.phase === 'after' && k === Sky.Providence) {
     if (alreadyRerolled(skyname(Sky.Providence))) return 'Providence already used this turn.';
     if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
-    return 'Ready · Reroll Light';
+    return active(Sky.Harmony) ? 'Ready · Reroll both with Harmony' : 'Ready · Reroll Light';
   }
   if (s.phase === 'after' && k === 7)
     return s.rollNotes.some((t) => t.includes('Oppression'))
@@ -548,6 +555,7 @@ function pathStatus(x) {
   if (s.phase === 'after') {
     let name = paths[path()][0];
     if (alreadyRerolled(name)) return name + ' already used this turn.';
+    if (path() === Path.EchoCave && active(Sky.Harmony)) return 'Harmony · Reroll both dice.';
     if (path() === 7 && hand().length) return name + ' requires you to be Lost.';
     if (path() === 9)
       return s.rollNotes.some((t) => t.includes(name))
@@ -644,7 +652,7 @@ function seat(p, i) {
             (usable ? '✦ ' : '') +
             guides[k][1] +
             '</small><p class="sub">' +
-            guides[k][2] +
+            guideEffect(k, i) +
             '</p></div>',
           () => use(k, i),
           'gCard ' + (usable ? 'use' : ''),
@@ -740,9 +748,7 @@ function stage(castIndex, options) {
         ? pathName(path())
         : hand().length
           ? 'Guided tie'
-          : active(Sky.Harmony)
-            ? 'Harmony · Lost tie'
-            : 'Lost on a tie'
+          : 'Lost on a tie'
       : active(Sky.Reversal) ? 'Reversal' : '';
     if (s.test) {
       title =

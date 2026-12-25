@@ -33,6 +33,8 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
     for (let tile = -1; tile < 16; tile++)
       for (let celestial = -1; celestial < 12; celestial++) {
         stage({ tile, celestial });
+        const paired = celestial === Sky.Harmony && tile >= 0;
+        const weaver = ![Path.ShrineOfVows, Path.TempleOfSilence].includes(tile);
         for (let light = 1; light <= 6; light++)
           for (let dark = 1; dark <= 6; dark++) {
             begin();
@@ -42,8 +44,9 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
               has('Providence', 0),
               celestial === 3 && tile >= 0 && tile !== 14 && light === 1,
             );
-            assert.equal(has('Echo Cave', 1), tile === 1 && celestial !== 5);
-            for (const i of [0, 1]) assert.equal(has(2, i), ![13, 15].includes(tile));
+            assert.equal(has('Echo Cave', paired ? BOTH_DICE : 1), tile === 1 && celestial !== 5);
+            assert.equal(has(Guide.Weaver, BOTH_DICE), weaver && paired);
+            for (const i of [0, 1]) assert.equal(has(Guide.Weaver, i), weaver && !paired);
             me().h = [];
             assert.equal(has('The Crossroads', 2), tile === 7 && celestial !== 5);
             me().h = [2];
@@ -68,6 +71,80 @@ test('Light 1, Echo Cave, and Weaver have independent limits, including identica
     begin();
     roll([1, 2]);
     assert.ok(has('Providence', 0) && has('Echo Cave', 1));
+  }));
+test('Harmony pairs optional rerolls once per source and leaves the Alchemist flip alone', () =>
+  check(() => {
+    stage({
+      tile: Path.EchoCave,
+      h: [Guide.Weaver, Guide.Alchemist],
+      celestial: Sky.Harmony,
+      faces: [1, 5, 1, 3, 6, 2],
+    });
+    s.revealed.push(Sky.Providence, Sky.Oppression);
+    roll([1, 5]);
+    const targets = (k) => diceActions().filter((a) => a.source === k).map((a) => a.index);
+    for (const source of [Guide.Weaver, 'Echo Cave', 'Providence'])
+      assert.deepEqual(targets(source), [BOTH_DICE]);
+    assert.deepEqual(targets(Guide.Alchemist), [1]);
+    change(Guide.Weaver, BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 5]);
+    assert.match(s.rollNotes[0], /same pair/);
+    assert.ok(!canUse(Guide.Weaver));
+    change('Echo Cave', BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 3]);
+    change('Providence', BOTH_DICE);
+    assert.deepEqual(s.dice, [6, 2]); // An optional 6 does not restart Oppression.
+    assert.deepEqual(targets(Guide.Alchemist), [0]);
+    change(Guide.Alchemist, 0);
+    assert.deepEqual(s.dice, [1, 2]);
+    assert.deepEqual(diceActions(), []);
+    assert.deepEqual(s.rerolled, ['path:1', 'sky:3']);
+    assert.deepEqual(s.usedGuides, [Guide.Weaver, Guide.Alchemist]);
+  }));
+test('The Crossroads and Seer each roll exactly one pair under Harmony', () =>
+  check(() => {
+    stage({ tile: Path.Crossroads, h: [], celestial: Sky.Harmony, faces: [2, 2, 5, 4] });
+    s.revealed.push(Sky.Transcendence);
+    s.slot[-1] = Guide.Seer;
+    roll([1, 5]);
+    assert.equal(diceActions().length, 2);
+    change('The Crossroads', BOTH_DICE);
+    assert.deepEqual(s.dice, [2, 2]);
+    assert.equal(result(), 'Dark');
+    change(Guide.Seer, BOTH_DICE);
+    assert.deepEqual(s.dice, [5, 4]);
+    assert.deepEqual(diceActions(), []);
+    assert.equal(s.rollNotes.length, 2);
+  }));
+test('Equilibrium and the Fool suppress both automatic and optional Harmony effects', () =>
+  check(() => {
+    for (const tile of [-1, Path.NarrowGate]) {
+      const h = tile < 0 ? [Guide.Weaver] : [Guide.Fool, Guide.Weaver];
+      stage({ tile, h, celestial: Sky.Harmony, faces: [3] });
+      s.revealed.push(Sky.Oppression);
+      roll([6, 5]);
+      assert.deepEqual(s.dice, [6, 5]);
+      assert.ok(!has(Guide.Weaver, BOTH_DICE));
+      change(Guide.Weaver, 1);
+      assert.deepEqual(s.dice, [6, 3]);
+    }
+  }));
+test('Swapping the Fool updates the Weaver target without refreshing a spent reroll', () =>
+  check(() => {
+    stage({ tile: Path.EchoCave, h: [Guide.Fool, Guide.Weaver], celestial: Sky.Harmony, faces: [4] });
+    s.slot[-1] = Guide.Seer;
+    roll([1, 5]);
+    replaceWatcher(Guide.Fool);
+    assert.ok(has(Guide.Weaver, BOTH_DICE));
+    change(Guide.Weaver, 0); // A prior single-die choice is now stale.
+    replaceWatcher(Guide.Seer);
+    change(Guide.Weaver, BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 5]);
+    change(Guide.Weaver, 0);
+    assert.deepEqual(s.dice, [4, 5]);
+    replaceWatcher(Guide.Fool);
+    assert.ok(!canUse(Guide.Weaver));
+    assert.ok(has('Echo Cave', BOTH_DICE));
   }));
 test('A Weaver reroll can unlock Providence on a tie, including with a +1 Path', () =>
   check(() => {
@@ -117,6 +194,25 @@ test('The Narrow Gate and Oppression check consecutive Light sixes and keep the 
     assert.match(s.rollNotes[0], /^The Narrow Gate/);
     roll([5, 6]);
     assert.equal(s.rollNotes.length, 0);
+  }));
+test('Harmony rerolls both dice for the Gate, then checks only the new Light face for Oppression', () =>
+  check(() => {
+    stage({ tile: Path.NarrowGate, celestial: Sky.Harmony });
+    s.revealed.push(Sky.Oppression);
+    roll([6, 4, 6, 2, 3, 5]);
+    assert.deepEqual(s.dice, [3, 5]);
+    assert.deepEqual(s.rollNotes, [
+      'The Narrow Gate + Harmony · Both 6 / 4 → 6 / 2',
+      'Oppression + Harmony · Both 6 / 2 → 3 / 5',
+    ]);
+    roll([6, 2, 3, 6]);
+    assert.deepEqual(s.dice, [3, 6]);
+    assert.equal(s.rollNotes.length, 1);
+    roll([6, 4, 6, 2, 6, 1]);
+    assert.deepEqual(s.dice, [6, 1]);
+    assert.equal(s.rollNotes.length, 2);
+    roll([4, 6]);
+    assert.deepEqual(s.rollNotes, []);
   }));
 test('Ignoring the Gate leaves Oppression active, and the Fool suppresses both', () =>
   check(() => {
@@ -292,16 +388,16 @@ test('Each threshold grants fresh Guide actions, allows Providence and favors Gu
 test('Both thresholds use the full sky and resolve one test without a movement bonus', () =>
   check(() => {
     for (const x of [-5, 5]) {
-      stage({ x, h: [Guide.Wanderer], faces: [1, 5] });
+      stage({ x, h: [Guide.Wanderer], faces: [1, 2, 5, 4] });
       s.revealed = arr(12, (k) => k);
       // Isolation suppresses Communion everywhere it applies.
       assert.deepEqual(s.revealed.filter(active), s.revealed.filter((k) => k !== Sky.Communion));
       roll([6, 3]);
-      assert.deepEqual(s.dice, [1, 3]); // Oppression
+      assert.deepEqual(s.dice, [1, 2]); // Oppression + Harmony
       assert.equal(result(), 'Light'); // Reversal
       assert.ok(!canUse(Guide.Wanderer));
-      change('Providence', 0);
-      assert.deepEqual(s.dice, [5, 3]);
+      change('Providence', BOTH_DICE);
+      assert.deepEqual(s.dice, [5, 4]);
       assert.equal(result(), 'Dark');
       assert.deepEqual(routes(), []);
       resolveTest();
@@ -309,20 +405,22 @@ test('Both thresholds use the full sky and resolve one test without a movement b
       else assert.equal(s.end, 'the Abyss');
     }
   }));
-test('Harmony protects Lost threshold ties, including double ones, without changing the sky', () =>
+test('Harmony leaves both Lost and Guided threshold ties unchanged, including double ones', () =>
   check(() => {
     for (const x of [-5, 5])
-      for (const face of [1, 4]) {
-        stage({ x, h: [], celestial: Sky.Harmony });
-        roll([face, face]);
-        assert.equal(result(), 'Light');
-        settleTie();
-        assert.equal(s.phase, 'after');
-        resolveTest();
-        assert.deepEqual(s.revealed, [Sky.Harmony]);
-        if (x === 5) assert.equal(s.end, 'Enlightenment');
-        else assert.equal(here(), -4);
-      }
+      for (const face of [1, 4])
+        for (const h of [[], [Guide.Seer]]) {
+          stage({ x, h, celestial: Sky.Harmony });
+          roll([face, face]);
+          assert.equal(result(), h.length ? 'Light' : 'Dark');
+          settleTie();
+          assert.equal(s.phase, 'after');
+          resolveTest();
+          assert.deepEqual(s.revealed, [Sky.Harmony]);
+          if (x === 5 && h.length) assert.equal(s.end, 'Enlightenment');
+          else if (x === -5 && !h.length) assert.equal(s.end, 'the Abyss');
+          else assert.equal(here(), Math.sign(x) * 4);
+        }
   }));
 test('Leaving and reclaiming the last Guide under Harmony changes only an unresolved tie', () =>
   check(() => {
@@ -332,8 +430,8 @@ test('Leaving and reclaiming the last Guide under Harmony changes only an unreso
       const original = face === 1 ? 'Quiet' : 'Celestial';
       assert.equal(result(), original);
       leaveGuide(Guide.Seer);
-      assert.equal(result(), 'Light');
-      assert.ok(routes().some((r) => r.x === 0));
+      assert.equal(result(), 'Dark');
+      assert.deepEqual(routes().map((r) => r.x), [-5]);
       pickUp();
       assert.equal(result(), original);
       assert.deepEqual(routes(), []);
@@ -635,7 +733,8 @@ test('Sunless Court blocks Light Transcendence, including a watching Fool, but n
       assert.ok(!protectedByFool() && !active(Sky.Transcendence));
       assert.deepEqual(companions(), []);
       assert.ok(!canUse(Guide.Seer));
-      assert.equal(result(), 'Light');
+      assert.ok(active(Sky.Harmony));
+      assert.equal(result(), 'Dark');
     }
   }));
 test('Only the active player can give a Guide on the same space before or after rolling', () =>
@@ -1290,6 +1389,29 @@ test('Stored journeys preserve nine Guides and migrate previous roll and protect
     assert.match(old.rollNotes[0], /^The Narrow Gate/);
   }));
 
+test('Harmony retains spent sources when resuming old and new pending rolls', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(12); // Echo Cave, Providence and Weaver.
+    const faces = [4, 1, 2, 1, 6];
+    die = () => faces.shift();
+    change('Echo Cave', 1);
+    const previous = JSON.stringify({ ...s, revealed: [Sky.Providence, Sky.Harmony] });
+    s = decodeSave(previous);
+    assert.deepEqual(s.dice, [1, 4]);
+    assert.deepEqual(s.rollNotes, ['Echo Cave · Dark 5 → 4']);
+    assert.ok(!has('Echo Cave', BOTH_DICE));
+    change('Providence', BOTH_DICE);
+    change(Guide.Weaver, BOTH_DICE);
+    s = decodeSave(JSON.stringify(s));
+    assert.deepEqual(s.dice, [1, 6]);
+    assert.deepEqual(diceActions(), []);
+    begin();
+    roll([1, 5]);
+    for (const source of ['Echo Cave', 'Providence', Guide.Weaver])
+      assert.ok(has(source, BOTH_DICE));
+  }));
 test('An interrupted Dark Wanderer rescue resumes at the original dice, other rescues stay open', () =>
   check(() => {
     practiceAction = (fn) => fn();
@@ -1342,7 +1464,7 @@ test('Every practice deal has nine unique Guides and eight unique Paths for all 
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 27; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);
