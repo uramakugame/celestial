@@ -14,7 +14,7 @@ function inspect(x) {
     reveal = s.seen[x],
     status =
       x === 0
-        ? 'Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.'
+        ? 'Everyone can enter Equilibrium. The sky has no effect while you stand here. Guided ties can still change it.'
         : slot(x)
           ? x > 0
             ? 'The ' + gname(s.slot[x]) + ' watches here until another Guide replaces it.'
@@ -55,11 +55,11 @@ function guideInfo(k, owner) {
     'Compare the faces showing before bonuses or Reversal. Opposite faces are 1 and 6, 2 and 5, or 3 and 4.',
     'The new face replaces the old face.',
     'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
-    'This ability cannot send the Shepherd itself. You can still give the Shepherd through Give Guide.',
+    'Send as many Guides as you can, including one you just picked up. Send the Shepherd itself only through Give Guide.',
     'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
     'The Fool also silences helpful effects. Movement, offerings and threshold rules still apply.',
     'A destination marked ✦ adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
-    'Swap two revealed ordinary Paths on one side before rolling or before resolving the roll. Players and Guides stay in place. You can also do this at either threshold.',
+    'Swap two revealed ordinary Paths on one side at any time on your turn, including after arrival or at a threshold. Players and Guides stay in place.',
   ];
   pop(
     'The ' + gname(k),
@@ -131,12 +131,14 @@ function showCards(index, focus = true) {
       effect,
     ]);
     note =
-      'One of each Guide. Each ability works once per turn. The Fool is passive. Dice Guides and the Architect can act at thresholds.';
+      'Use each Guide once per turn. The Shepherd can send repeatedly. The Fool is passive. The same timing applies at thresholds.';
   } else if (index === 3) {
     headers = ['Celestial', 'Alignment', 'Duration', 'Effect'];
-    rows = skies.map(([name, effect], i) => [name, alignment(i), 'Persistent', effect]);
+    rows = Object.values(alignments).flat().map((i) => [
+      skyname(i), alignment(i), 'Persistent', skies[i][1],
+    ]);
     note =
-      'Guided doubles change the sky. Double ones clear it. Equilibrium silences the sky. Only Transcendence works at thresholds.';
+      'The sky reaches both thresholds. Ties there never change it. Equilibrium suspends all Celestial effects.';
   } else {
     const dark = index === 1;
     headers = ['Path', 'Timing', 'Effect'];
@@ -199,25 +201,30 @@ function rules() {
 <p>Guide all five Light spaces and win the roll at the Summit. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
 <details open><summary>On your turn</summary>
 <p>Roll both dice. Tap a marked Guide or die to use its ability. Select a highlighted Path to move, or its information icon to inspect it. On a Guided tie, select a face-down Celestial directly. Finish any landing choices, then choose End turn.</p>
-<p>On your turn, you may give a Guide you carry to another player on your space, including Equilibrium. Both players must agree and the recipient needs a free slot. Choose Give Guide before rolling or after resolving your turn, before pressing End turn.</p>
+<p>Manage your Guides before rolling, while deciding the roll and after arriving, until you choose End turn. Changing companions can change the result of a pending roll. Completed moves and automatic rerolls stand.</p>
 <p><b>Light wins</b> · Choose one step in either direction. Only a Light win lets the Wanderer add a step, even if you choose to head toward Dark. A voluntary descent can stop on an empty space.</p>
 <p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Precipice.</p>
 <p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
 <details><summary>Guides and cooperation</summary>
 <p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
-<p>Communion lets you give Guides across any distance before rolling. The Shepherd can send another Guide anywhere before or after rolling. You may give the Shepherd through Give Guide. Isolation blocks sharing and the Martyr. Equilibrium ignores Celestials. You cannot share during a threshold roll.</p>
-<p>Use each active ability once per turn at its stated time. Your companion stays with you. The Guardian and Martyr can intervene on another turn. When another traveler falls, the Guardian can catch them only at the first empty Dark landing after counting their steps. Transfers and the Martyr require the owner’s consent. Transcendence lets you use the Guide watching your location without taking it or changing Lost status, even at a threshold. Abilities that require giving away the watching Guide cannot be used. The Fool automatically suspends both helpful and harmful Path and Celestial effects while you carry it, including the Hermitage and the Temple of Silence. With Transcendence, a Fool watching your location also protects you while you are there. You still need Guides to enter unguarded Light spaces. Before rolling or at turn end, you may swap a companion with the Guide on your Light or Dark location as often as you like. This keeps the location guarded and uses no ability. The Hermitage prevents receiving a Guide.</p></details>
+<p><b>Give Guide</b> · Give a companion to someone on your space, including Equilibrium. Only the active player gives. Both players must agree and the recipient needs room. Before rolling, Communion lets you give across any distance. Isolation blocks gifts and the Martyr.</p>
+<p><b>The Shepherd</b> · Send another Guide you carry to any player with room. You can do this repeatedly, even while meeting a Guide in Darkness. Send a companion to free up a slot, take the waiting Guide, then send that Guide too. To give the Shepherd itself, choose Give Guide.</p>
+<p><b>Using Guides</b> · Active abilities work once per turn, except the Shepherd. Picking a Guide back up never refreshes an ability you used. The Guardian can catch someone else at the first empty Dark landing after counting their steps. The Martyr can volunteer to watch another player’s Light destination.</p>
+<p><b>Transcendence</b> · Use a Guide watching your location without taking it. You stay Lost if your hand is empty. The Guardian and Martyr need to leave someone’s hand to intervene.</p>
+<p><b>The Fool</b> · While the Fool accompanies you, ignore helpful and harmful Path and Celestial effects, including the Hermitage and the Temple of Silence. A watching Fool does the same while Transcendence reaches you. You still need a Guide to enter an unguarded Light location.</p></details>
 <details><summary>Travel and discovery</summary>
-<p>On arrival in Darkness, take the waiting Guide if you have room, swap a companion, or leave the Guide there. You can also pick it up before rolling or at turn end when you have room. You can climb out through empty Dark locations. Everyone can enter Equilibrium. Turns starting here ignore Celestial effects. Guided ties can still change the sky.</p>
-<p><b>Leave a Guide here</b> · Before your roll or at turn end, you may leave a companion face up on your current empty Dark location. That Guide can catch a future fall and rejoin a player. You can leave your last Guide and become Lost. Placing and swapping do not use your Guide ability.</p>
+<p>Swap a companion with a Guide watching your space as often as you like. Every occupied Light space must stay guarded. The Hermitage prevents receiving a Guide.</p>
+<p>In Darkness you can also pick up a waiting Guide if you have room, or leave a companion at an empty location to catch another traveler. You may leave your last Guide and become Lost. You can climb through empty Dark spaces.</p>
+<p>Everyone can enter Equilibrium. Celestial effects pause while you stand there and resume when you leave. Guided ties can still change the sky.</p>
 <p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. Select the glowing Path to move. The arrow shows the distance and a star marks the Wanderer.</p>
 <p><b>Falls</b> · Count required steps first. If you reach a gap, fall to the next waiting Guide or the end of that side. Duality cannot extend a fall. From Dark I with Undertow, you must reach Dark III. If III is empty and you fall, the Guardian can catch you only at III. If III has a Guide, Duality lets you choose one extra step.</p>
-<p>Each side uses four of its eight Paths. Arriving reveals the card. The Architect can swap two revealed Paths on the same side once, before rolling or while deciding the roll. Ongoing effects change immediately. The swap never repeats a roll or changes a vow already made. Players and Guides stay in place.</p></details>
+<p>Each side uses four of its eight Paths. Arriving reveals the card. The Architect can swap two revealed Paths on one side once per turn, even after arrival. Ongoing effects change immediately. The swap never repeats a roll or changes a vow already made. Players and Guides stay in place.</p></details>
 <details><summary>Thresholds</summary>
 <p>Reach Light V with a Guide on all five Light locations. You may place the last one when entering. End your turn. Roll for Enlightenment on your next turn. A Light win brings Enlightenment. Dark returns you to Light IV.</p>
 <p>At Dark V, you may swap, take or leave a waiting Guide. End your turn and roll for survival on your next turn. If the location is empty, you may leave a Guide before the first survival roll. Dark brings the Abyss. Light returns you to Dark IV.</p>
-<p>Both tests ignore Paths and all Celestials except Transcendence. You may use the Architect and each dice Guide once per attempt, including a Guide watching the threshold through Transcendence. The Architect can rearrange ordinary Paths without changing the test. A Lost tie counts as Dark. A Guided tie counts as Light, even double ones. Neither changes the sky. Returning to IV reveals the location and any waiting Guide without triggering a landing effect. You may then give to a traveler there under normal sharing rules, including Isolation.</p></details>
+<p>All Celestials and Guides keep their usual conditions. A threshold tests the dice without a movement choice, so movement bonuses cannot extend it. The Shepherd can send Guides, and Transcendence lets you call on the watching Guide.</p>
+<p>Guided ties count as Light. Lost ties count as Dark unless Harmony makes them Light. This includes double ones. A threshold tie never changes the sky. Returning to IV reveals the location and its watcher. You can still manage Guides before ending your turn.</p></details>
 <details><summary>Celestials and dice timing</summary>
 <p>Choose a face-down Celestial to start. Reveal subsequent cards in place. All effects stack until Quiet Skies reshuffles the full spread. If all are revealed, further draws leave the sky unchanged. No automatic changes each round. A Path that changes a tie takes priority over the sky. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
 <p>The Narrow Gate and Oppression each reroll a Light 6 once. If both apply, the Gate goes first. If Light is still 6, Oppression rerolls it again. Keep the third result, even a 6. Dark stays the same. You can then use the Seer or other optional dice abilities without triggering these rerolls again.</p>

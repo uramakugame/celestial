@@ -19,8 +19,7 @@ const loc = (x) =>
         ? 'the Precipice'
         : (x > 0 ? 'Light ' : 'Dark ') + roman[Math.abs(x)];
 const gname = (g) => guides[g][0],
-  skyname = (k) => skies[k]?.[0] || 'Quiet Skies',
-  alignment = (k) => (k < 0 ? 'Clear' : k < 4 ? 'Light' : k < 8 ? 'Dark' : 'Neutral');
+  skyname = (k) => skies[k]?.[0] || 'Quiet Skies';
 
 let s;
 const me = () => s.p[s.a],
@@ -110,15 +109,22 @@ function reveal(index) {
     log(t);
   }
 }
-// A watching Fool borrows through Transcendence before its own protection
-// suppresses the sky. Checking the reveal directly avoids a circular dependency.
+// Check location and Path restrictions before borrowing a watching Fool.
+// The borrowed Fool then silences the sky, including Transcendence itself.
+function skyReaches(k) {
+  if (here() === 0 || !s.revealed.includes(k)) return false;
+  const origin = s.test || s.ignored ? null : at(s.origin);
+  return !(
+    (origin === Path.HallowedGrove && alignment(k) === 'Dark') ||
+    (origin === Path.SunlessCourt && alignment(k) === 'Light')
+  );
+}
 function protectedByFool(i = s.a) {
   const p = s.p[i];
   if (p.h.includes(Guide.Fool)) return true;
   return (
     i === s.a &&
-    (s.shieldedLegacy ||
-      (s.origin !== 0 && s.revealed.includes(Sky.Transcendence) && s.slot[p.x] === Guide.Fool))
+    (s.shieldedLegacy || (s.slot[p.x] === Guide.Fool && skyReaches(Sky.Transcendence)))
   );
 }
 function path() {
@@ -127,13 +133,7 @@ function path() {
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
 }
 function active(k) {
-  if (s.origin === 0 || protectedByFool() || !s.revealed.includes(k)) return false;
-  if (s.test) return k === Sky.Transcendence;
-  if (
-    (path() === Path.HallowedGrove && alignment(k) === 'Dark') ||
-    (path() === Path.SunlessCourt && alignment(k) === 'Light')
-  )
-    return false;
+  if (!skyReaches(k) || protectedByFool()) return false;
   if (k === Sky.Communion && active(Sky.Isolation)) return false;
   return true;
 }
@@ -142,8 +142,10 @@ function companions() {
   return active(Sky.Transcendence) && g != null ? [...hand(), g] : hand();
 }
 const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
-const thresholdGuide = (k) =>
-  [Guide.Seer, Guide.Alchemist, Guide.Weaver, Guide.Architect].includes(k);
+// Discovery already has its own Take / Swap / Leave controls. Gifts and
+// abilities are available there too, including when both hands are full.
+const canManageGuides = () => ['before', 'after', 'done'].includes(s.phase);
+const canAct = () => canManageGuides() || s.phase === 'discover';
 function vowBlocks(k) {
   // Moving the Shrine cannot revoke a vow or require a new one after rolling.
   if (s.ignored || protectedByFool()) return false;
@@ -152,10 +154,9 @@ function vowBlocks(k) {
 function permit(k) {
   return (
     companions().includes(k) &&
-    !usedGuide(k) &&
+    (k === Guide.Shepherd || !usedGuide(k)) &&
     path() !== Path.TempleOfSilence &&
-    !vowBlocks(k) &&
-    (!s.test || thresholdGuide(k))
+    !vowBlocks(k)
   );
 }
 function usedGuide(k) {
@@ -163,7 +164,7 @@ function usedGuide(k) {
 }
 function spend(k) {
   s.usedGuides ??= s.used === null ? [] : [s.used];
-  s.usedGuides.push(k);
+  if (!usedGuide(k)) s.usedGuides.push(k);
   s.used = k;
   log(who() + ' calls on the ' + gname(k) + '.');
 }
@@ -297,10 +298,9 @@ function catchFall() {
 function canUse(k, owner = s.a) {
   if (k === Guide.Guardian) return s.phase === 'catch' && owner === guardianOwner();
   if (k === Guide.Martyr) return s.phase === 'offer' && owner === eligibleMartyr();
-  if (owner !== s.a || !permit(k)) return false;
+  if (owner !== s.a || !canAct() || !permit(k)) return false;
   if (k === Guide.Shepherd) return transfers(true).length > 0;
-  if (k === Guide.Architect)
-    return (s.phase === 'before' || s.phase === 'after') && swaps().length > 0;
+  if (k === Guide.Architect) return swaps().length > 0;
   if (k === Guide.Wanderer) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
   return diceActions().some((a) => a.source === k);
 }
@@ -313,7 +313,7 @@ function scores() {
 function result() {
   let [l, d] = scores();
   if (l !== d) return l > d !== active(Sky.Reversal) ? 'Light' : 'Dark';
-  if (s.test) return hand().length ? 'Light' : 'Dark';
+  if (s.test) return hand().length || active(Sky.Harmony) ? 'Light' : 'Dark';
   if (path() === Path.FaultLine) return 'Dark';
   if (!hand().length) return path() === Path.MercysWell || active(Sky.Harmony) ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
@@ -350,7 +350,7 @@ function resolveTest() {
     me().x = here() > 0 ? 4 : -4;
     s.seen[here()] = true;
     if (here() < 0 && slot(here())) s.known[here()] = true;
-    // Return without a landing effect. Normal end-of-turn gifts resume on IV.
+    // A return to IV does not trigger a new landing or reset spent abilities.
     s.test = false;
     done(who() + (here() > 0 ? ' steps back to Light IV.' : ' survives and returns to Dark IV.'));
   }
@@ -436,12 +436,7 @@ function finishLanding(msg) {
   );
 }
 function canPickUp() {
-  return (
-    here() < 0 &&
-    slot(here()) &&
-    recipient(s.a) &&
-    (s.phase === 'done' || (s.phase === 'before' && !s.rolled))
-  );
+  return canManageGuides() && here() < 0 && slot(here()) && recipient(s.a);
 }
 function pickUp() {
   if (!canPickUp()) return;
@@ -454,12 +449,7 @@ function pickUp() {
   if (s.phase === 'done') s.done = t;
 }
 function canLeave() {
-  return (
-    here() < 0 &&
-    !slot(here()) &&
-    hand().length > 0 &&
-    ((s.phase === 'before' && !s.rolled) || s.phase === 'done')
-  );
+  return canManageGuides() && here() < 0 && !slot(here()) && hand().length > 0;
 }
 function leaveGuide(g) {
   if (!canLeave() || !hand().includes(g)) return;
@@ -515,15 +505,15 @@ function swap(x, y) {
   if (!canUse(Guide.Architect) || !swaps().some(([a, b]) => a === x && b === y)) return;
   spend(Guide.Architect);
   [s.map[x], s.map[y]] = [s.map[y], s.map[x]];
-  log('The Architect exchanged ' + loc(x) + ' and ' + loc(y) + '.');
+  const message = 'The Architect exchanged ' + loc(x) + ' and ' + loc(y) + '.';
+  log(message);
+  if (s.phase === 'done') s.done = message;
 }
 function transfers(shepherd = false) {
   const a = [];
-  if (s.test || (here() !== 0 && active(Sky.Isolation))) return a;
-  if (shepherd) {
-    if (!permit(Guide.Shepherd) || !['before', 'after'].includes(s.phase)) return a;
-  } else if (s.phase !== 'before' && s.phase !== 'done') return a;
-  // Communion extends the pre-roll window only. At turn end, meet in person.
+  if (!canAct() || active(Sky.Isolation)) return a;
+  if (shepherd && !permit(Guide.Shepherd)) return a;
+  // Communion extends ordinary gifts across the table only before rolling.
   const anywhere = shepherd || (s.phase === 'before' && active(Sky.Communion));
   const offered = shepherd ? hand().filter((g) => g !== Guide.Shepherd) : hand();
   s.p.forEach((p, i) => {
@@ -599,11 +589,11 @@ function stay() {
 }
 function canReplaceWatcher() {
   return (
+    canManageGuides() &&
     here() !== 0 &&
     slot(here()) &&
     hand().length > 0 &&
-    allowsReceiving(s.a) &&
-    (s.phase === 'done' || (s.phase === 'before' && !s.rolled))
+    allowsReceiving(s.a)
   );
 }
 function replaceWatcher(g) {

@@ -41,20 +41,28 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Guardian · rescue** lets a companion catch a fall through an empty Dark location.
 - **Undertow + Duality · fall** starts at Dark I with an empty Dark III. Select the Precipice. The Guardian can catch you at Dark III. Decline to fall all the way.
 - **Summit · Transcendence** starts at the Summit with the Alchemist in hand and the Architect watching. Use the Architect before rolling or while deciding the roll. Both Guides can help in the same test.
+- **Shepherd · three gifts** starts at Dark I with the Shepherd and Weaver. Send the Weaver, pick up the Seer and send it too. Use Playtest to roll Light 2 and Dark 5. Pick up the Architect at Dark II, swap two Paths if you like and send the Architect before ending your turn. With two players, the only recipient has room for two gifts.
+- **Fool + Reversal** shows Light 2 and Dark 6. Swap the Fool for the Seer to change the winner without rerolling.
+- **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Equilibrium. The Seer catches the fall.
+- **Summit · Lost with Harmony** lets you confirm a Light win with an empty hand and matching dice.
+
+## Rules at a glance
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-Before rolling and again after resolving the turn, the active player may offer a Guide to someone on the same space, including Equilibrium. Finish any landing choices first. Only the active player can give. Both players must agree and the recipient needs a free slot. A Lost player can receive a gift on someone else's turn.
+Manage companions before rolling, while the dice are showing and after arriving, until **End turn**. Only the active player can give, and only to a willing player with room on the same space. Communion extends ordinary gifts across any distance before rolling. Isolation blocks gifts and the Martyr. Equilibrium suspends the sky while you stand there.
 
-Communion extends gifts across any distance before rolling. You can give the Shepherd through normal sharing, including Communion. The Shepherd's own ability sends a different Guide anywhere before rolling or while deciding the roll. Isolation blocks sharing. Equilibrium suspends all Celestial effects.
+The Shepherd can send another Guide you carry across any distance as often as you like. You can even send one to free a slot while discovering a Dark Guide. The Shepherd itself can be given through ordinary sharing. A Dark Guide can be picked up, left behind, or swapped. A Light watcher always needs a replacement.
 
-The Fool automatically ignores helpful and harmful Path and Celestial effects while accompanying you. Other Guides act once per turn at their stated time. You can pick up a waiting Dark Guide with a free slot before rolling or at turn end. A Light watcher always needs a replacement.
+Each active Guide except the Shepherd may act once per turn when eligible. Exchanging a Guide never refreshes its ability. The Fool passively ignores helpful and harmful Path and Celestial effects. After a swap, ongoing effects and legal destinations update immediately. Completed actions stand.
+
+Transcendence is Light and grants access to the Guide watching your location without changing your hand. Harmony is Neutral and makes Lost ties count as Light. Each alignment has four Celestials. Sunless Court blocks Transcendence, including a watching Fool, while Harmony still works there.
 
 On a Dark win, count one step plus one for each active forced effect, Undertow and Glass Ridge. If that landing is empty, a fall continues to the next Guide or the end of that side. On the Dark side the Guardian can catch you at the first empty landing after those steps. The Ledge can stop you there. Duality offers an extra step only before a fall begins. On a Light win you choose the direction. Radiance offers one extra step toward Light and Duality offers one extra step in either direction.
 
-The Architect may swap two revealed ordinary Paths on the same side once before rolling or while deciding the roll. Ongoing effects update immediately. The dice, vows, players and watching Guides stay in place.
+The Architect may swap two revealed ordinary Paths on one side once during your turn, even after arriving. The dice, vows, players and watching Guides stay in place.
 
-Reach the Summit or the Precipice, finish the turn and test on your next turn. Threshold tests disable sharing and ignore Paths and all Celestials except Transcendence. Each dice Guide and the Architect can act once, including the Guide watching the threshold through Transcendence. A borrowed Guide leaves you Lost if your hand is empty. Lost ties count as Dark and Guided ties count as Light, including double ones. On returning to IV you can give again under the normal rules, including Isolation.
+Finish the turn when you reach the Summit or the Precipice and test on your next turn. All Celestials and Guides follow their usual activation conditions. Tests offer no movement bonuses. Guided ties count as Light. Lost ties count as Dark unless Harmony applies. Neither tie changes the sky, even on double ones. Returning to IV still leaves time to use an eligible Guide or give one away.
 
 The Alchemist may flip the higher die to its opposite face once after rolling, including during a threshold test. Compare the current faces before bonuses or Reversal. The Alchemist can create a tie and cannot change matching faces. Other eligible rerolls are still available.
 

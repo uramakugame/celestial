@@ -516,21 +516,19 @@ function spreadRow() {
   );
 }
 function skyStatus(k = s.sky) {
-  if (k < 0 || ['done', 'end'].includes(s.phase)) return '';
-  if (s.origin === 0) return 'Equilibrium · Celestial effects suspended this turn.';
+  if (k < 0 || s.phase === 'end') return '';
+  if (here() === 0) return 'Equilibrium suspends Celestial effects.';
   if (protectedByFool()) return 'The Fool silences the sky.';
-  if (s.test) {
-    if (k !== Sky.Transcendence) return 'Only Transcendence applies at a threshold.';
+  if (k === Sky.Communion && active(Sky.Isolation)) return 'Isolation blocks Communion.';
+  if (!active(k)) return pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';
+  if (k === Sky.Transcendence) {
     if (!slot(here())) return 'No Guide watches here.';
     const watcher = s.slot[here()];
-    if (!thresholdGuide(watcher)) return 'Only dice Guides and the Architect can act during a test.';
-    if (usedGuide(watcher)) return gname(watcher) + ' already used this test.';
-    if (watcher === Guide.Architect && !swaps().length)
-      return 'The Architect needs two revealed Paths on one side.';
-    return 'You may use the ' + gname(watcher) + ' watching here.';
+    if (canUse(watcher)) return 'You may use the ' + gname(watcher) + ' watching here.';
+    if (watcher === Guide.Martyr || watcher === Guide.Guardian)
+      return 'The ' + gname(watcher) + ' must leave a hand to intervene.';
+    return gname(watcher) + ' · ' + guideReason(watcher, s.a);
   }
-  if (k === 11 && active(6)) return 'Isolation blocks Communion.';
-  if (!active(k)) return paths[path()][0] + ' blocks ' + skyname(k) + ' this turn.';
   if (s.phase === 'after' && k === 3) {
     if (alreadyRerolled(skyname(Sky.Providence))) return 'Providence already used this turn.';
     if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
@@ -569,8 +567,8 @@ function guideReason(k, owner) {
     return 'Wait for another player to enter an unguarded Light location.';
   }
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
-  if (s.test && !thresholdGuide(k)) return 'Only dice Guides and the Architect can act during a test.';
-  if (usedGuide(k)) return gname(k) + ' already used this ' + (s.test ? 'test.' : 'turn.');
+  if (k !== Guide.Shepherd && usedGuide(k)) return gname(k) + ' already used this turn.';
+  if (!canAct()) return 'Finish the current decision first.';
   if (path() === 15) return 'The ' + pathName(15) + ' blocks your Guide abilities.';
   if (vowBlocks(k))
     return s.declared === null
@@ -578,18 +576,19 @@ function guideReason(k, owner) {
       : 'Only your declared Guide can act at the ' + pathName(13) + '.';
   if (k === 1 && s.phase === 'after' && s.dice[0] === s.dice[1])
     return 'The dice match. The Alchemist leaves them in balance.';
-  if (k === 4 && ['before', 'after'].includes(s.phase)) {
-    if (active(6)) return 'Isolation prevents sharing.';
-    if (!hand().some((g) => g !== 4)) return 'The Shepherd needs another Guide to send.';
+  if (k === Guide.Shepherd) {
+    if (active(Sky.Isolation)) return 'Isolation prevents sharing.';
+    if (!hand().some((g) => g !== Guide.Shepherd)) return 'The Shepherd needs another Guide to send.';
     return 'No one else has room or permission to receive a Guide.';
   }
-  if (k === Guide.Architect && ['before', 'after'].includes(s.phase))
-    return 'Reveal two ordinary Paths on the same side first.';
+  if (k === Guide.Architect) return 'Reveal two ordinary Paths on the same side first.';
+  if (k === Guide.Wanderer && s.test) return 'There is no movement to extend during a threshold test.';
+  if (['done', 'discover'].includes(s.phase)) return 'This roll has already resolved.';
   if (k === Guide.Wanderer && s.phase === 'after') {
     if (result() !== 'Light') return 'The Wanderer needs a Light win.';
     return 'The extra step offers no new legal destination on this roll.';
   }
-  return guides[k][1] + ' only.';
+  return 'Available after rolling.';
 }
 function share(shepherd = false) {
   choose(
@@ -665,7 +664,7 @@ function leavePrompt() {
   if (!canLeave()) return;
   choose(
     'Leave a Guide at ' + loc(here()),
-    'Choose a companion to wait here. A future traveler can take them on a descent. Leaving your last Guide makes you Lost.',
+    'A Guide left here can catch another traveler. Leaving your last Guide makes you Lost.',
     hand().map((k) => ['Leave the ' + gname(k), () => changeState(() => leaveGuide(k))]),
   );
 }
@@ -736,6 +735,15 @@ function stage(castIndex, options) {
     if (canIgnorePath()) extra.push(act('Ignore Path', ignorePath));
   } else if (phase === 'after') {
     const r = result();
+    const rule = tie
+      ? path() === Path.FaultLine || (!hand().length && path() === Path.MercysWell)
+        ? pathName(path())
+        : hand().length
+          ? 'Guided tie'
+          : active(Sky.Harmony)
+            ? 'Harmony · Lost tie'
+            : 'Lost on a tie'
+      : active(Sky.Reversal) ? 'Reversal' : '';
     if (s.test) {
       title =
         r === 'Light'
@@ -745,8 +753,7 @@ function stage(castIndex, options) {
           : here() > 0
             ? 'One step back'
             : 'The Abyss awaits';
-      desc =
-        (tie ? (hand().length ? 'Guided tie' : 'Lost on a tie') : testName()) + ' · ' + r + ' wins';
+      desc = (rule || testName()) + ' · ' + r + ' wins';
       main.push(act('Confirm ' + r, resolveTest, 'primary'));
     } else if (r === 'Quiet' || r === 'Celestial') {
       title = r === 'Quiet' ? 'Quiet Skies' : 'Matching dice';
@@ -760,15 +767,6 @@ function stage(castIndex, options) {
         options.length === 1
           ? (options[0].fall ? 'Fall to ' : 'Move to ') + loc(options[0].x)
           : 'Choose a Path';
-      const rule = tie
-        ? path() === 11
-          ? pathName(11)
-          : !hand().length
-            ? 'Lost on a tie'
-            : 'Tie'
-        : active(9)
-          ? 'Reversal'
-          : '';
       const { forced } = bonuses(-1, r);
       const effects = [...new Set(options.flatMap((v) => v.effects ?? []))];
       const optional = effects
@@ -817,7 +815,7 @@ function stage(castIndex, options) {
     for (const g of hand()) main.push(act('Swap ' + gname(g), () => discover(s.a, g)));
     main.push(act('Leave here', () => discover(-1)));
   } else if (phase === 'done') {
-    title = 'Turn complete';
+    title = here() === s.origin ? 'Roll resolved' : 'Arrival';
     desc = esc(s.done);
     main.push(act('End turn →', nextTurn, 'primary'));
     note = 'Next · ' + esc(who((s.a + 1) % s.p.length));
@@ -856,7 +854,7 @@ function band() {
   const ready = providenceReady(),
     k = ready ? 3 : s.sky;
   const status = skyStatus(k);
-  const tone = k < 0 ? '#b8c6de' : k < 4 ? '#f6d498' : k < 8 ? '#d5b4ff' : '#9fe4df';
+  const tone = { Clear: '#b8c6de', Light: '#f6d498', Dark: '#d5b4ff', Neutral: '#9fe4df' }[alignment(k)];
   const count = s.revealed.filter(active).length;
   return `<button class="sky ${ready ? 'ready' : ''}" style="--tone:${tone}" onclick="skyDetails(${k})">
     ${sigil(10 + k)}

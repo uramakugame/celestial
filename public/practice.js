@@ -14,7 +14,7 @@ function lab() {
           (after ? 'Replace dice' : 'Roll this pair') +
           '</button></div>'
         : '<p class="muted">Set dice before a roll or before accepting it.</p>') +
-      (before && !s.test
+      (before
         ? '<h3>Stage a card</h3><label>Celestial ' +
           select('event', [[-1, 'Quiet Skies'], ...skies.map(([n], i) => [i, n])], s.sky) +
           '</label><button onclick="setSky()">Add / clear sky</button><label>Guide ' +
@@ -50,6 +50,10 @@ function lab() {
           'Meet on Light I',
           'Undertow + Duality · fall',
           'Summit · Transcendence',
+          s.p.length > 2 ? 'Shepherd · three gifts' : 'Shepherd · two gifts',
+          'Fool + Reversal',
+          'Seer · catch a fall',
+          'Summit · Lost with Harmony',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -235,6 +239,39 @@ function preset(i) {
       s.seen[-1] = s.seen[-2] = true;
       overrideSky(Sky.Transcendence);
     }
+    if (i === 22) {
+      me().x = -1;
+      giveTo(0, Guide.Shepherd, Guide.Weaver);
+      Object.assign(s.slot, {
+        1: Guide.Martyr, 2: Guide.Wanderer, '-1': Guide.Seer, '-2': Guide.Architect,
+      });
+      for (const p of s.p.slice(1)) p.x = 1;
+    }
+    if (i === 23) {
+      me().x = -1;
+      giveTo(0, Guide.Fool);
+      Object.assign(s.slot, { 1: Guide.Wanderer, 2: Guide.Guardian, '-1': Guide.Seer });
+      overrideSky(Sky.Reversal);
+    }
+    if (i === 24) {
+      me().x = -4;
+      giveTo(0, Guide.Seer);
+      giveTo(1, Guide.Weaver);
+      if (s.p.length > 2) giveTo(2, Guide.Shepherd);
+      else s.p[1].h.push(Guide.Shepherd);
+      Object.assign(s.slot, {
+        1: Guide.Fool, 2: Guide.Martyr, 3: Guide.Alchemist, 4: Guide.Wanderer,
+        5: Guide.Architect, '-5': Guide.Guardian,
+      });
+      s.seen[-1] = s.seen[-2] = s.seen[-3] = true;
+    }
+    if (i === 25) {
+      me().x = 5;
+      Object.assign(s.slot, {
+        1: Guide.Guardian, 2: Guide.Weaver, 3: Guide.Wanderer, 4: Guide.Seer, 5: Guide.Martyr,
+      });
+      overrideSky(Sky.Harmony);
+    }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -247,7 +284,10 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if (i === 16 || i === 21) return;
+    if (i === 16 || i === 21 || i === 22) return;
+    if (i === 23) return roll([2, 6]);
+    if (i === 24) return roll([4, 2]);
+    if (i === 25) return roll([3, 3]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);

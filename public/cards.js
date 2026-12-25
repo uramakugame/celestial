@@ -51,7 +51,7 @@ const guides = [
     'During another player’s fall',
     'Place the Guardian on the first empty Dark landing to catch another player.',
   ],
-  ['Shepherd', 'Before or after rolling', 'Give another Guide you carry to any other player.'],
+  ['Shepherd', 'Anytime on your turn', 'Send another Guide you carry to any player. Repeat freely.'],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
   ['Fool', 'Passive', 'Ignore all Path and Celestial effects, even those that help you.'],
   [
@@ -59,7 +59,7 @@ const guides = [
     'On a Light win',
     'You may add 1 step in either direction. Stacks with Path and Celestial effects.',
   ],
-  ['Architect', 'Before or after rolling', 'Swap two revealed Paths on the same side.'],
+  ['Architect', 'Once on your turn', 'Swap two revealed Paths on one side, even after moving.'],
 ];
 const paths = [
   ['Beacon Hill', 'Add 1 to the Light die.', 'Compare dice'],
@@ -90,7 +90,7 @@ const paths = [
 const pathName = (k) => paths[k][0];
 const skies = [
   ['Radiance', 'On a Light win, you may add 1 step toward Light.'],
-  ['Harmony', 'Lost players treat matching dice as a Light win.'],
+  ['Harmony', 'Lost players win ties with Light, even at a threshold.'],
   ['Benevolence', 'Guided players may ignore their Light Path before rolling.'],
   ['Providence', 'You may reroll a Light 1 once.'],
   ['Undertow', 'On a Dark win, you must move 1 extra step toward Dark before any fall.'],
@@ -105,3 +105,14 @@ const skies = [
   ],
   ['Communion', 'Before rolling, you may give Guides to other players across any distance.'],
 ];
+// Alignment is independent of the IDs stored in the spread and saved journeys.
+const alignments = {
+  Light: [Sky.Radiance, Sky.Transcendence, Sky.Benevolence, Sky.Providence],
+  Dark: [Sky.Undertow, Sky.Eclipse, Sky.Isolation, Sky.Oppression],
+  Neutral: [Sky.Duality, Sky.Reversal, Sky.Harmony, Sky.Communion],
+};
+const skyAlignment = Object.entries(alignments).reduce((byId, [name, ids]) => {
+  for (const id of ids) byId[id] = name;
+  return byId;
+}, []);
+const alignment = (k) => skyAlignment[k] ?? 'Clear';

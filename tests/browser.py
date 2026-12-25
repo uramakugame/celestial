@@ -92,11 +92,21 @@ def exercise(page):
     for tab, count in [("Guides", 9), ("Dark Paths", 8), ("Light Paths", 8), ("Celestials", 12)]:
         page.get_by_role("tab", name=tab).click()
         assert page.locator("tbody tr").count() == count
+    assert page.locator("tbody td:first-of-type").all_text_contents() == (
+        ["Light"] * 4 + ["Dark"] * 4 + ["Neutral"] * 4
+    )
+    for card, alignment in [("Transcendence", "Light"), ("Harmony", "Neutral")]:
+        row = page.locator("tbody tr").filter(has_text=card)
+        assert row.locator("td").first.inner_text() == alignment
     click("Close")
     assert turn_layout() == initial_layout
     normal = page.evaluate("localStorage.getItem(saveKey)")
     preset("Meet on Light I")
-    state("s.phase === 'after' && !transfers().length")
+    state("s.phase === 'after' && transfers().length === 2 && transfers().every(([i]) => i>1)")
+    click("Give Guide")
+    click("Give Shepherd to Player 3")
+    state("!hand().length && s.p[2].h[0]===Guide.Shepherd && s.phase==='after'")
+    click("↶ Undo")
     assert choices() == [-1, 1]
     assert page.locator(".stage .directions").count() == 0
     click("Inspect Light I")
@@ -352,6 +362,60 @@ def exercise(page):
     use("Architect")
     page.locator("#modal .choice").first.click()
     state("s.dice.join()==='3,4' && usedGuide(8) && !canUse(8)")
+
+    # The Shepherd can relay three different Guides on the same turn.
+    preset("Shepherd · three gifts")
+    use("Shepherd")
+    click("Give Weaver to Player 2")
+    click("Take Seer")
+    page.evaluate("() => {const seq = [2,5]; die = () => seq.shift()}")
+    click("Roll dice")
+    use("Shepherd")
+    click("Give Seer to Player 3")
+    page.reload()
+    state("s.phase==='after' && s.p[2].h[0]===Guide.Seer && !slot(-1)")
+    move(-2)
+    click("Take Architect")
+    use("Architect")
+    page.locator("#modal .choice").first.click()
+    state("s.phase==='done' && usedGuide(8) && !canUse(8) && canUse(4)")
+    use("Shepherd")
+    click("Give Architect to Player 4")
+    page.reload()
+    state("""hand().join()==='4' && !slot(-1) && !slot(-2) && s.phase==='done' &&
+        s.p.slice(1).map(p=>p.h[0]).join()==='2,0,8'""")
+    click("End turn →")
+    state("s.a===1 && s.turn===2 && !usedGuide(4)")
+
+    preset("Fool + Reversal")
+    state("result()==='Dark' && !active(Sky.Reversal)")
+    click("Swap with Seer")
+    click("Leave Fool · Take Seer")
+    state("s.dice.join()==='2,6' && result()==='Light' && active(Sky.Reversal)")
+    assert "Reversal" in page.locator(".stage .sub").inner_text()
+    click("Swap with Fool")
+    click("Leave Seer · Take Fool")
+    state("s.dice.join()==='2,6' && result()==='Dark'")
+
+    preset("Seer · catch a fall")
+    page.evaluate("() => {const seq = [5,1,2,6]; die = () => seq.shift()}")
+    use("Seer")
+    move(-3)
+    click("Leave Guide")
+    click("Leave the Seer")
+    click("End turn →")
+    click("Roll dice")
+    assert choices() == [-3]
+    move(-3)
+    click("Take Seer")
+    state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
+
+    preset("Summit · Lost with Harmony")
+    assert "Harmony" in page.locator(".stage .sub").inner_text()
+    assert page.locator(".spread .face.Neutral").inner_text() == "Harmony"
+    state("s.test && !pickingSky() && !hand().length")
+    click("Confirm Light")
+    state("s.end==='Enlightenment'")
 
     # A threshold landing is separate from the next player's turn and the test.
     def rotate():

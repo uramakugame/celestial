@@ -269,12 +269,12 @@ test('Guardian catches an empty Dark fall and Martyr protects Light', () =>
     assert.equal(s.slot[2], 5);
     assert.equal(s.phase, 'done');
   }));
-test('Each threshold grants fresh Guide actions, ignores Providence and favors Guided ties', () =>
+test('Each threshold grants fresh Guide actions, allows Providence and favors Guided ties', () =>
   check(() => {
     for (const x of [-5, 5]) {
       stage({ x, celestial: 3, h: [1, 2] });
       roll([1, 6]);
-      assert.ok(!has('Providence', 0));
+      assert.ok(has('Providence', 0));
       change(1, 1);
       assert.deepEqual(s.dice, [1, 1]);
       assert.equal(result(), 'Light');
@@ -287,6 +287,74 @@ test('Each threshold grants fresh Guide actions, ignores Providence and favors G
       resolveTest();
       if (x === 5) assert.equal(here(), 4);
       else assert.equal(s.end, 'the Abyss');
+    }
+  }));
+test('Both thresholds use the full sky and resolve one test without a movement bonus', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ x, h: [Guide.Wanderer], faces: [1, 5] });
+      s.revealed = arr(12, (k) => k);
+      // Isolation suppresses Communion everywhere it applies.
+      assert.deepEqual(s.revealed.filter(active), s.revealed.filter((k) => k !== Sky.Communion));
+      roll([6, 3]);
+      assert.deepEqual(s.dice, [1, 3]); // Oppression
+      assert.equal(result(), 'Light'); // Reversal
+      assert.ok(!canUse(Guide.Wanderer));
+      change('Providence', 0);
+      assert.deepEqual(s.dice, [5, 3]);
+      assert.equal(result(), 'Dark');
+      assert.deepEqual(routes(), []);
+      resolveTest();
+      if (x === 5) assert.equal(here(), 4);
+      else assert.equal(s.end, 'the Abyss');
+    }
+  }));
+test('Harmony protects Lost threshold ties, including double ones, without changing the sky', () =>
+  check(() => {
+    for (const x of [-5, 5])
+      for (const face of [1, 4]) {
+        stage({ x, h: [], celestial: Sky.Harmony });
+        roll([face, face]);
+        assert.equal(result(), 'Light');
+        settleTie();
+        assert.equal(s.phase, 'after');
+        resolveTest();
+        assert.deepEqual(s.revealed, [Sky.Harmony]);
+        if (x === 5) assert.equal(s.end, 'Enlightenment');
+        else assert.equal(here(), -4);
+      }
+  }));
+test('Leaving and reclaiming the last Guide under Harmony changes only an unresolved tie', () =>
+  check(() => {
+    for (const face of [1, 4]) {
+      stage({ tile: Path.EchoCave, h: [Guide.Seer], celestial: Sky.Harmony });
+      roll([face, face]);
+      const original = face === 1 ? 'Quiet' : 'Celestial';
+      assert.equal(result(), original);
+      leaveGuide(Guide.Seer);
+      assert.equal(result(), 'Light');
+      assert.ok(routes().some((r) => r.x === 0));
+      pickUp();
+      assert.equal(result(), original);
+      assert.deepEqual(routes(), []);
+      assert.deepEqual(s.dice, [face, face]);
+      assert.deepEqual(s.revealed, [Sky.Harmony]);
+    }
+  }));
+test('Same-space sharing and the Shepherd can change a pending threshold tie', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ x, h: [Guide.Shepherd, Guide.Seer] });
+      s.p[1].x = x;
+      assert.deepEqual(transfers(), [[1, Guide.Shepherd], [1, Guide.Seer]]);
+      roll([3, 3]);
+      assert.equal(result(), 'Light');
+      give(2, Guide.Seer, true);
+      assert.deepEqual(s.p[2].h, [Guide.Seer]);
+      give(1, Guide.Shepherd);
+      assert.deepEqual(hand(), []);
+      assert.equal(result(), 'Dark');
+      assert.deepEqual(s.dice, [3, 3]);
     }
   }));
 test('Wanderer, Sunrise Pass and Duality stack while preserving the shortest equivalent action', () =>
@@ -378,10 +446,13 @@ test('A Light swap requires a replacement and preserves both counts', () =>
     assert.equal(s.used, null);
     roll([4, 3]);
     replaceWatcher(1);
-    assert.equal(s.slot[1], 2);
-    done('end');
-    replaceWatcher(1);
     assert.equal(s.slot[1], 1);
+    assert.deepEqual(hand(), [2, 4]);
+    assert.deepEqual(s.dice, [4, 3]);
+    done('end');
+    replaceWatcher(4);
+    assert.equal(s.slot[1], 4);
+    assert.deepEqual(hand(), [2, 1]);
     me().h = [];
     assert.ok(!canReplaceWatcher());
   }));
@@ -448,7 +519,50 @@ test('Repeated Dark swaps preserve the roll and each Guide has its own timing', 
     change(1, 1);
     assert.deepEqual(s.dice, [3, 2]);
     assert.ok(!canUse(1));
-    assert.ok(!canReplaceWatcher());
+    replaceWatcher(1);
+    assert.ok(canUse(2));
+    replaceWatcher(2);
+    assert.deepEqual(hand(), [0, 1]);
+    assert.ok(!canUse(1) && !canUse(0));
+    assert.deepEqual(s.dice, [3, 2]);
+  }));
+test('A Dark pickup can rescue a roll, then guard a different Path for the next traveler', () =>
+  check(() => {
+    stage({ x: -4, tile: Path.EchoCave, h: [], faces: [5, 1] });
+    s.slot[-4] = Guide.Seer;
+    roll([1, 4]);
+    assert.ok(!canUse(Guide.Seer));
+    pickUp();
+    change(Guide.Seer, BOTH_DICE);
+    assert.deepEqual(s.dice, [5, 1]);
+    leaveGuide(Guide.Seer);
+    assert.ok(!hand().length && slot(-4));
+    pickUp();
+    assert.ok(!canUse(Guide.Seer));
+    move(-3);
+    leaveGuide(Guide.Seer);
+    assert.equal(s.slot[-3], Guide.Seer);
+    assert.ok(!slot(-4) && !hand().length);
+    nextTurn();
+    assert.equal(here(), 0);
+    roll([1, 6]);
+    move(-3);
+    assert.equal(here(), -3);
+    assert.equal(s.phase, 'discover');
+  }));
+test('Swapping the Fool toggles Reversal on a pending roll without rolling again', () =>
+  check(() => {
+    stage({ tile: Path.EchoCave, h: [Guide.Fool], celestial: Sky.Reversal });
+    s.slot[-1] = Guide.Seer;
+    roll([2, 6]);
+    assert.equal(result(), 'Dark');
+    replaceWatcher(Guide.Fool);
+    assert.equal(result(), 'Light');
+    assert.ok(canUse(Guide.Seer));
+    replaceWatcher(Guide.Seer);
+    assert.equal(result(), 'Dark');
+    assert.deepEqual(s.dice, [2, 6]);
+    assert.deepEqual(s.rollNotes, []);
   }));
 
 test('Reveal in place, exhaust, then Quiet Skies restores all twelve', () =>
@@ -507,7 +621,24 @@ test('Transcendence grants the watching Fool while Lost without spending an abil
     assert.equal(result(), 'Dark');
     assert.equal(s.slot[-1], 6);
   }));
-test('Only the active player can offer a Guide before rolling on the same space', () =>
+test('Sunless Court blocks Light Transcendence, including a watching Fool, but not neutral Harmony', () =>
+  check(() => {
+    assert.equal(alignment(Sky.Transcendence), 'Light');
+    assert.equal(alignment(Sky.Harmony), 'Neutral');
+    for (const side of ['Light', 'Dark', 'Neutral'])
+      assert.equal(skies.filter((_, k) => alignment(k) === side).length, 4);
+    for (const watcher of [Guide.Seer, Guide.Fool]) {
+      stage({ tile: Path.SunlessCourt, h: [], celestial: Sky.Transcendence });
+      s.slot[1] = watcher;
+      s.revealed.push(Sky.Harmony);
+      roll([3, 3]);
+      assert.ok(!protectedByFool() && !active(Sky.Transcendence));
+      assert.deepEqual(companions(), []);
+      assert.ok(!canUse(Guide.Seer));
+      assert.equal(result(), 'Light');
+    }
+  }));
+test('Only the active player can give a Guide on the same space before or after rolling', () =>
   check(() => {
     for (const tile of [-1, 1, 8]) {
       stage({ tile });
@@ -533,9 +664,12 @@ test('Only the active player can offer a Guide before rolling on the same space'
       assert.equal(hand().join(), '2');
       assert.equal(s.used, null);
       roll([3, 4]);
-      assert.equal(transfers().length, 0);
+      assert.deepEqual(transfers(), [[0, 2]]);
       give(0, 2);
-      assert.equal(hand().join(), '2');
+      assert.deepEqual(hand(), []);
+      assert.deepEqual(s.p[0].h, [5, 2]);
+      assert.equal(s.phase, 'after');
+      assert.deepEqual(s.dice, [3, 4]);
     }
   }));
 test('End-of-turn sharing follows the destination and keeps the active turn open', () =>
@@ -546,7 +680,7 @@ test('End-of-turn sharing follows the destination and keeps the active turn open
     s.p[2].x = 1;
     assert.ok(transfers().some(([i]) => i === 1));
     roll([5, 2]);
-    assert.equal(transfers().length, 0);
+    assert.deepEqual(transfers(), [[2, 4], [2, 2]]);
     move(2);
     assert.equal(s.phase, 'offer');
     assert.equal(transfers().length, 0);
@@ -566,7 +700,7 @@ test('End-of-turn sharing follows the destination and keeps the active turn open
     assert.equal(s.phase, 'done');
     assert.equal(s.done, s.log[0][1]);
   }));
-test('A newly met Dark Guide can be shared once discovery is complete', () =>
+test('A newly met Dark Guide can be given away after pickup', () =>
   check(() => {
     stage({ h: [] });
     s.slot[-1] = 4;
@@ -619,12 +753,12 @@ test('Communion allows distant sharing, Isolation blocks it and Equilibrium igno
       assert.equal(transfers().length, 0);
     }
   }));
-test('A full recipient cannot receive, trade or have a Guide taken in either sharing window', () =>
+test('A full recipient cannot receive, trade or have a Guide taken in any sharing window', () =>
   check(() => {
     stage({ tile: 8, h: [4, 1] });
     s.p[1].h = [0, 7];
     s.p[1].x = here();
-    for (const phase of ['before', 'done']) {
+    for (const phase of ['before', 'after', 'discover', 'done']) {
       s.phase = phase;
       assert.equal(transfers().length, 0);
       assert.ok(!transfers(true).some(([i]) => i === 1));
@@ -675,19 +809,87 @@ test('The Shepherd ability only sends another carried Guide, before or after rol
       give(1, 0, true);
       assert.equal(hand().join(), '4');
       assert.equal(s.p[1].h.join(), '5,0');
-      assert.ok(usedGuide(4));
+      assert.ok(usedGuide(Guide.Shepherd));
+      assert.ok(!canUse(4)); // Only the Shepherd remains.
     }
   }));
-test('Transcendence lets a watching Shepherd send a carried Guide and leaves the watcher in place', () =>
+test('The Shepherd sends three Guides in one turn, across two Dark pickups and a save', () =>
   check(() => {
-    stage({ tile: 1, h: [2], celestial: 10 });
-    s.slot[-1] = 4;
-    give(1, 2, true);
-    assert.equal(hand().length, 0);
-    assert.equal(s.slot[-1], 4);
-    assert.equal(s.p[1].h.join(), '5,2');
+    const { Shepherd, Guardian, Seer, Alchemist, Fool, Martyr, Architect, Wanderer, Weaver } = Guide;
+    stage({ x: -2, tile: Path.EchoCave, h: [Shepherd, Guardian] });
+    s.map[-1] = Path.MercysWell;
+    s.slot = { '-2': Seer, '-1': Alchemist, 1: Fool, 2: Architect, 3: Wanderer, 4: Weaver };
+
+    give(1, Guardian, true);
+    pickUp();
+    assert.deepEqual(hand(), [Shepherd, Seer]);
+    assert.ok(!transfers(true).some(([i, g]) => i === 1 || g === Shepherd));
+    roll([5, 1]);
+    give(2, Seer, true);
+    s = decodeSave(JSON.stringify(s)); // Repeated invocations cannot duplicate a spent Guide ID.
+    move(-1);
+    discover(s.a);
+    assert.ok(canUse(Shepherd));
+    give(3, Alchemist, true);
+    assert.equal(s.phase, 'done');
+    assert.deepEqual(s.p.map((p) => p.h), [[Shepherd], [Martyr, Guardian], [Seer], [Alchemist]]);
+    assert.ok(!slot(-2) && !slot(-1));
+    assert.ok(!canUse(Shepherd));
+    assert.deepEqual(decodeSave(JSON.stringify(s)).p, s.p);
   }));
-test('The Hermitage prevents receiving, and the Shepherd can give once across locations', () =>
+test('A full hand can give during discovery, then send the newly found Guide', () =>
+  check(() => {
+    for (const shepherd of [false, true]) {
+      stage({ tile: Path.EchoCave, h: [Guide.Shepherd, Guide.Weaver] });
+      s.slot[-2] = Guide.Seer;
+      if (!shepherd) s.p[1].x = -2;
+      roll([1, 5]);
+      move(-2);
+      assert.equal(s.phase, 'discover');
+      give(1, Guide.Weaver, shepherd);
+      assert.deepEqual(hand(), [Guide.Shepherd]);
+      discover(s.a);
+      assert.deepEqual(hand(), [Guide.Shepherd, Guide.Seer]);
+      give(2, Guide.Seer, true);
+      assert.deepEqual(s.p[2].h, [Guide.Seer]);
+      assert.ok(!slot(-2));
+    }
+  }));
+test('Isolation follows the Shepherd out of Equilibrium and falls silent on returning', () =>
+  check(() => {
+    stage({ h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Isolation });
+    s.map[-1] = Path.EchoCave;
+    s.slot[-1] = Guide.Weaver;
+    roll([1, 4]);
+    assert.ok(canUse(Guide.Shepherd));
+    move(-1);
+    assert.equal(s.phase, 'discover');
+    give(1, Guide.Seer, true);
+    assert.deepEqual(hand(), [Guide.Shepherd, Guide.Seer]);
+    discover(-1);
+    assert.ok(!canUse(Guide.Shepherd));
+    begin();
+    assert.ok(!canUse(Guide.Shepherd));
+    roll([4, 1]);
+    assert.ok(!canUse(Guide.Shepherd));
+    move(0);
+    give(1, Guide.Seer, true);
+    assert.deepEqual(hand(), [Guide.Shepherd]);
+    assert.deepEqual(s.p[1].h, [Guide.Martyr, Guide.Seer]);
+  }));
+test('Transcendence lets a watching Shepherd send both companions and stay in place', () =>
+  check(() => {
+    stage({ tile: Path.EchoCave, h: [Guide.Weaver, Guide.Alchemist], celestial: Sky.Transcendence });
+    s.slot[-1] = Guide.Shepherd;
+    give(1, Guide.Weaver, true);
+    roll([4, 1]);
+    give(2, Guide.Alchemist, true);
+    assert.equal(hand().length, 0);
+    assert.equal(s.slot[-1], Guide.Shepherd);
+    assert.deepEqual(s.p[1].h, [Guide.Martyr, Guide.Weaver]);
+    assert.deepEqual(s.p[2].h, [Guide.Alchemist]);
+  }));
+test('The Hermitage prevents receiving, but the Shepherd can still give across locations', () =>
   check(() => {
     stage({ tile: 12, h: [4, 0] });
     s.p[1].x = here();
@@ -845,7 +1047,11 @@ test('Architect can swap once before or after the roll, including through Transc
   check(() => {
     for (const borrowed of [true, false])
       for (const after of [true, false]) {
-        stage({ x: 1, tile: Path.SunlessCourt, h: borrowed ? [] : [Guide.Architect], celestial: Sky.Transcendence });
+        stage({
+          tile: Path.NarrowGate,
+          h: borrowed ? [] : [Guide.Architect],
+          celestial: Sky.Transcendence,
+        });
         if (borrowed) s.slot[1] = Guide.Architect;
         assert.ok(!canUse(Guide.Architect));
         s.seen[-3] = s.seen[-2] = true;
@@ -861,6 +1067,10 @@ test('Architect can swap once before or after the roll, including through Transc
         assert.deepEqual([at(-2), at(-3)], cards);
         assert.equal(here(), 1);
         if (borrowed) assert.equal(s.slot[1], Guide.Architect);
+        s.slot[2] = Guide.Seer;
+        move(2);
+        assert.equal(s.phase, 'done');
+        assert.ok(usedGuide(Guide.Architect) && !canUse(Guide.Architect));
       }
     stage({ tile: Path.TempleOfSilence, h: [Guide.Architect] });
     s.seen[-3] = s.seen[-2] = true;
@@ -903,6 +1113,29 @@ test('The Architect can change a pending move but cannot undo a declared vow or 
     assert.equal(path(), Path.ShrineOfVows);
     assert.ok(!needsVow() && canUse(Guide.Weaver));
   }));
+test('An Architect received or borrowed after moving can act once without replaying the move', () =>
+  check(() => {
+    for (const borrow of [true, false]) {
+      stage({ h: [], tile: Path.EchoCave, celestial: borrow ? Sky.Transcendence : -1 });
+      s.map[-2] = Path.BeaconHill;
+      s.seen[-1] = true;
+      s.slot[-2] = Guide.Architect;
+      roll([2, 4]);
+      move(-2);
+      discover(borrow ? -1 : s.a);
+      assert.ok(canUse(Guide.Architect));
+      swap(-2, -1);
+      assert.deepEqual([at(-1), at(-2)], [Path.BeaconHill, Path.EchoCave]);
+      assert.equal(here(), -2);
+      assert.equal(s.phase, 'done');
+      assert.deepEqual(s.dice, [2, 4]);
+      assert.equal(slot(-2), borrow);
+      assert.ok(!canUse(Guide.Architect));
+      swap(-2, -1);
+      assert.equal(at(-1), Path.BeaconHill);
+      assert.deepEqual(diceActions(), []);
+    }
+  }));
 test('Both thresholds allow the Architect and dice Guides independently, including a watcher', () =>
   check(() => {
     for (const x of [5, -5])
@@ -913,8 +1146,8 @@ test('Both thresholds allow the Architect and dice Guides independently, includi
           s.slot[x] = watcher;
           s.seen[1] = s.seen[2] = true;
           assert.ok(!companions().includes(watcher));
-          s.revealed = arr(12, (i) => i);
-          assert.deepEqual(s.revealed.filter(active), [Sky.Transcendence]);
+          s.revealed = [Sky.Radiance, Sky.Undertow, Sky.Duality, Sky.Transcendence];
+          assert.deepEqual(s.revealed.filter(active), s.revealed);
           assert.ok(canUse(Guide.Architect));
           assert.equal(transfers().length, 0);
           const before = [at(1), at(2)];
@@ -989,7 +1222,7 @@ test('The Shepherd can send a companion and reclaim a waiting Guide without taki
     pickUp();
     assert.deepEqual(hand(), [4, 1]);
     assert.equal(slot(-1), false);
-    assert.ok(!canUse(4));
+    assert.ok(canUse(4));
     stage({ tile: 9, h: [4] });
     s.slot[1] = 2;
     pickUp();
@@ -1109,7 +1342,7 @@ test('Every practice deal has nine unique Guides and eight unique Paths for all 
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 22; i++) {
+      for (let i = 0; i < 26; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);
