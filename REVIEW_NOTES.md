@@ -25,13 +25,13 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
 | 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
 | 15 · Falls | The log counts a long fall only if an empty gap extends the completed move. A rescue at the intended landing or extra steps alone do not count. | Compare accepting and declining a rescue, then Undo. |
-| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.1 the tests cover 27 presets for each player count. |
+| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.2 the tests cover 28 presets for each player count. |
 
 ## Rule decisions
 
 - Updated in 0.9.0. Giving stays available before, during and after threshold tests. Celestials apply as usual, including Isolation and Harmony.
 - The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hermitage on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
-- The Alchemist keeps the 0.7.7 rule. Flip only the higher visible face. Matching faces stay in balance. This supersedes the review’s earlier suggestion to keep the guaranteed result for another session.
+- Updated in 0.9.2. The Alchemist normally flips only the higher visible face. While Harmony is active, flip both dice together, even on doubles. A Guided player with this combination can secure Light on any threshold roll. A Lost player borrowing the Alchemist through Transcendence still loses ties.
 
 ## Implementation and limits
 

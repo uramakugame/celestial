@@ -72,7 +72,7 @@ test('Light 1, Echo Cave, and Weaver have independent limits, including identica
     roll([1, 2]);
     assert.ok(has('Providence', 0) && has('Echo Cave', 1));
   }));
-test('Harmony pairs optional rerolls once per source and leaves the Alchemist flip alone', () =>
+test('Harmony pairs optional rerolls and flips both faces once without consuming a reroll', () =>
   check(() => {
     stage({
       tile: Path.EchoCave,
@@ -83,9 +83,8 @@ test('Harmony pairs optional rerolls once per source and leaves the Alchemist fl
     s.revealed.push(Sky.Providence, Sky.Oppression);
     roll([1, 5]);
     const targets = (k) => diceActions().filter((a) => a.source === k).map((a) => a.index);
-    for (const source of [Guide.Weaver, 'Echo Cave', 'Providence'])
+    for (const source of [Guide.Weaver, Guide.Alchemist, 'Echo Cave', 'Providence'])
       assert.deepEqual(targets(source), [BOTH_DICE]);
-    assert.deepEqual(targets(Guide.Alchemist), [1]);
     change(Guide.Weaver, BOTH_DICE);
     assert.deepEqual(s.dice, [1, 5]);
     assert.match(s.rollNotes[0], /same pair/);
@@ -94,12 +93,45 @@ test('Harmony pairs optional rerolls once per source and leaves the Alchemist fl
     assert.deepEqual(s.dice, [1, 3]);
     change('Providence', BOTH_DICE);
     assert.deepEqual(s.dice, [6, 2]); // An optional 6 does not restart Oppression.
-    assert.deepEqual(targets(Guide.Alchemist), [0]);
-    change(Guide.Alchemist, 0);
-    assert.deepEqual(s.dice, [1, 2]);
+    assert.deepEqual(targets(Guide.Alchemist), [BOTH_DICE]);
+    change(Guide.Alchemist, BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 5]);
     assert.deepEqual(diceActions(), []);
     assert.deepEqual(s.rerolled, ['path:1', 'sky:3']);
     assert.deepEqual(s.usedGuides, [Guide.Weaver, Guide.Alchemist]);
+  }));
+test('The Alchemist under Harmony can turn a reveal into Quiet Skies or vice versa', () =>
+  check(() => {
+    for (const face of [6, 1]) {
+      stage({ tile: Path.SunrisePass, h: [Guide.Alchemist], celestial: Sky.Harmony });
+      roll([face, face]);
+      assert.equal(result(), face === 6 ? 'Celestial' : 'Quiet');
+      assert.ok(canUse(Guide.Alchemist));
+      change(Guide.Alchemist, BOTH_DICE);
+      const flipped = 7 - face;
+      assert.deepEqual(s.dice, [flipped, flipped]);
+      if (face === 6) assert.deepEqual(s.rollNotes, ['Alchemist + Harmony · Both 6 / 6 → 1 / 1']);
+      assert.ok(!canUse(Guide.Alchemist));
+      assert.deepEqual(s.revealed, [Sky.Harmony]); // No sky change before the result is accepted.
+      assert.equal(result(), face === 6 ? 'Quiet' : 'Celestial');
+      settleTie();
+      assert.equal(s.phase, face === 6 ? 'done' : 'spread');
+      assert.deepEqual(s.revealed, face === 6 ? [] : [Sky.Harmony]);
+    }
+  }));
+test('Equilibrium and the Fool keep the Alchemist limited to the higher die under Harmony', () =>
+  check(() => {
+    for (const tile of [-1, Path.EchoCave]) {
+      const h = tile < 0 ? [Guide.Alchemist] : [Guide.Alchemist, Guide.Fool];
+      stage({ tile, h, celestial: Sky.Harmony });
+      roll([6, 6]);
+      assert.ok(!canUse(Guide.Alchemist));
+      roll([2, 5]);
+      change(Guide.Alchemist, BOTH_DICE);
+      assert.deepEqual(s.dice, [2, 5]);
+      change(Guide.Alchemist, 1);
+      assert.deepEqual(s.dice, [2, 2]);
+    }
   }));
 test('The Crossroads and Seer each roll exactly one pair under Harmony', () =>
   check(() => {
@@ -296,7 +328,7 @@ test('The Alchemist checks current faces after rerolls, before modifiers and eve
     assert.equal(s.slot[-1], 1);
     assert.equal(hand().length, 0);
   }));
-test('Optimal Alchemist play wins 30 of 36 rolls at either threshold', () =>
+test('Without Harmony, optimal Alchemist play wins 30 of 36 rolls at either threshold', () =>
   check(() => {
     for (const x of [-5, 5]) {
       stage({ x, h: [1] });
@@ -310,6 +342,37 @@ test('Optimal Alchemist play wins 30 of 36 rolls at either threshold', () =>
         }
       assert.equal(wins, 30);
     }
+  }));
+test('Harmony lets a Guided Alchemist secure Light on all 36 rolls at either threshold', () =>
+  check(() => {
+    for (const x of [-5, 5]) {
+      stage({ x, h: [Guide.Alchemist], celestial: Sky.Harmony });
+      for (let light = 1; light <= 6; light++)
+        for (let dark = 1; dark <= 6; dark++) {
+          begin();
+          roll([light, dark]);
+          assert.ok(has(Guide.Alchemist, BOTH_DICE));
+          change(Guide.Alchemist, light > dark ? 0 : 1);
+          assert.ok(!usedGuide(Guide.Alchemist));
+          if (light <= dark) {
+            change(Guide.Alchemist, BOTH_DICE);
+            assert.deepEqual(s.dice, [7 - light, 7 - dark]);
+          }
+          assert.equal(result(), 'Light');
+        }
+    }
+  }));
+test('Borrowing the Alchemist through Transcendence flips both dice but leaves a Lost tie Dark', () =>
+  check(() => {
+    stage({ x: 5, h: [], celestial: Sky.Transcendence });
+    s.revealed.push(Sky.Harmony);
+    s.slot[5] = Guide.Alchemist;
+    roll([6, 6]);
+    change(Guide.Alchemist, BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 1]);
+    assert.equal(result(), 'Dark');
+    assert.equal(hand().length, 0);
+    assert.equal(s.slot[5], Guide.Alchemist);
   }));
 test('A Light 6 created by the Weaver is not an initial 6', () =>
   check(() => {
@@ -1464,7 +1527,7 @@ test('Every practice deal has nine unique Guides and eight unique Paths for all 
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 27; i++) {
+      for (let i = 0; i < 28; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);

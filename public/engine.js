@@ -200,18 +200,19 @@ function die() {
 }
 
 const BOTH_DICE = 2;
-// Resolve the target before displaying a choice. Harmony changes which dice
-// are rolled, never the source, its trigger or its use limit.
-function rerollAction(source, index) {
+const oppositeFace = (face) => 7 - face;
+// Resolve the target before displaying a choice. Harmony pairs flips and
+// rerolls without changing which card is used or how often it can act.
+function diceAction(source, index) {
   return index !== BOTH_DICE && active(Sky.Harmony)
     ? { source, index: BOTH_DICE, harmony: true }
     : { source, index };
 }
 function applyDiceAction({ source, index, harmony }, old, nextFace = die) {
-  const faces = old.slice();
-  if (source === Guide.Alchemist) faces[index] = 7 - old[index];
-  else if (index === BOTH_DICE) [faces[0], faces[1]] = [nextFace(), nextFace()];
-  else faces[index] = nextFace();
+  const faces = old.map((face, i) => {
+    if (index !== BOTH_DICE && index !== i) return face;
+    return source === Guide.Alchemist ? oppositeFace(face) : nextFace();
+  });
   const show = (d) => (index === BOTH_DICE ? d.join(' / ') : String(d[index]));
   const note =
     show(old) === show(faces) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
@@ -229,7 +230,7 @@ function pair(dice) {
   let faces = [light, dark];
   function rerollSix(source) {
     if (faces[0] !== 6) return;
-    faces = applyDiceAction(rerollAction(source, 0), faces, () => rerolls.shift() ?? die());
+    faces = applyDiceAction(diceAction(source, 0), faces, () => rerolls.shift() ?? die());
   }
   // Each card checks the face left by the previous card, exactly once.
   if (path() === Path.NarrowGate) rerollSix(pathName(Path.NarrowGate));
@@ -278,15 +279,18 @@ function diceActions() {
   const a = [];
   // The Alchemist compares the visible faces before bonuses or Reversal.
   const [light, dark] = s.dice;
-  if (light !== dark && permit(Guide.Alchemist))
-    a.push({ source: Guide.Alchemist, index: light > dark ? 0 : 1 });
+  if (permit(Guide.Alchemist)) {
+    const flip = diceAction(Guide.Alchemist, light > dark ? 0 : 1);
+    // A single flip needs a higher die. A paired flip preserves doubles.
+    if (light !== dark || flip.index === BOTH_DICE) a.push(flip);
+  }
   if (permit(Guide.Weaver)) {
-    const weaver = rerollAction(Guide.Weaver, 0);
+    const weaver = diceAction(Guide.Weaver, 0);
     a.push(weaver);
     if (weaver.index !== BOTH_DICE) a.push({ source: Guide.Weaver, index: 1 });
   }
   function optional(source, index) {
-    if (!alreadyRerolled(source)) a.push(rerollAction(source, index));
+    if (!alreadyRerolled(source)) a.push(diceAction(source, index));
   }
   if (path() === Path.EchoCave) optional(pathName(Path.EchoCave), 1);
   if (path() === Path.Crossroads && !hand().length) optional(pathName(Path.Crossroads), BOTH_DICE);

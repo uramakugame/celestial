@@ -416,14 +416,17 @@ def exercise(page):
     page.evaluate("() => {const seq = [1,4,3,2,4,1]; die = () => seq.shift()}")
     for die in ["Light die, showing 1", "Dark die, showing 5"]:
         click("Change " + die)
+        assert page.locator("dialog .choice").filter(has_text="Flip").all_text_contents() == [
+            "Flip both · Light 1 → 6 · Dark 5 → 2",
+        ]
         assert page.locator("dialog .choice").filter(has_text="reroll").all_text_contents() == [
             "Weaver · reroll both", "Echo Cave · reroll both", "Providence · reroll both",
         ]
         click("Close")
     use("Alchemist")
-    click("Flip Dark · 5 → 2")
-    check_cast("Dark")
-    state("s.dice.join()==='1,2'")
+    click("Flip both · Light 1 → 6 · Dark 5 → 2")
+    check_cast("Light", "Dark")
+    state("s.dice.join()==='6,2' && !canUse(Guide.Alchemist) && !providenceReady()")
     click("↶ Undo")
     page.locator(".sky.ready").click()
     click("Providence · reroll both")
@@ -437,6 +440,27 @@ def exercise(page):
     click("Weaver · reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
+    preset("Harmony · double sixes")
+    state("pickingSky() && canUse(Guide.Alchemist)")
+    click("Change Light die, showing 6")
+    click("Flip both · Light 6 → 1 · Dark 6 → 1")
+    check_cast("Light", "Dark")
+    state("s.dice.join()==='1,1' && !pickingSky() && !canUse(Guide.Alchemist)")
+    assert page.locator(".roll-note").inner_text() == "Alchemist + Harmony · Both 6 / 6 → 1 / 1"
+    click("Clear the sky")
+    state("s.phase==='done' && !s.revealed.length")
+    click("↶ Undo")
+    click("↶ Undo")
+    state("pickingSky() && canUse(Guide.Alchemist)")
+    click("Playtest")
+    page.select_option("#ld", "1")
+    page.select_option("#dd", "1")
+    click("Replace dice")
+    use("Alchemist")
+    click("Flip both · Light 1 → 6 · Dark 1 → 6")
+    state("pickingSky() && s.dice.join()==='6,6'")
+    page.locator(".spread .back").first.click()
+    state("s.phase==='done' && s.revealed.length===2 && s.revealed.includes(Sky.Harmony)")
     page.emulate_media(reduced_motion="reduce")
     preset("Harmony · stacked sixes")
     state("s.dice.join()==='3,5' && s.rollNotes.length===2")

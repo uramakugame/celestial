@@ -55,6 +55,7 @@ function lab() {
           'Seer · catch a fall',
           'Harmony · optional rerolls',
           'Harmony · stacked sixes',
+          'Harmony · double sixes',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -280,6 +281,13 @@ function preset(i) {
       s.revealed = [Sky.Oppression, Sky.Harmony];
       s.sky = Sky.Harmony;
     }
+    if (i === 27) {
+      me().x = -2;
+      giveTo(0, Guide.Alchemist);
+      giveTo(1, Guide.Shepherd);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
+      overrideSky(Sky.Harmony);
+    }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -297,6 +305,7 @@ function preset(i) {
     if (i === 24) return roll([4, 2]);
     if (i === 25) return roll([1, 5]);
     if (i === 26) return roll([6, 4, 6, 2, 3, 5]);
+    if (i === 27) return roll([6, 6]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);

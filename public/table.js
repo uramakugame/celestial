@@ -423,8 +423,10 @@ function act(label, fn, cls = '', castIndex = null) {
   return button(label, () => changeState(fn, castIndex), cls);
 }
 function guideEffect(k, owner) {
-  if (k === Guide.Weaver && owner === s.a && active(Sky.Harmony))
-    return 'Harmony · Reroll both dice once.';
+  if (owner === s.a && active(Sky.Harmony)) {
+    if (k === Guide.Weaver) return 'Harmony · Reroll both dice once.';
+    if (k === Guide.Alchemist) return 'Harmony · Flip both dice, even doubles.';
+  }
   return guides[k][2];
 }
 function use(k, owner = s.a) {
@@ -464,10 +466,15 @@ function use(k, owner = s.a) {
   }
 }
 function dieLabel({ source, index }) {
+  if (source === Guide.Alchemist && index === BOTH_DICE) {
+    const [light, dark] = s.dice;
+    return 'Flip both · Light ' + light + ' → ' + oppositeFace(light) +
+      ' · Dark ' + dark + ' → ' + oppositeFace(dark);
+  }
   if (index === BOTH_DICE)
     return (typeof source === 'number' ? gname(source) : source) + ' · reroll both';
   const n = s.dice[index], name = ['Light', 'Dark'][index];
-  if (source === Guide.Alchemist) return 'Flip ' + name + ' · ' + n + ' → ' + (7 - n);
+  if (source === Guide.Alchemist) return 'Flip ' + name + ' · ' + n + ' → ' + oppositeFace(n);
   if (source === Guide.Weaver) return 'Reroll ' + name + ' · ' + n;
   return source + ' · reroll ' + name;
 }
@@ -483,7 +490,7 @@ function dieMenu(index) {
   choose(
     (index ? 'Dark' : 'Light') + ' die',
     available.some((a) => a.harmony)
-      ? 'Harmony rerolls both dice together. A flip still changes one die.'
+      ? 'Harmony · Rerolls and flips affect both dice.'
       : 'Choose one effect. A reroll can land on the same face.',
     chooseDie(available),
   );
@@ -582,7 +589,7 @@ function guideReason(k, owner) {
     return s.declared === null
       ? 'Declare one Guide at the ' + pathName(13) + ' before rolling.'
       : 'Only your declared Guide can act at the ' + pathName(13) + '.';
-  if (k === 1 && s.phase === 'after' && s.dice[0] === s.dice[1])
+  if (k === Guide.Alchemist && s.phase === 'after' && s.dice[0] === s.dice[1] && !active(Sky.Harmony))
     return 'The dice match. The Alchemist leaves them in balance.';
   if (k === Guide.Shepherd) {
     if (active(Sky.Isolation)) return 'Isolation prevents sharing.';

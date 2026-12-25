@@ -90,7 +90,7 @@ const paths = [
 const pathName = (k) => paths[k][0];
 const skies = [
   ['Radiance', 'On a Light win, you may add 1 step toward Light.'],
-  ['Harmony', 'Whenever one die is rerolled, reroll both dice together.'],
+  ['Harmony', 'Rerolls and flips affect both dice. The Alchemist can flip doubles.'],
   ['Benevolence', 'Guided players may ignore their Light Path before rolling.'],
   ['Providence', 'You may reroll a Light 1 once.'],
   ['Undertow', 'On a Dark win, you must move 1 extra step toward Dark before any fall.'],
