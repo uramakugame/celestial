@@ -2,12 +2,14 @@
 // belongs to this tab and never writes to the saved journey.
 const saveKey = 'celestial-playtest-0.7';
 const practiceKey = saveKey + '-practice';
+const saveSchema = 2;
 let practice = null;
 let recovery = false;
 
 function decodeSave(raw) {
   const state = JSON.parse(raw);
-  if (!state || (state.schema != null && state.schema !== 1)) throw Error('Unknown save');
+  if (!state || (state.schema != null && ![1, saveSchema].includes(state.schema)))
+    throw Error('Unknown save');
   const { p, a, slot, seen, known, map, phase, stats, spread, revealed, dice } = state;
   const ids = (xs, size) =>
     Array.isArray(xs) &&
@@ -94,13 +96,22 @@ function decodeSave(raw) {
   state.declared ??= null;
   state.used ??= null;
   if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
+  // A move from Equilibrium chosen under the old sky exemption may now
+  // have a different winner, rescue point or eligible Guide. Keep the roll.
+  const oldCenterMove =
+    state.schema !== saveSchema && state.origin === 0 &&
+    (phase === 'offer' || phase === 'catch') &&
+    !p[a].h.includes(Guide.Fool) && !state.shieldedLegacy &&
+    (revealed.includes(Sky.Reversal) ||
+      (phase === 'catch' && revealed.includes(Sky.Undertow)) ||
+      (phase === 'offer' && !p[a].h.length && revealed.includes(Sky.Isolation)));
   // Older saves could spend Duality partway through a fall or Wanderer on a Dark win.
   // Keep a legal Duality move if the shorter route had a safe landing.
   const extendedFall =
     state.catchAt < -1 &&
     slot[state.catchAt + 1] == null &&
     state.pending?.effects?.includes(skyname(Sky.Duality));
-  if (phase === 'catch' && (state.pending?.w || extendedFall)) {
+  if (oldCenterMove || (phase === 'catch' && (state.pending?.w || extendedFall))) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }
@@ -123,7 +134,7 @@ function saveGame() {
   if (!practice && recovery) return 'Unsaved · Recovery';
   try {
     const store = practice ? sessionStorage : localStorage;
-    store.setItem(practice ? practiceKey : saveKey, JSON.stringify({ ...s, schema: 1 }));
+    store.setItem(practice ? practiceKey : saveKey, JSON.stringify({ ...s, schema: saveSchema }));
     return practice ? 'Practice' : 'Saved locally';
   } catch {
     return 'Session only';

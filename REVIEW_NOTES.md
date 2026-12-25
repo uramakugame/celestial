@@ -25,7 +25,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
 | 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
 | 15 · Falls | The log counts a long fall only if an empty gap extends the completed move. A rescue at the intended landing or extra steps alone do not count. | Compare accepting and declining a rescue, then Undo. |
-| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.2 the tests cover 28 presets for each player count. |
+| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.3 the tests cover 30 presets for each player count. |
 
 ## Rule decisions
 

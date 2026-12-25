@@ -47,12 +47,14 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Harmony · optional rerolls** starts on Echo Cave with Light 1 and Dark 5. Tap either die to see the Weaver, Echo Cave and Providence. Each rerolls both dice. The Alchemist can flip the pair to Light 6 and Dark 2.
 - **Harmony · stacked sixes** starts at the Narrow Gate. The Gate rerolls 6 / 4 to 6 / 2. Light is still 6, so Oppression rerolls both dice again to 3 / 5.
 - **Harmony · double sixes** lets you choose a Celestial or flip both dice with the Alchemist for Quiet Skies. Try replacing the dice with double ones to reverse the choice.
+- **Equilibrium · Undertow** starts Lost with double fives. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark IV.
+- **Transcendence · Mercy’s Well** starts Lost at Dark I with double threes. Take the Wanderer to reveal a Celestial, or leave it watching Dark I and use its extra step to reach Light I. Picking it up and putting it back lets you compare the choices on the same roll.
 
 ## Rules at a glance
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-Manage companions before rolling, while the dice are showing and after arriving, until **End turn**. Only the active player can give, and only to a willing player with room on the same space. Communion extends ordinary gifts across any distance before rolling. Isolation blocks gifts and the Martyr. Equilibrium suspends the sky while you stand there.
+Manage companions before rolling, while the dice are showing and after arriving, until **End turn**. Only the active player can give, and only to a willing player with room on the same space. Communion extends ordinary gifts across any distance before rolling. Isolation blocks gifts and the Martyr. Celestials apply at Equilibrium from the opening reveal. Entering Equilibrium still requires no Guide.
 
 The Shepherd can send another Guide you carry across any distance as often as you like. You can even send one to free a slot while discovering a Dark Guide. The Shepherd itself can be given through ordinary sharing. A Dark Guide can be picked up, left behind, or swapped. A Light watcher always needs a replacement.
 

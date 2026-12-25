@@ -33,7 +33,7 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
     for (let tile = -1; tile < 16; tile++)
       for (let celestial = -1; celestial < 12; celestial++) {
         stage({ tile, celestial });
-        const paired = celestial === Sky.Harmony && tile >= 0;
+        const paired = celestial === Sky.Harmony;
         const weaver = ![Path.ShrineOfVows, Path.TempleOfSilence].includes(tile);
         for (let light = 1; light <= 6; light++)
           for (let dark = 1; dark <= 6; dark++) {
@@ -42,7 +42,7 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
             keep([light, dark]);
             assert.equal(
               has('Providence', 0),
-              celestial === 3 && tile >= 0 && tile !== 14 && light === 1,
+              celestial === Sky.Providence && tile !== Path.SunlessCourt && light === 1,
             );
             assert.equal(has('Echo Cave', paired ? BOTH_DICE : 1), tile === 1 && celestial !== 5);
             assert.equal(has(Guide.Weaver, BOTH_DICE), weaver && paired);
@@ -119,11 +119,10 @@ test('The Alchemist under Harmony can turn a reveal into Quiet Skies or vice ver
       assert.deepEqual(s.revealed, face === 6 ? [] : [Sky.Harmony]);
     }
   }));
-test('Equilibrium and the Fool keep the Alchemist limited to the higher die under Harmony', () =>
+test('The Fool keeps the Alchemist limited to the higher die at Equilibrium and on Paths', () =>
   check(() => {
     for (const tile of [-1, Path.EchoCave]) {
-      const h = tile < 0 ? [Guide.Alchemist] : [Guide.Alchemist, Guide.Fool];
-      stage({ tile, h, celestial: Sky.Harmony });
+      stage({ tile, h: [Guide.Alchemist, Guide.Fool], celestial: Sky.Harmony });
       roll([6, 6]);
       assert.ok(!canUse(Guide.Alchemist));
       roll([2, 5]);
@@ -148,11 +147,10 @@ test('The Crossroads and Seer each roll exactly one pair under Harmony', () =>
     assert.deepEqual(diceActions(), []);
     assert.equal(s.rollNotes.length, 2);
   }));
-test('Equilibrium and the Fool suppress both automatic and optional Harmony effects', () =>
+test('The Fool suppresses automatic and optional Harmony effects at Equilibrium and on Paths', () =>
   check(() => {
     for (const tile of [-1, Path.NarrowGate]) {
-      const h = tile < 0 ? [Guide.Weaver] : [Guide.Fool, Guide.Weaver];
-      stage({ tile, h, celestial: Sky.Harmony, faces: [3] });
+      stage({ tile, h: [Guide.Fool, Guide.Weaver], celestial: Sky.Harmony, faces: [3] });
       s.revealed.push(Sky.Oppression);
       roll([6, 5]);
       assert.deepEqual(s.dice, [6, 5]);
@@ -547,7 +545,32 @@ test('Wanderer can descend by choice on Light wins but never adds a step on Dark
     assert.ok(usedGuide(Guide.Wanderer));
     assert.equal(s.stats.falls, 0);
   }));
-test('A watching Wanderer does not change a forced descent or a Lost tie', () =>
+test('At Mercy’s Well a Lost player can borrow the Wanderer on a tie and leave a safety net', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two']);
+    preset(29);
+    assert.equal(result(), 'Light');
+    assert.ok(canUse(Guide.Wanderer));
+    pickUp();
+    assert.equal(result(), 'Celestial');
+    assert.deepEqual(routes(), []);
+    leaveGuide(Guide.Wanderer);
+    assert.equal(result(), 'Light');
+    resetSpread();
+    assert.ok(!routes().some((r) => r.x === 1));
+    resetSpread(Sky.Transcendence);
+    move(1, true, 2);
+    assert.equal(here(), 1);
+    assert.deepEqual(hand(), []);
+    assert.equal(s.slot[-1], Guide.Wanderer);
+    nextTurn();
+    roll([1, 4]);
+    move(-1);
+    assert.equal(s.phase, 'discover');
+    assert.equal(here(), -1);
+  }));
+test('A watching Wanderer does not change a forced descent or an ordinary Lost tie', () =>
   check(() => {
     stage({ tile: Path.GlassRidge, x: 4, h: [], celestial: Sky.Transcendence });
     s.slot[4] = Guide.Wanderer;
@@ -578,22 +601,65 @@ test('Nine unique Guides stay in play after a full-hand swap and catch', () =>
     assert.equal(target(-1, 1), -1);
     assert.equal(new Set([...s.p.flatMap((p) => p.h), ...Object.values(s.slot)]).size, 9);
   }));
-test('Equilibrium suspends every sky without clearing it or preventing Guided ties', () =>
+test('Every opening Celestial is active at Equilibrium while Path-only abilities need a Path', () =>
   check(() => {
     for (let celestial = 0; celestial < 12; celestial++) {
-      stage({ celestial });
-      assert.ok(!active(celestial));
-      roll([6, 4]);
-      assert.equal(result(), 'Light');
-      assert.equal(routes().length, 2);
+      fresh(['A', 'B', 'C', 'D']);
+      if (hand().includes(Guide.Fool)) s.a = 1;
+      reveal(s.spread.indexOf(celestial));
+      assert.equal(here(), 0);
+      assert.ok(active(celestial));
+      assert.equal(path(), -1);
+      assert.ok(!canIgnorePath());
+      assert.deepEqual(companions(), hand());
       roll([2, 2]);
       assert.equal(result(), 'Celestial');
       assert.equal(s.sky, celestial);
-      me().x = -1;
-      s.map[-1] = 1;
-      begin();
-      assert.ok(active(celestial));
     }
+  }));
+test('At Equilibrium Harmony pairs Oppression, Providence and the Alchemist flip to Quiet Skies', () =>
+  check(() => {
+    stage({ h: [Guide.Alchemist], celestial: Sky.Harmony, faces: [1, 5, 6, 6] });
+    s.revealed.push(Sky.Oppression, Sky.Providence);
+    roll([6, 3]);
+    assert.deepEqual(s.dice, [1, 5]);
+    change('Providence', BOTH_DICE);
+    assert.deepEqual(s.dice, [6, 6]);
+    change(Guide.Alchemist, BOTH_DICE);
+    assert.deepEqual(s.dice, [1, 1]);
+    assert.equal(result(), 'Quiet');
+    settleTie();
+    assert.deepEqual(s.revealed, []);
+  }));
+test('At Equilibrium Reversal changes the winner and movement stacks before a fall', () =>
+  check(() => {
+    stage({ celestial: Sky.Reversal });
+    s.revealed.push(Sky.Radiance, Sky.Duality, Sky.Undertow);
+    s.p[2].h = [Guide.Guardian];
+    s.slot[-1] = Guide.Architect;
+    s.slot[-3] = Guide.Seer;
+    roll([1, 4]);
+    assert.equal(result(), 'Light');
+    assert.deepEqual(routes().map((r) => r.x), [1, 2, 3, -1, -2]);
+    roll([4, 1]);
+    assert.equal(result(), 'Dark');
+    assert.deepEqual(routes().map((r) => [r.x, r.steps, r.catchAt]), [[-3, 2, -2]]);
+    move(-3, false, 2);
+    catchFall();
+    assert.equal(here(), -2);
+    assert.equal(s.slot[-2], Guide.Guardian);
+  }));
+test('Isolation prevents an opening Martyr offer from Equilibrium but still allows your own Guide', () =>
+  check(() => {
+    stage({ h: [Guide.Weaver], celestial: Sky.Isolation });
+    roll([6, 2]);
+    move(1);
+    assert.deepEqual(offers(), [[s.a, Guide.Weaver]]);
+    offer(1, Guide.Martyr);
+    assert.equal(s.phase, 'offer');
+    assert.deepEqual(s.p[1].h, [Guide.Martyr]);
+    offer(s.a, Guide.Weaver);
+    assert.equal(s.slot[1], Guide.Weaver);
   }));
 test('A Light swap requires a replacement and preserves both counts', () =>
   check(() => {
@@ -877,12 +943,13 @@ test('A newly met Dark Guide can be given away after pickup', () =>
     assert.equal(hand().length, 0);
     assert.ok(!slot(-1));
   }));
-test('End-of-turn gifts respect Isolation and the Hermitage, and Equilibrium remains free', () =>
+test('End-of-turn gifts respect Isolation at Equilibrium and the Hermitage on a Path', () =>
   check(() => {
     for (const [destination, tile, celestial, allowed] of [
       [2, 9, 6, false],
       [2, 12, -1, false],
-      [0, -1, 6, true],
+      [0, -1, 6, false],
+      [0, -1, -1, true],
     ]) {
       stage({ tile: 8, celestial });
       if (destination) {
@@ -896,7 +963,7 @@ test('End-of-turn gifts respect Isolation and the Hermitage, and Equilibrium rem
       assert.equal(transfers().length > 0, allowed);
     }
   }));
-test('Communion allows distant sharing, Isolation blocks it and Equilibrium ignores both', () =>
+test('Communion allows distant sharing before rolling and Isolation overrides it at Equilibrium too', () =>
   check(() => {
     stage({ tile: 8 });
     assert.equal(transfers().length, 0);
@@ -907,8 +974,12 @@ test('Communion allows distant sharing, Isolation blocks it and Equilibrium igno
     assert.equal(transfers().length, 0);
     me().x = 0;
     begin();
-    assert.ok(transfers().length);
+    assert.equal(transfers().length, 0);
+    resetSpread(Sky.Communion);
+    assert.ok(transfers().some(([i]) => i === 1));
+    roll([5, 3]);
     assert.ok(transfers().every(([i]) => i !== 1));
+    s.revealed.push(Sky.Isolation);
     for (const x of [-5, 5]) {
       me().x = s.p[1].x = x;
       begin();
@@ -1017,13 +1088,13 @@ test('A full hand can give during discovery, then send the newly found Guide', (
       assert.ok(!slot(-2));
     }
   }));
-test('Isolation follows the Shepherd out of Equilibrium and falls silent on returning', () =>
+test('Isolation blocks the Shepherd before leaving Equilibrium and on returning', () =>
   check(() => {
     stage({ h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Isolation });
     s.map[-1] = Path.EchoCave;
     s.slot[-1] = Guide.Weaver;
     roll([1, 4]);
-    assert.ok(canUse(Guide.Shepherd));
+    assert.ok(!canUse(Guide.Shepherd));
     move(-1);
     assert.equal(s.phase, 'discover');
     give(1, Guide.Seer, true);
@@ -1035,9 +1106,11 @@ test('Isolation follows the Shepherd out of Equilibrium and falls silent on retu
     roll([4, 1]);
     assert.ok(!canUse(Guide.Shepherd));
     move(0);
+    assert.equal(here(), 0);
+    assert.ok(!canUse(Guide.Shepherd));
     give(1, Guide.Seer, true);
-    assert.deepEqual(hand(), [Guide.Shepherd]);
-    assert.deepEqual(s.p[1].h, [Guide.Martyr, Guide.Seer]);
+    assert.deepEqual(hand(), [Guide.Shepherd, Guide.Seer]);
+    assert.deepEqual(s.p[1].h, [Guide.Martyr]);
   }));
 test('Transcendence lets a watching Shepherd send both companions and stay in place', () =>
   check(() => {
@@ -1475,6 +1548,53 @@ test('Harmony retains spent sources when resuming old and new pending rolls', ()
     for (const source of ['Echo Cave', 'Providence', Guide.Weaver])
       assert.ok(has(source, BOTH_DICE));
   }));
+test('Old Equilibrium Martyr offers resume at the roll under Isolation, new valid offers stay open', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(3);
+    move(1);
+    assert.equal(s.phase, 'offer');
+    assert.deepEqual(offers(), [[1, Guide.Martyr]]);
+    // The old Equilibrium rule allowed this proposal while Isolation was revealed.
+    resetSpread(Sky.Isolation);
+    s = decodeSave(JSON.stringify({ ...s, schema: 1 }));
+    assert.equal(s.phase, 'after');
+    assert.deepEqual(s.dice, [5, 2]);
+    assert.deepEqual([s.to, s.pending, s.catchAt], [null, null, null]);
+    assert.deepEqual(offers(), []);
+    assert.ok(routes().find((r) => r.x === 1).block);
+    // With a companion of our own, an offer is still legal under Isolation.
+    hand().push(s.slot[-5]);
+    delete s.slot[-5];
+    move(1);
+    s = decodeSave(JSON.stringify({ ...s, schema: 2 }));
+    assert.equal(s.phase, 'offer');
+    assert.deepEqual(offers(), [[s.a, hand()[0]]]);
+    offer(s.a, hand()[0]);
+    assert.equal(here(), 1);
+  }));
+test('Old Equilibrium rescues recalculate Undertow once and new saves keep the correct catch', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(4);
+    move(-3);
+    assert.equal(s.phase, 'catch');
+    assert.equal(s.catchAt, -1);
+    resetSpread(Sky.Undertow);
+    s = decodeSave(JSON.stringify({ ...s, schema: 1 }));
+    assert.equal(s.phase, 'after');
+    assert.deepEqual(s.dice, [2, 5]);
+    assert.deepEqual([s.to, s.pending, s.catchAt], [null, null, null]);
+    assert.deepEqual(routes().map((r) => [r.x, r.steps, r.catchAt]), [[-3, 2, -2]]);
+    move(-3, false, 2);
+    s = decodeSave(JSON.stringify({ ...s, schema: 2 }));
+    assert.equal(s.phase, 'catch');
+    assert.equal(s.catchAt, -2);
+    catchFall();
+    assert.equal(here(), -2);
+  }));
 test('An interrupted Dark Wanderer rescue resumes at the original dice, other rescues stay open', () =>
   check(() => {
     practiceAction = (fn) => fn();
@@ -1507,7 +1627,7 @@ test('Undertow counts two steps before a single catch and old longer catches res
     assert.equal(s.phase, 'after');
     move(-5, false, 2);
     assert.equal(s.catchAt, -3);
-    assert.equal(decodeSave(JSON.stringify(s)).phase, 'catch');
+    assert.equal(decodeSave(JSON.stringify({ ...s, schema: 1 })).phase, 'catch');
     s.catchAt = -4;
     s.pending = { ...s.pending, catchAt: -4, steps: 3, effects: ['Undertow', 'Duality'] };
     s = decodeSave(JSON.stringify(s));
@@ -1527,7 +1647,7 @@ test('Every practice deal has nine unique Guides and eight unique Paths for all 
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 28; i++) {
+      for (let i = 0; i < 30; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);

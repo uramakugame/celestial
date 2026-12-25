@@ -112,7 +112,7 @@ function reveal(index) {
 // Check location and Path restrictions before borrowing a watching Fool.
 // The borrowed Fool then silences the sky, including Transcendence itself.
 function skyReaches(k) {
-  if (here() === 0 || !s.revealed.includes(k)) return false;
+  if (!s.revealed.includes(k)) return false;
   const origin = s.test || s.ignored ? null : at(s.origin);
   return !(
     (origin === Path.HallowedGrove && alignment(k) === 'Dark') ||

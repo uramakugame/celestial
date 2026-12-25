@@ -14,7 +14,7 @@ function inspect(x) {
     reveal = s.seen[x],
     status =
       x === 0
-        ? 'Everyone can enter Equilibrium. The sky has no effect while you stand here. Guided ties can still change it.'
+        ? 'Everyone can enter Equilibrium without a Guide. Celestials apply here, including on the first roll.'
         : slot(x)
           ? x > 0
             ? 'The ' + gname(s.slot[x]) + ' watches here until another Guide replaces it.'
@@ -138,7 +138,7 @@ function showCards(index, focus = true) {
       skyname(i), alignment(i), 'Persistent', skies[i][1],
     ]);
     note =
-      'The sky reaches both thresholds. Ties there never change it. Equilibrium suspends all Celestial effects.';
+      'Celestials apply across the entire journey, including Equilibrium and both thresholds. Threshold ties never change the sky.';
   } else {
     const dark = index === 1;
     headers = ['Path', 'Timing', 'Effect'];
@@ -216,7 +216,7 @@ function rules() {
 <details><summary>Travel and discovery</summary>
 <p>Swap a companion with a Guide watching your space as often as you like. Every occupied Light space must stay guarded. The Hermitage prevents receiving a Guide.</p>
 <p>In Darkness you can also pick up a waiting Guide if you have room, or leave a companion at an empty location to catch another traveler. You may leave your last Guide and become Lost. You can climb through empty Dark spaces.</p>
-<p>Everyone can enter Equilibrium. Celestial effects pause while you stand there and resume when you leave. Guided ties can still change the sky.</p>
+<p>Everyone can enter Equilibrium without a Guide. It has no Path effect of its own. Celestials apply here from the first roll, and Guided ties can change the sky.</p>
 <p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. Select the glowing Path to move. The arrow shows the distance and a star marks the Wanderer.</p>
 <p><b>Falls</b> · Count required steps first. If you reach a gap, fall to the next waiting Guide or the end of that side. Duality cannot extend a fall. From Dark I with Undertow, you must reach Dark III. If III is empty and you fall, the Guardian can catch you only at III. If III has a Guide, Duality lets you choose one extra step.</p>
 <p>Each side uses four of its eight Paths. Arriving reveals the card. The Architect can swap two revealed Paths on one side once per turn, even after arrival. Ongoing effects change immediately. The swap never repeats a roll or changes a vow already made. Players and Guides stay in place.</p></details>

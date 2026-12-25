@@ -48,7 +48,7 @@ Give each place a spiritual practice the player can experience through the rule.
 
 ### The three fixed places
 
-**The Precipice** holds the breath before the outcome. **Equilibrium** offers a moment of stillness, with the sky reflected in water and no celestial influence. **The Summit** leaves room to look back. Let the Guides beneath the Light cards show everyone who made the ascent possible.
+**The Precipice** holds the breath before the outcome. **Equilibrium** offers a moment of stillness, with the changing sky reflected in the water. **The Summit** leaves room to look back. Let the Guides beneath the Light cards show everyone who made the ascent possible.
 
 ## Table photography
 

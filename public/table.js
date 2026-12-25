@@ -531,7 +531,6 @@ function spreadRow() {
 }
 function skyStatus(k = s.sky) {
   if (k < 0 || s.phase === 'end') return '';
-  if (here() === 0) return 'Equilibrium suspends Celestial effects.';
   if (protectedByFool()) return 'The Fool silences the sky.';
   if (k === Sky.Communion && active(Sky.Isolation)) return 'Isolation blocks Communion.';
   if (!active(k)) return pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';

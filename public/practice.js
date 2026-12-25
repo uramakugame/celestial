@@ -56,6 +56,8 @@ function lab() {
           'Harmony · optional rerolls',
           'Harmony · stacked sixes',
           'Harmony · double sixes',
+          'Equilibrium · Undertow',
+          'Transcendence · Mercy’s Well',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -288,6 +290,25 @@ function preset(i) {
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
       overrideSky(Sky.Harmony);
     }
+    if (i === 28) {
+      // A Lost traveler at Equilibrium, with a Guide at Dark I and a gap beyond.
+      giveTo(1, Guide.Guardian, Guide.Architect);
+      Object.assign(s.slot, {
+        1: Guide.Martyr, 2: Guide.Shepherd, 3: Guide.Alchemist, 4: Guide.Wanderer,
+        '-1': Guide.Weaver, '-4': Guide.Seer, '-5': Guide.Fool,
+      });
+      s.seen[-1] = s.known[-1] = s.seen[-2] = s.seen[-3] = true;
+      overrideSky(Sky.Undertow);
+    }
+    if (i === 29) {
+      me().x = -1;
+      s.map[-1] = Path.MercysWell;
+      giveTo(1, Guide.Weaver);
+      Object.assign(s.slot, {
+        1: Guide.Martyr, 2: Guide.Shepherd, 3: Guide.Alchemist, '-1': Guide.Wanderer,
+      });
+      overrideSky(Sky.Transcendence);
+    }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -306,6 +327,8 @@ function preset(i) {
     if (i === 25) return roll([1, 5]);
     if (i === 26) return roll([6, 4, 6, 2, 3, 5]);
     if (i === 27) return roll([6, 6]);
+    if (i === 28) return roll([5, 5]);
+    if (i === 29) return roll([3, 3]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);
