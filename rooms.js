@@ -176,6 +176,8 @@ function createRooms({
         requireRoom(rooms.get(code) === room, 404, 'That room is no longer available.');
         requireRoom(room.players.includes(caller), 401, 'You have left this room.');
         refreshPresence(room, now());
+        // An idle poll needs only a heartbeat. The client already has this board.
+        if (data.version === room.version) return { version: room.version };
       }
       return snapshot(room, caller);
     }

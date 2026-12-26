@@ -118,6 +118,21 @@
   padding:.72em 1em; border-radius:.8em; box-shadow:0 10px 30px #0005; pointer-events:none;
 }
 #roomButton { color:var(--action); border-color:#81efdc44; }
+/* Acknowledge input while the server decides the outcome. */
+.stage[aria-busy="true"] { border-color:var(--active); cursor:progress; }
+#table button.submitted { outline:2px solid var(--active); outline-offset:-3px; cursor:progress; }
+.stage[aria-busy="true"] .dice > span { animation:waitingStar 1s linear infinite; }
+@keyframes waitingStar { to { transform:rotate(1turn); } }
+@media (prefers-reduced-motion: no-preference) {
+  /* Meet the first frame of the cast animation without revealing a result. */
+  [data-casting="2"] .die svg,
+  [data-casting="0"] .die:not(.dark) svg,
+  [data-casting="1"] .die.dark svg {
+    transition:rotate .12s ease-out, scale .12s ease-out;
+    rotate:-27deg;
+    scale:.72;
+  }
+}
 .seat.mine .title .token { outline:1px solid #fff8; outline-offset:2px; }
 .seat.mine .title h3::before {content:'You · '; color:var(--action); font: 600 .7em system-ui; }
 @media (max-width: 1050px) {

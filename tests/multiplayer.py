@@ -1,10 +1,63 @@
-"""Exercise a private room in isolated Chromium contexts against a running server."""
+"""Exercise private rooms with isolated clients and two tabs in one browser."""
 import os
 import re
 import sys
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
+
+
+def delayed_actions(browser, url):
+    """The room stream can update both tabs before the active tab gets its reply."""
+    context = browser.new_context()
+    host, guest = context.new_page(), context.new_page()
+    for tab, name in [(host, "Ana"), (guest, "Leo")]:
+        tab.set_default_timeout(15000)
+        tab.goto(url)
+        tab.locator("#displayName").fill(name)
+    host.locator("#createRoom").click()
+    guest.locator("#roomCode").fill(host.locator("#inviteCode").inner_text())
+    guest.locator("#joinRoom").click()
+    expect(host.locator("#lobby .member")).to_have_count(2)
+    host.locator("#startRoom").click()
+    for tab in (host, guest):
+        tab.wait_for_function("online?.match && s.phase === 'spread'")
+        tab.keyboard.press("Escape")
+
+    # Let reveal reach the server, but hold its direct reply. Hold the next
+    # roll before delivery so we can also test stale errors and double clicks.
+    host.evaluate("""() => {
+      const send = requestRoom;
+      window.sent = [];
+      requestRoom = async (path, data, signal) => {
+        if (path !== 'act') return send(path, data, signal);
+        sent.push(data.action.name);
+        if (data.action.name === 'roll') await new Promise(r => window.releaseRoll = r);
+        const result = await send(path, data, signal);
+        if (data.action.name === 'reveal') {
+          await new Promise(r => window.releaseReveal = r);
+          throw new Error('Late reply');
+        }
+        return result;
+      };
+    }""")
+    host.locator(".spread .back:enabled").first.click()
+    host.wait_for_function("s.phase === 'before' && !!window.releaseReveal")
+    guest.wait_for_function("s.phase === 'before'")
+    roll = host.get_by_role("button", name="Roll dice", exact=True)
+    roll.click()
+    assert host.evaluate("sent.join() === 'reveal,roll' && !!window.releaseRoll")
+    expect(host.locator(".stage")).to_have_attribute("data-casting", "2")
+    host.evaluate("releaseReveal()")
+    roll.click()
+    assert host.evaluate("sent.join() === 'reveal,roll' && !s.rolled")
+    expect(host.locator("#networkMessage")).to_be_hidden()
+    host.evaluate("releaseRoll()")
+    for tab in (host, guest):
+        tab.wait_for_function("s.rolled || s.turn === 2")
+        expect(tab.locator(".stage[aria-busy], .submitted")).to_have_count(0)
+    assert host.evaluate("s") == guest.evaluate("s")
+    context.close()
 
 
 def exercise(browser, url):
@@ -180,6 +233,8 @@ def exercise(browser, url):
 if __name__ == "__main__":
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
-        exercise(browser, sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/")
+        url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/"
+        delayed_actions(browser, url)
+        exercise(browser, url)
         browser.close()
     print("Multiplayer browser checks passed")

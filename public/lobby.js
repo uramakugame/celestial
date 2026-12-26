@@ -1,7 +1,7 @@
 // The active room credential belongs to this tab. Never put it in an invitation
 // or in the local journey. The server is the only writer of a room's game state.
 let online = null, session = null, localTable = null;
-let tutorialFromHome = false, sending = false, feedbackTimer;
+let tutorialFromHome = false, sending = null, feedbackTimer;
 const offlineFile = location.protocol === 'file:';
 const mainTable = document.querySelector('main');
 const tabKey = 'celestial-tab';
@@ -157,8 +157,33 @@ async function requestRoom(path, body, signal) {
   if (!response.ok) throw Object.assign(Error(data.error), { status: response.status });
   return data;
 }
+// Begin the gesture on click. Only the server supplies faces and destinations.
+function signalAction({name, args}) {
+  const stage = document.querySelector('.stage');
+  stage.setAttribute('aria-busy', 'true');
+  const cast = castFor(name, args);
+  if (cast !== null) stage.dataset.casting = cast;
+  const target = name === 'move' ? document.querySelector('.tile[data-x="' + args[0] + '"]')
+    : name === 'reveal' ? document.querySelector('.spread').children[args[0]]
+    : document.activeElement;
+  if (target?.matches('#table button')) target.classList.add('submitted');
+  return () => {
+    stage.removeAttribute('aria-busy');
+    delete stage.dataset.casting;
+    target?.classList.remove('submitted');
+  };
+}
+function finishUpdate(request) {
+  if (sending !== request) return;
+  sending = null;
+  request.clear?.();
+}
 function receiveRoom(next) {
   if (online && online.version >= next.version) return;
+  // The watch request can deliver a committed move before its direct reply.
+  // Only a new game revision unlocks the next action. Presence changes don't.
+  if (sending && next.revision > sending.revision &&
+      ['act', 'start', 'reset'].includes(sending.path)) finishUpdate(sending);
   const old = online;
   online = next;
   if (!next.match) {
@@ -198,6 +223,7 @@ function receiveRoom(next) {
 }
 function clearRoom(message = '') {
   const last = session;
+  if (sending) finishUpdate(sending);
   session = online = null;
   last?.poll?.abort();
   if (localTable) s = localTable;
@@ -253,24 +279,26 @@ function connectRoom(auth, initial) {
 async function roomUpdate(path, data = {}) {
   if (sending || !session || !online) return;
   const client = session;
-  sending = true;
+  const request = { path, revision: online.revision };
+  sending = request;
+  if (path === 'act') request.clear = signalAction(data.action);
   closeDialog();
   try {
     const next = await requestRoom(path, { ...client.auth, ...data });
-    if (client !== session) return;
+    if (client !== session || sending !== request) return;
     if (path === 'leave') clearRoom();
     else receiveRoom(next);
   } catch (e) {
-    if (client !== session || lostRoom(e)) return;
+    if (client !== session || sending !== request || lostRoom(e)) return;
     feedback(e.status ? e.message : 'Connection interrupted. Checking the table…');
     // Fetch the latest state instead of replaying an action that might have landed.
     try {
       const current = await requestRoom('state', client.auth);
-      if (client === session) receiveRoom(current);
+      if (client === session && sending === request) receiveRoom(current);
     } catch (refreshError) {
-      if (client === session) lostRoom(refreshError);
+      if (client === session && sending === request) lostRoom(refreshError);
     }
-  } finally { sending = false; }
+  } finally { finishUpdate(request); }
 }
 function roomAction(name, args) {
   if (online.match && controls(online.match.decision))

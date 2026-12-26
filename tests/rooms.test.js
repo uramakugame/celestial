@@ -219,7 +219,7 @@ test('Long polls wake on game changes, time out, and release resources on discon
   const started = await request('start', auth(a));
   assert.deepEqual(await first, started);
   assert.deepEqual(await wait(a.version), started);
-  assert.deepEqual(await wait(started.version), started);
+  assert.deepEqual(await wait(started.version), { version: started.version });
   for (let i = 0; i < 5; i++) {
     const controller = new AbortController();
     const pending = wait(started.version, controller.signal);

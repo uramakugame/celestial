@@ -136,7 +136,7 @@ function scene(x) {
       )
     : '';
   return (
-    '<svg class="art" viewBox="0 0 100 138" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' +
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 138" preserveAspectRatio="none"><defs><linearGradient id="' +
     id +
     '" x2="0" y2="1"><stop stop-color="' +
     base +
@@ -242,7 +242,9 @@ function tile(x, options) {
         ? 'The Summit'
         : 'The Precipice';
   const key = x + '/' + (found ? at(x) : 'hidden');
-  if (!landscape.has(key)) landscape.set(key, scene(x));
+  // Keep the scenery as one cached image per Path. Highlighting a move or
+  // changing a token should not rebuild dozens of SVG elements on every tab.
+  if (!landscape.has(key)) landscape.set(key, 'data:image/svg+xml,' + encodeURIComponent(scene(x)));
   const status = !x
     ? 'Always open'
     : slot(x)
@@ -283,7 +285,7 @@ function tile(x, options) {
         (x < here() ? (route.fall ? '↙ ' : '← ') + distance : distance + ' →'));
   return `<button class="${classes.filter(Boolean).join(' ')}" data-x="${x}" onclick="selectPath(${x})"
     title="${label}" aria-label="${label}">
-    <span class="scene">${landscape.get(key)}
+    <span class="scene"><img class="art" alt="" draggable="false" src="${landscape.get(key)}">
       <span class="position">${!x ? 0 : (x < 0 ? '−' : '+') + Math.abs(x)}</span>
       <span class="trail">${join(s.p.map((p, i) => (p.x === x ? token(i) : '')))}</span>
       ${route ? '<span class="distance">' + badge + '</span>' : ''}
