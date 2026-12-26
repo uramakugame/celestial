@@ -50,12 +50,13 @@ jobs:
         run: |
           python -m pip install playwright==1.62.0
           python -m playwright install --with-deps chromium
-      - name: Test the served game in Chromium
+      - name: Build the deployment image
+        run: docker build --tag celestial:ci .
+      - name: Test the containerized game in Chromium
         run: |
-          PORT=39080 node server.js &
-          server=$!
-          trap 'kill "$server"' EXIT
-          curl --fail --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:39080/health
+          server=$(docker run -d -e PORT=39080 -p 127.0.0.1:39080:39080 celestial:ci)
+          trap 'docker logs "$server"; docker rm -f "$server"' EXIT
+          curl --fail --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:39080/health
           python tests/browser.py http://127.0.0.1:39080/
           python tests/tutorial.py http://127.0.0.1:39080/
           python tests/multiplayer.py http://127.0.0.1:39080/

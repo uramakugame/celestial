@@ -43,13 +43,15 @@ Open [localhost:3000](http://localhost:3000). To play offline, run `npm run buil
 
 ## Railway
 
-Connect the service to the development branch at the repository root. The included `railway.json` starts the server with `npm start` and checks `/health`. The server listens on `0.0.0.0` using the supplied `PORT` value. No database, API credentials or custom environment variables are required. Generate a domain in the service's public networking settings to share the game.
+Deploy from the repository root. Railway detects the `Dockerfile`, which starts `node server.js` as the unprivileged `node` user. Leave the custom build and start commands blank. The server listens on `0.0.0.0` using Railway's `PORT` or 3000 by default. Generate a domain in the service's public networking settings to share the game.
 
-Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow long-poll requests to /api/wait to complete (up to 12 seconds).
+In each environment, set **Healthcheck Path** to `/health` and **Healthcheck Timeout** to **30 seconds** under **Settings → Deploy**. When migrating from `railway.json`, verify these settings before the first Docker deployment.
+
+Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow HTTP long polls to `/api/wait` to complete (up to 12 seconds).
 
 ## Public release checklist
 
-- [ ] Persist online rooms across server restarts and deployments. Test reconnecting mid-turn with traveler assignments, hidden cards, dice and pending decisions intact.
+- [ ] Persist online rooms in SQLite on a writable Railway volume. Test reconnecting after a restart or deployment with traveler assignments, hidden cards, dice and pending decisions intact.
 
 ## Playtest dice and card interactions
 

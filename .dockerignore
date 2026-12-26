@@ -1,0 +1,6 @@
+*
+!package.json
+!server.js
+!rooms.js
+!match.js
+!public/
