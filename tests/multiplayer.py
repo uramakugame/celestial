@@ -60,6 +60,54 @@ def delayed_actions(browser, url):
     context.close()
 
 
+def journey_lengths(browser, url):
+    """Changing journey length in a room keeps the local table separate."""
+    context = browser.new_context()
+    host, guest = context.new_page(), context.new_page()
+    errors = []
+    for tab in (host, guest):
+        tab.on("pageerror", lambda exc: errors.append(str(exc)))
+        tab.goto(url)
+    host.locator("#localPlay").click()
+    host.locator("#setup").click()
+    expect(host.locator("#localJourney")).to_have_value("5/5")
+    host.locator("#localJourney").select_option("5/9")
+    host.get_by_role("button", name="Start journey", exact=True).click()
+    host.keyboard.press("Escape")
+    expect(host.locator(".board .tile")).to_have_count(15)
+    host.reload()
+    expect(host.locator(".board .tile")).to_have_count(15)
+    assert host.evaluate("s.journey === '5/9' && s.p.every(p => p.h.length === 1)")
+    host.locator("#goHome").click()
+    host.locator("#displayName").fill("Ana")
+    guest.locator("#displayName").fill("Leo")
+    host.locator("#createRoom").click()
+    guest.locator("#roomCode").fill(host.locator("#inviteCode").inner_text())
+    guest.locator("#joinRoom").click()
+    expect(host.locator("#lobby .member")).to_have_count(2)
+    expect(guest.locator("#roomJourney")).to_have_count(0)
+    # Confirm the setting via the room stream, even if the direct reply is slow.
+    host.evaluate("""() => {
+      const send = requestRoom;
+      requestRoom = async (path, data, signal) => {
+        const result = await send(path, data, signal);
+        if (path === 'journey') await new Promise(r => window.releaseLength = r);
+        return result;
+      };
+    }""")
+    host.locator("#roomJourney").select_option("9/9")
+    expect(guest.locator("#roomJourneyHint")).to_contain_text("Everyone starts Lost")
+    host.locator("#startRoom").click()
+    for tab in (host, guest):
+        expect(tab.locator(".board .tile")).to_have_count(19)
+        assert tab.evaluate("s.journey === '9/9' && s.p.every(p => !p.h.length)")
+        assert tab.evaluate("Object.values(s.slot).length === 9")
+    host.wait_for_function("!!window.releaseLength")
+    host.evaluate("releaseLength()")
+    assert not errors, errors
+    context.close()
+
+
 def exercise(browser, url):
     errors = []
     expect.set_options(timeout=15000)
@@ -235,6 +283,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/"
         delayed_actions(browser, url)
+        journey_lengths(browser, url)
         exercise(browser, url)
         browser.close()
     print("Multiplayer browser checks passed")

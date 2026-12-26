@@ -1,5 +1,13 @@
 # Celestial · Review follow-up
 
+## 0.11.0 · Journeys, Balance and travel
+
+- Select 5/5, 5/9 or 9/9 locally or as lobby host. In a 9/9 journey, all four travelers start Lost and every Guide waits in Darkness.
+- Compare **Lost tie** with **Transcendence · Mercy’s Well**. A pair changes the sky for anyone. Equal totals with different faces create Balance. The two Path exceptions are Mercy’s Well and the Fault Line.
+- Try **Light 6 · extra step**, **Return across a gap** and **Temple of Return · shortcut**. Crossing a gap never fills it. Every ordinary Light Path must have a Guide before anyone can reach the Summit.
+- Use **Beacon Hill · rescue** to call a traveler from the Precipice. In a private lobby, the invited traveler accepts or declines.
+- Use **Shepherd · one gift**. Picking up a new companion leaves the Shepherd spent until next turn.
+
 ## 0.10.0 · Online play and learning
 
 - **Ownership** follows the traveler making a decision. Try offering another person's Martyr. The owner must decide, even on a companion's turn. A person controlling both travelers can decline in place.
@@ -21,7 +29,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | Review | What changed | How to check |
 | --- | --- | --- |
 | 01 · Martyr | The owner can decline for this turn. Back cancels a proposed move. The Wanderer is spent only when someone commits to the landing. | In **Martyr · rescue**, choose Light I, reload, ask the owner and decline. Stay or descend. |
-| 02 · Shrine of Vows | Gifts and swaps leave the original vow in place. Only a legitimate Path waiver or a new turn lifts the restriction. | Declare the Shepherd, send the other Guide and swap the Shepherd with the watcher. The new Guide cannot act under that vow. |
+| 02 · Shrine of Vows | Both dice stay fixed while the Shrine is active. | In **Shrine of Vows · fixed dice**, Oppression, the Weaver and the Alchemist all leave Light 6 untouched. |
 | 03 · Playtest | The regular journey and tab-specific practice table have separate storage. Practice has its own Undo history. | Use two presets, refresh and return to the journey. |
 | 04 · Sky | The summary distinguishes revealed cards from effects in force. Available Providence opens its own reroll even after another reveal. | Try **Stacked skies** and **Light and Dark rerolls**. |
 | 05 · Guardian | Updated in 0.8.4. Once a fall begins, the Guardian has one rescue point after the required steps. | In **Undertow + Duality · fall**, the only catch is at Dark III. Decline to reach the Precipice. |
@@ -35,15 +43,15 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
 | 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
 | 15 · Falls | The log counts a long fall only if an empty gap extends the completed move. A rescue at the intended landing or extra steps alone do not count. | Compare accepting and declining a rescue, then Undo. |
-| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.4 the tests cover 31 presets for each player count. |
+| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | The tests cover all 37 presets for each player count. |
 
 ## Rule decisions
 
-- Give before rolling or after resolving the roll, including with Communion or the Shepherd. Ordinary falls, rescues and returns to IV from either threshold allow gifts. Try **Communion · give before and after**.
+- Give before rolling or after resolving the roll, including with Communion or the Shepherd. Ordinary falls, rescues and returns from either threshold allow gifts. Try **Communion · give before and after**.
 - **Hard Fall** ends the turn on landing when Dark wins outright with a final 6 showing on the Dark die. Compare **Guardian · rescue** and **Guardian · Hard Fall**. Both allow the rescue. Only the first allows an immediate pickup. Double sixes and threshold tests are exempt.
 - While deciding the roll you can still pick up, leave or swap Guides and use eligible abilities. A final Dark win forces descent once no choices remain. The Rampart, the Ledge and the Guardian retain their usual effects. Duality applies only on a Light win, in either direction.
 - The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hermitage on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
-- Updated in 0.9.2. The Alchemist normally flips only the higher visible face. While Harmony is active, flip both dice together, even on doubles. A Guided player with this combination can secure Light on any threshold roll. A Lost player borrowing the Alchemist through Transcendence still loses ties.
+- Updated in 0.9.2. The Alchemist normally flips only the higher visible face. While Harmony is active, flip both dice together, even on doubles. At a threshold, a pair can now change the sky even while Lost. Try flipping double sixes for Quiet Skies.
 
 ## Implementation and limits
 

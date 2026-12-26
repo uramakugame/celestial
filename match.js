@@ -7,17 +7,17 @@ const rules = new Script(
   ['cards.js', 'engine.js', 'actions.js'].map((name) =>
     readFileSync(join(__dirname, 'public', name), 'utf8')).join('\n') + `
   ({
-    start(names) { fresh(names); },
+    start(names, journey) { fresh(names, journey); },
     get state() { return s; },
     set state(game) { s = game; },
     commands, castFor, advanceForcedDark, guardianOwner, offers, transfers,
-    cancelMove, offer, give, log, who, gname
+    cancelMove, offer, give, beaconTargets, beacon, log, who, gname
   })`,
   { filename: 'celestial-rules.js' },
 );
 
 const signatures = {
-  reveal: 'n', roll: '', declare: 'n', ignorePath: '', change: 'dn', swap: 'nn',
+  reveal: 'n', roll: '', beacon: 'n', ignorePath: '', change: 'dn', swap: 'nn',
   give: 'nnb', leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
   resolveTest: '', settleTie: '', nextTurn: '', respond: 'b',
@@ -41,10 +41,10 @@ function publicGame(state) {
   game.spread = game.spread.map((k) => game.revealed.includes(k) ? k : -1);
   return game;
 }
-function createMatch(names, saved = null) {
+function createMatch(names, saved = null, journey = '5/5') {
   const engine = rules.runInNewContext();
   if (saved) engine.state = structuredClone(saved);
-  else engine.start(names);
+  else engine.start(names, journey);
   let prompt = null;
   let castIndex = null;
   function decision() {
@@ -54,7 +54,12 @@ function createMatch(names, saved = null) {
   }
   function respond(yes) {
     const {kind, to, guide, shepherd} = prompt;
-    if (kind === 'martyr') {
+    if (kind === 'beacon') {
+      if (yes) {
+        engine.beacon(to);
+        engine.advanceForcedDark();
+      } else engine.log(engine.who(to) + ' declined the call to Beacon Hill.');
+    } else if (kind === 'martyr') {
       if (yes) engine.offer(to, guide);
       else engine.cancelMove(true);
     } else if (yes) engine.give(to, guide, shepherd);
@@ -82,6 +87,11 @@ function createMatch(names, saved = null) {
         throw Error('Only the owner may decline the Martyr.');
     }
     if (!owned.includes(to)) {
+      if (name === 'beacon' && engine.beaconTargets().includes(to)) {
+        prompt = {kind: 'beacon', to};
+        castIndex = null;
+        return;
+      }
       const gift = name === 'give' && engine.transfers(shepherd).some(([i, g]) => i === to && g === guide);
       const martyr = name === 'offer' && s.phase === 'offer' &&
         engine.offers().some(([i, g]) => i === to && g === guide);

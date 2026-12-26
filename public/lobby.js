@@ -106,6 +106,22 @@ function peopleList() {
       join(online.players.map(p => '<option value="' + p.id + '"' +
         (online.seats[0] === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>')) + '</select></label>' : '');
 }
+function journeyLabel(journey) {
+  const [dark, light] = journey.split('/');
+  return dark + ' Dark · ' + light + ' Light';
+}
+function journeyHint(journey) {
+  return 'Counts include thresholds. ' + (journey === '9/9'
+    ? 'Everyone starts Lost. All nine Guides wait in Darkness.'
+    : 'Each traveler starts with one Guide.');
+}
+function journeyField(id, journey, editable = true) {
+  const choices = journeys.map((key) => [key, journeyLabel(key)]);
+  return (editable
+    ? '<label>Journey length ' + select(id, choices, journey) + '</label>'
+    : '<small>Journey length</small>' + journeyLabel(journey)) +
+    '<p id="' + id + 'Hint" class="journeyHint muted" aria-live="polite">' + journeyHint(journey) + '</p>';
+}
 function lobbyPanel() {
   const host = online.you === online.host;
   const allOnline = online.players.every(p => p.online);
@@ -114,7 +130,7 @@ function lobbyPanel() {
     '<div class="invite"><div><small>Lobby code</small><strong id="inviteCode">' + online.code +
     '</strong></div><button id="copyInvite" onclick="copyInvite()">Copy invite link</button></div>' +
     '<input id="manualInvite" aria-label="Invitation link" readonly hidden>' +
-    peopleList() +
+    peopleList() + journeyField('roomJourney', online.journey, host) +
     '<div class="allocation" aria-label="Turn order"><small>Turn order</small>' +
     join(online.seats.map((id, i) => '<span data-traveler="' + i + '" style="--c:' + colors[i] +
       '">' + (i + 1) + ' · ' + esc(controllerName(i)) + '</span>')) + '</div>' +
@@ -124,6 +140,11 @@ function lobbyPanel() {
     '</p><div class="roomActions"><button id="leaveRoom" onclick="confirmLeave()">Leave lobby</button>' +
     (host ? '<button id="startRoom" class="primary" onclick="roomUpdate(\'start\')"' +
       (allOnline ? '' : ' disabled') + '>Begin journey</button>' : '') + '</div>';
+  if (host) $('roomJourney').onchange = async (event) => {
+    $('startRoom').disabled = event.target.disabled = true;
+    await roomUpdate('journey', { journey: event.target.value });
+    if (online && !online.match && event.target.isConnected) lobbyPanel();
+  };
 }
 function roomDetails() {
   pop('Room · ' + online.code,
@@ -184,6 +205,9 @@ function receiveRoom(next) {
   // Only a new game revision unlocks the next action. Presence changes don't.
   if (sending && next.revision > sending.revision &&
       ['act', 'start', 'reset'].includes(sending.path)) finishUpdate(sending);
+  // A length change updates the lobby version, not the game revision. Allow
+  // Begin as soon as the watch response confirms the host's selection.
+  if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
   if (!next.match) {
@@ -209,14 +233,17 @@ function receiveRoom(next) {
     m.replaceChildren();
   }
   const wasMoving = prev && prev.a === next.match.game.a && prev.turn === next.match.game.turn;
-  const from = prev?.p[prev.a].x;
   if (m.open && !m.classList.contains('reference')) closeDialog();
   s = next.match.game;
   showTable();
   const takeover = old && old.players.length !== next.players.length;
   render(takeover || !prev ? null : next.match.castIndex);
-  if (prev && s.turn === prev.turn + 1 && s.lastFallDice) travel(from, prev.a);
-  else if (wasMoving && from !== here()) travel(from);
+  if (prev && s.turn === prev.turn + 1 && s.lastFallDice) travel(prev.p[prev.a].x, prev.a);
+  else if (wasMoving) {
+    // A Beacon call moves the invited traveler while the caller keeps the turn.
+    const moved = prev.p.findIndex((p, i) => p.x !== s.p[i].x);
+    if (moved >= 0) travel(prev.p[moved].x, moved);
+  }
   if (takeover) feedback('Control has changed. Open Room to see who leads each traveler.');
   if (!prev && old && !old.match && s.phase === 'spread') showOpening();
   else if (!m.open && !$('opening').open) focusDecision();
@@ -279,7 +306,7 @@ function connectRoom(auth, initial) {
 async function roomUpdate(path, data = {}) {
   if (sending || !session || !online) return;
   const client = session;
-  const request = { path, revision: online.revision };
+  const request = { path, revision: online.revision, journey: data.journey };
   sending = request;
   if (path === 'act') request.clear = signalAction(data.action);
   closeDialog();

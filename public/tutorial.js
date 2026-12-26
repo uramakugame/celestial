@@ -37,7 +37,7 @@ function restartTutorial() {
   };
   s.map = {
     '-4': Path.BeaconHill, '-3': Path.EchoCave, '-2': Path.MercysWell, '-1': Path.SunrisePass,
-    1: Path.NarrowGate, 2: Path.ShrineOfVows, 3: Path.ValeOfDoubt, 4: Path.GlassRidge,
+    1: Path.NarrowGate, 2: Path.ShrineOfVows, 3: Path.TempleOfReturn, 4: Path.GlassRidge,
   };
   s.spread = Object.values(Sky).filter(k => k !== Sky.Communion && k !== Sky.Radiance);
   s.spread.splice(5, 0, Sky.Communion, Sky.Radiance);
@@ -62,11 +62,11 @@ function lessonFinalClimb() {
     1: s.slot[1], 2: s.slot[1] === Guide.Seer ? Guide.Architect : Guide.Seer,
     3: Guide.Weaver, 4: Guide.Wanderer,
   };
-  for (const x of nums) s.seen[x] = s.known[x] = true;
+  for (const x of boardNums()) s.seen[x] = s.known[x] = true;
   begin();
 }
 function lessonSummit() {
-  s.turn += 3;
+  s.turn += s.p.length - 1; // Ending Ari’s turn already advanced once.
   s.a = 0;
   begin();
 }
@@ -93,12 +93,12 @@ function lessonArrival() {
   return here() === 1
     ? {
         title: 'Traveling without a Guide',
-        text: 'With an empty hand, ' + who() + ' is Lost. The Guide stays on Light I until someone replaces it. End the turn.',
+        text: who() + ' is Lost. With no Guide in hand, add 1 to Dark on unequal rolls. Light I stays guarded for everyone. End the turn.',
         target: lessonPrimary,
       }
     : {
         title: 'Two Guides travel with you',
-        text: 'With two Guides, ' + who() + ' is Attuned. Leave a Guide on an empty Dark space to protect others. For now, end the turn.',
+        text: who() + ' is Attuned. With two Guides, add 1 to Light on unequal rolls. Carrying one gives no bonus. End the turn.',
         target: lessonPrimary,
       };
 }
@@ -172,12 +172,12 @@ const lessonPlan = [
     },
     {
       title: 'A fall through an empty space',
-      text: 'Dark won. Kai would fall through the gap at Dark I to the Guide at Dark II. As Luz, place the Guardian to catch Kai at Dark I.',
+      text: 'Dark wins with 5 plus 1 while Lost. Kai would fall past empty Dark I. As Luz, place the Guardian there to catch Kai.',
       target: lessonMain + ', .seat.i3 .gCard.use',
     },
     {
       title: 'Leave a handhold',
-      text: 'Kai can take the Guardian after this rescue. A winning Dark 6 would end the turn on landing. Choose Leave here to protect the next traveler.',
+      text: 'A winning 6 on the Dark die ends the turn on landing. This 5 with a bonus gives you a choice. Select Leave here to protect others.',
       target: '.stage .controls:not(.extra) button:last-child',
     },
     {
@@ -189,12 +189,12 @@ const lessonPlan = [
   [
     {
       title: 'Luz gave up the Guardian',
-      text: 'Luz is Lost at Origin. Roll the dice and watch what happens when they match.',
-      target: lessonPrimary, dice: [4, 4],
+      text: 'Luz is Lost at Origin. Roll the dice. Watch how the extra point for Dark changes the totals.',
+      target: lessonPrimary, dice: [3, 2],
     },
     {
-      title: 'A Lost tie counts as Dark',
-      text: 'The Guardian caught the very traveler who left it here. Select Take Guardian to bring it along again.',
+      title: 'Balance keeps you here',
+      text: 'Light 3 and Dark 2 plus 1 make equal totals. The faces differ, so the sky stays as it is. Choose Stay here.',
       target: lessonMain,
     },
     {
@@ -211,8 +211,8 @@ const lessonPlan = [
       target: lessonPrimary, dice: [3, 3],
     }),
     {
-      title: 'A Guided tie changes the sky',
-      text: 'Matching threes let Ari stay here and reveal another Celestial. Select the marked star. Double ones would clear the sky instead.',
+      title: 'Matching faces change the sky',
+      text: 'Matching faces come before bonuses, even when Lost. Stay here and select the marked star. Double ones clear the sky instead.',
       target: '.spread .back:nth-child(7)',
     },
     {
@@ -224,12 +224,12 @@ const lessonPlan = [
   [
     {
       title: 'Four Lights guarded, one to go',
-      text: 'Ari stands on Light III. The group has already placed a Guide at Light IV. The Vale of Doubt adds one to Dark. Roll both dice.',
+      text: 'All four Light Paths need Guides before anyone can enter the Summit. Light IV already has one. Roll for Ari at Light III.',
       target: lessonPrimary, dice: [5, 2],
     },
     {
       title: 'The final climb',
-      text: 'Light 5 beats Dark 3. Radiance offers one extra step toward Light. Select the Summit to move two spaces.',
+      text: 'Light 5 beats Dark 2. Radiance offers one extra step toward Light. Select the Summit to move two spaces.',
       target: '.tile[data-x="5"]',
     },
     {
@@ -244,12 +244,12 @@ const lessonPlan = [
     },
     {
       title: 'The Enlightenment Roll',
-      text: 'Light wins for everyone. Dark sends Ari back one step. At either threshold, a Guided tie counts as Light and a Lost tie counts as Dark.',
+      text: 'Light wins for everyone. Dark sends Ari back one step. Matching faces still change the sky. Balance keeps Ari here. Roll again.',
       target: lessonPrimary, dice: [5, 2],
     },
     {
       title: 'Light wins at the Summit',
-      text: 'Confirm Light to finish the shared journey. Any one of the four travelers can win for the whole table.',
+      text: 'Even with the extra point for being Lost, Dark reaches only 3. Light 5 wins for everyone. Choose Confirm Light.',
       target: lessonPrimary,
     },
     {

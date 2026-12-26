@@ -63,8 +63,10 @@
   border:1px solid #6f819c88;
 }
 .arrival input::placeholder {color:#94a2bc;}
-#displayName, #extraTraveler { margin-top:.5em; }
-#extraTraveler { font-size:1.28em; }
+#displayName, #extraTraveler, #roomJourney { margin-top:.5em; }
+#extraTraveler, #roomJourney { font-size:1.28em; max-width:100%; }
+#lobby label + label { margin-top:1em; }
+#lobby .journeyHint, dialog .journeyHint { margin:.45em 0 1.25em; font-size:.88em; }
 #roomCode { min-width:0; text-transform:uppercase; font-variant-numeric: tabular-nums; letter-spacing:.13em; }
 #roomCode::placeholder { text-transform:none; letter-spacing:0; }
 #createRoom { display:block; width:100%; margin-top:.82em; }

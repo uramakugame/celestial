@@ -265,7 +265,7 @@ nav button:last-child {
 }
 .board {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--places), minmax(0, 1fr));
   gap: clamp(5px, 0.83vw, 24px);
   position: relative;
 }
@@ -1207,6 +1207,7 @@ dialog.reference {
   }
   .spread .face {
     font-size: max(10px, 0.74em);
+    letter-spacing: -0.025em;
     overflow-wrap: anywhere;
   }
   .pair .gCard {
@@ -1565,6 +1566,53 @@ dialog.reference {
 .tile .short {
   display: none;
 }
+/* Keep the whole journey visible on a desktop. Narrow screens pan as usual. */
+@media (min-width: 1001px) {
+  .board.long {
+    gap: clamp(4px, 0.42vw, 12px);
+  }
+  .long .tile .art {
+    height: clamp(84px, min(9.6vw, 16vh), 245px);
+  }
+  .long .tile .caption {
+    font-size: clamp(10px, min(0.78vw, 1.6vh), 19px);
+    letter-spacing: -0.015em;
+    text-wrap: wrap;
+    line-height: 1.06;
+    overflow-wrap: anywhere;
+  }
+  .long .trail {
+    bottom: 28%;
+  }
+  .long .trail .token {
+    font-size: clamp(10px, 0.82vw, 21px);
+  }
+  .long .tile .watch {
+    display: grid;
+    place-items: center;
+    font-size: clamp(10px, 0.8vw, 18px);
+    line-height: 1.1;
+    min-height: 3em;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0.25em 0.1em;
+  }
+  .long .tile.reachable .position {
+    left: 0.35em;
+    letter-spacing: 0;
+  }
+  .long .tile .distance {
+    font-size: clamp(10px, 0.82vw, 18px);
+    padding: 0.12em 0.28em;
+    top: 26%;
+  }
+  .long .inspect {
+    width: 24px;
+    height: 24px;
+    top: 2px;
+    right: 2px;
+  }
+}
 @media (max-width: 640px) {
   nav {
     gap: 0.18em;
@@ -1631,6 +1679,10 @@ dialog.reference {
   }
   .tile .short {
     font-size: 10px;
+  }
+  .tile.zero .short {
+    font-size: 9px;
+    letter-spacing: -0.05em;
   }
 }
 .flight {

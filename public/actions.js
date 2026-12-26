@@ -7,7 +7,7 @@ const commands = Object.freeze({
     reveal(index);
   },
   roll: () => roll(),
-  declare,
+  beacon,
   ignorePath,
   change,
   swap,

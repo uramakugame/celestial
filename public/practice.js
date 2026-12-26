@@ -25,7 +25,7 @@ function lab() {
           ) +
           '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
         : '') +
-      '<h3>Jump to a situation</h3><p class="muted">Each preset stages a new position with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
+      '<h3>Jump to a situation</h3><p class="muted">Each preset uses the 5/5 board with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
       join(
         [
           'Light IV · final climb',
@@ -50,7 +50,7 @@ function lab() {
           'Meet on Light I',
           'Undertow + Duality · fall',
           'Summit · Transcendence',
-          s.p.length > 2 ? 'Shepherd · three gifts' : 'Shepherd · two gifts',
+          'Shepherd · one gift',
           'Fool + Reversal',
           'Seer · catch a fall',
           'Harmony · optional rerolls',
@@ -60,6 +60,11 @@ function lab() {
           'Transcendence · Mercy’s Well',
           'Communion · give before and after',
           'Guardian · Hard Fall',
+          'Beacon Hill · rescue',
+          'Temple of Return · shortcut',
+          'Shrine of Vows · fixed dice',
+          'Light 6 · extra step',
+          'Return across a gap',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -69,7 +74,6 @@ function forceRoll() {
   let d = [+$('ld').value, +$('dd').value];
   practiceAction(() => {
     log('Playtest · selected dice ' + d.join(' / '));
-    if (path() === 13 && s.declared === null) s.declared = -1;
     roll(d);
   }, BOTH_DICE);
 }
@@ -96,9 +100,8 @@ function placeGuide() {
   practiceAction(() => {
     const first = hand()[0];
     for (let p of s.p) if (p.h.includes(k)) p.h[p.h.indexOf(k)] = first;
-    for (let x of nums) if (s.slot[x] === k) s.slot[x] = first;
+    for (const x of boardNums()) if (s.slot[x] === k) s.slot[x] = first;
     hand()[0] = k;
-    s.declared = null;
     log('Playtest · ' + gname(k) + ' accompanies ' + who() + '.');
   });
 }
@@ -309,7 +312,8 @@ function preset(i) {
       Object.assign(s.slot, {
         1: Guide.Martyr, 2: Guide.Shepherd, 3: Guide.Alchemist, '-1': Guide.Wanderer,
       });
-      overrideSky(Sky.Transcendence);
+      s.revealed = [Sky.Transcendence, Sky.Reversal];
+      s.sky = Sky.Reversal;
     }
     if (i === 30) {
       giveTo(0, Guide.Weaver, Guide.Wanderer);
@@ -317,7 +321,40 @@ function preset(i) {
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer, '-1': Guide.Architect });
       overrideSky(Sky.Communion);
     }
-    for (let n of nums) {
+    if (i === 32) {
+      me().x = -4;
+      s.p[1].x = -5;
+      giveTo(0, Guide.Weaver);
+      giveTo(1, Guide.Alchemist);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer });
+    }
+    if (i === 33) {
+      // Only the Temple has been explored. Its shortcut leaves the gap intact.
+      s.map[1] = Path.FaultLine;
+      s.map[3] = Path.TempleOfReturn;
+      giveTo(0, Guide.Seer);
+      giveTo(1, Guide.Guardian, Guide.Architect);
+      s.slot[3] = Guide.Wanderer;
+    }
+    if (i === 34) {
+      me().x = 2;
+      s.map[2] = Path.ShrineOfVows;
+      giveTo(0, Guide.Weaver, Guide.Alchemist);
+      Object.assign(s.slot, { 1: Guide.Wanderer, 2: Guide.Guardian });
+      overrideSky(Sky.Oppression);
+    }
+    if (i === 35) {
+      giveTo(0, Guide.Architect);
+      giveTo(1, Guide.Weaver, Guide.Shepherd);
+      s.slot[3] = Guide.Seer;
+      s.map[1] = Path.SunlessCourt;
+    }
+    if (i === 36) {
+      me().x = 3;
+      giveTo(1, Guide.Guardian, Guide.Architect);
+      Object.assign(s.slot, { 1: Guide.Shepherd, 3: Guide.Wanderer });
+    }
+    for (const n of boardNums()) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
       if (occupied && n < 0) s.known[n] = true;
@@ -329,14 +366,16 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if (i === 16 || i === 21 || i === 22 || i === 30) return;
+    if ([16, 21, 22, 30, 32].includes(i)) return;
+    if (i === 33 || i === 36) return roll([5, 2]);
+    if (i === 34 || i === 35) return roll([6, 2]);
     if (i === 23) return roll([2, 6]);
     if (i === 24) return roll([4, 2]);
     if (i === 25) return roll([1, 5]);
     if (i === 26) return roll([6, 4, 6, 2, 3, 5]);
     if (i === 27) return roll([6, 6]);
-    if (i === 28) return roll([5, 5]);
-    if (i === 29) return roll([3, 3]);
+    if (i === 28) return roll([4, 5]);
+    if (i === 29) return roll([4, 3]);
     if (i === 31) return roll([2, 6]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);

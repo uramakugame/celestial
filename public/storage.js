@@ -10,6 +10,14 @@ function decodeSave(raw) {
   const state = JSON.parse(raw);
   if (!state || (state.schema != null && ![1, saveSchema].includes(state.schema)))
     throw Error('Unknown save');
+  // Saves from the original board have no length. Resolve dimensions from the
+  // incoming game, even when resuming practice over a different sized table.
+  const originalBoard = state.journey === undefined;
+  if (originalBoard) state.journey = '5/5';
+  if (!journeys.includes(state.journey)) throw Error('Unknown journey length');
+  const nums = boardNums(state);
+  const [precipice, summit] = [nums[0], nums.at(-1)];
+  const ordinary = nums.filter((x) => x && x !== precipice && x !== summit);
   const { p, a, slot, seen, known, map, phase, stats, spread, revealed, dice } = state;
   const ids = (xs, size) =>
     Array.isArray(xs) &&
@@ -31,9 +39,8 @@ function decodeSave(raw) {
     !record(known) ||
     !record(seen) ||
     !nums.includes(state.origin) ||
-    !nums
-      .filter(isPath)
-      .every((x) => Number.isInteger(map[x]) && paths[map[x]] && map[x] < 8 === x < 0) ||
+    Object.keys(map).length !== ordinary.length ||
+    !ordinary.every((x) => Number.isInteger(map[x]) && paths[map[x]] && map[x] < 8 === x < 0) ||
     !ids(spread, 12) ||
     spread.length !== 12 ||
     !ids(revealed, 12) ||
@@ -51,10 +58,9 @@ function decodeSave(raw) {
   }
   if (
     p.some((v) => v.x > 0 && slot[v.x] == null) ||
-    (state.end === 'Enlightenment' &&
-      phase === 'end' &&
-      [1, 2, 3, 4, 5].some((x) => slot[x] == null)) ||
-    (state.test && !['done', 'end'].includes(phase) && Math.abs(p[a].x) !== 5)
+    ((p.some((v) => v.x === summit) || (state.end === 'Enlightenment' && phase === 'end')) &&
+      nums.some((x) => x > 0 && slot[x] == null)) ||
+    (state.test && !['done', 'end'].includes(phase) && ![precipice, summit].includes(p[a].x))
   )
     throw Error('Invalid journey');
   const all = [...p.flatMap((v) => v.h), ...Object.values(slot)];
@@ -62,7 +68,7 @@ function decodeSave(raw) {
     !ids(all, 9) ||
     all.length !== 9 ||
     Object.keys(slot).some((k) => !nums.includes(+k) || +k === 0) ||
-    (state.declared != null && state.declared !== -1 && !ids([state.declared], 9)) ||
+    (state.beaconUsed != null && typeof state.beaconUsed !== 'boolean') ||
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
     (phase === 'spread' && revealed.length === 12) ||
@@ -105,9 +111,10 @@ function decodeSave(raw) {
   state.shieldedLegacy ??= !!state.hermit;
   delete state.hermit;
   state.sky = revealed.at(-1) ?? -1;
-  state.declared ??= null;
+  delete state.declared;
+  state.beaconUsed ??= false;
   state.used ??= null;
-  if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
+  if (phase === 'done' && [precipice + 1, summit - 1].includes(p[a].x)) state.test = false;
   // A move from Origin chosen under the old sky exemption may now
   // have a different winner, rescue point or eligible Guide. Keep the roll.
   const oldCenterMove =
@@ -120,7 +127,10 @@ function decodeSave(raw) {
   // A rescue from an old Dark win may include a now Light-only bonus.
   const extraDarkStep = phase === 'catch' &&
     (state.pending?.w || state.pending?.effects?.includes(skyname(Sky.Duality)));
-  if (oldCenterMove || extraDarkStep) {
+  // The new Lost / Attuned modifiers may change an unfinished move. Preserve
+  // the dice and let the player confirm any offer or catch against the new result.
+  const oldPending = originalBoard && (phase === 'offer' || phase === 'catch');
+  if (oldCenterMove || extraDarkStep || oldPending) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }

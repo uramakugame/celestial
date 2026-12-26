@@ -165,3 +165,71 @@ test('At either end of the journey, confirm a real threshold result to finish fo
     deny(match,[0],'nextTurn');
   }
 });
+
+test('Beacon Hill requires the invited controller, moves only their traveler and cancels a pending Abyss test', () => {
+  const g = fixture({origin: -1});
+  g.p[0].x = -1;
+  g.p[1].x = -5;
+  g.p[2].x = -3;
+  g.seen[-1] = g.known[-1] = g.known[-5] = true;
+  const match = createMatch(names, g);
+  deny(match, [0], 'beacon', 3);
+  deny(match, [0], 'beacon', 0);
+  const called = command(match, [0], 'beacon', 1);
+  assert.equal(called.decision, 1);
+  assert.deepEqual(called.prompt, {kind: 'beacon', to: 1});
+  deny(match, [0], 'respond', true);
+  deny(match, [1], 'roll');
+  const refused = command(match, [1], 'respond', false);
+  assert.equal(refused.decision, 0);
+  assert.equal(refused.game.p[1].x, -5);
+  assert.ok(!refused.game.beaconUsed);
+  command(match, [0], 'beacon', 1);
+  const accepted = command(match, [1], 'respond', true);
+  assert.equal(accepted.game.p[1].x, -1);
+  assert.deepEqual(accepted.game.slot, called.game.slot);
+  assert.deepEqual(accepted.game.p.map(p => p.h), g.p.map(p => p.h));
+  assert.equal(accepted.decision, 0);
+  deny(match, [0], 'beacon', 2);
+  const next = createMatch(names, {...g, p: accepted.game.p, phase: 'done', beaconUsed: true});
+  const started = command(next, [0], 'nextTurn');
+  assert.ok(!started.game.test && !started.game.beaconUsed);
+  assert.equal(started.game.origin, -1);
+  const local = command(next, [1,2], 'beacon', 2);
+  assert.equal(local.prompt, null);
+  assert.equal(local.game.p[2].x, -1);
+});
+
+test('Online threshold pairs allow a sky choice and reject a forged win or movement', () => {
+  const g = fixture({origin: -5, phase: 'after', dice: [4,4], rolled: true, test: true});
+  g.p[0].x = -5;
+  const match = createMatch(names, g);
+  deny(match, [0], 'resolveTest');
+  deny(match, [0], 'move', -4);
+  const after = command(match, [0], 'reveal', 2);
+  assert.equal(after.game.phase, 'done');
+  assert.deepEqual(after.game.revealed, [2]);
+  assert.equal(after.game.p[0].x, -5);
+  assert.ok(!match.ended());
+});
+
+test('A remote Beacon rescue resolves a pending forced fall just like shared controls', () => {
+  for (const local of [true, false]) {
+    const g = fixture({origin: -1, phase: 'after', dice: [2, 5], rolled: true});
+    g.p[0].x = -1;
+    g.p[0].h = [];
+    g.p[1].h.push(2);
+    g.p[1].x = -5;
+    g.slot[1] = g.slot[-1];
+    delete g.slot[-1];
+    g.seen[-1] = g.known[-5] = g.seen[1] = true;
+    const match = createMatch(names, g);
+    command(match, local ? [0, 1] : [0], 'beacon', 1);
+    if (!local) command(match, [1], 'respond', true);
+    const { game, decision } = match.view();
+    assert.equal(decision, 0);
+    assert.equal(game.p[1].x, -1);
+    assert.equal(game.p[0].x, -2);
+    assert.equal(game.phase, 'discover');
+  }
+});

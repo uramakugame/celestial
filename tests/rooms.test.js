@@ -96,7 +96,9 @@ test('Only the assigned player can act and the server rejects duplicate or inval
   const after = await request('act', action(host, revision + 1, 'roll'));
   assert.equal(after.revision, revision + 2);
   assert.equal(after.match.castIndex, 2);
-  assert.ok(after.match.game.dice.every((die) => die >= 1 && die <= 6));
+  // An immediate Hard Fall may already have started the next turn.
+  const { dice, lastFallDice } = after.match.game;
+  assert.ok((dice ?? lastFallDice).every((die) => die >= 1 && die <= 6));
 });
 
 test('Session tokens bind to one room only, removed sessions cannot rejoin by token', async (t) => {

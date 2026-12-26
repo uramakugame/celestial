@@ -1,5 +1,6 @@
 const { randomBytes, randomInt } = require('node:crypto');
 const { travelerSeats, travelerNames } = require('./public/seats');
+const { journeys } = require('./public/engine');
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randomCode = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
@@ -53,6 +54,7 @@ function snapshot(room, caller) {
       id: p.id, name: p.name, online: p.online, canRemove: canRemove(room, caller, p),
     })),
     seats: [...room.seats],
+    journey: room.journey,
     version: room.version,
     revision: room.revision,
     match: room.match?.view() ?? null,
@@ -97,7 +99,7 @@ function waitForUpdate(room, caller, duration, signal) {
 // One registry per HTTP server. The room code is an invitation. Only an
 // individual session token grants control over an existing player's seats.
 function createRooms({
-  createMatch = (names) => require('./match').createMatch(names),
+  createMatch = (names, journey) => require('./match').createMatch(names, null, journey),
   now = Date.now,
   waitMs = 12_000,
   idleMs = 6 * 60 * 60 * 1000,
@@ -138,7 +140,7 @@ function createRooms({
       do code = randomCode(); while (rooms.has(code));
       caller.lastSeen = time;
       const room = {
-        code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]),
+        code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
         version: 1, revision: 0, updated: time, waiting: new Set(), match: null,
       };
       rooms.set(code, room);
@@ -207,7 +209,7 @@ function createRooms({
       }
       room.revision++;
     } else {
-      requireRoom(['assign', 'start', 'reset'].includes(command), 404, 'Unknown room request.');
+      requireRoom(['assign', 'journey', 'start', 'reset'].includes(command), 404, 'Unknown room request.');
       requireRoom(room.host === caller.id, 403, 'Only the host can do that.');
       if (command === 'reset') {
         requireRoom(room.match?.ended(), 409, 'Finish this journey first.');
@@ -216,13 +218,16 @@ function createRooms({
         room.revision++;
       } else {
         requireRoom(!room.match, 409, 'This journey has already started.');
-        if (command === 'assign') {
+        if (command === 'journey') {
+          requireRoom(journeys.includes(data.journey), 400, 'Choose a journey length.');
+          room.journey = data.journey;
+        } else if (command === 'assign') {
           requireRoom(room.players.length === 3 && room.players.some((p) => p.id === data.id),
             409, 'Select one of three players to guide two travelers.');
           room.seats = travelerSeats(room.players.map((p) => p.id), data.id);
         } else {
           requireRoom(room.players.every((p) => p.online), 409, 'Wait for everyone to reconnect or remove offline players.');
-          room.match = createMatch(travelerNames(room.players, room.seats));
+          room.match = createMatch(travelerNames(room.players, room.seats), room.journey);
           room.revision++;
         }
       }
