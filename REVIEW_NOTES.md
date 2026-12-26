@@ -1,4 +1,14 @@
-# Celestial 0.8.0 · Review follow-up
+# Celestial · Review follow-up
+
+## 0.10.0 · Online play and learning
+
+- **Ownership** follows the traveler making a decision. Try offering another person's Martyr. The owner must decide, even on a companion's turn. A person controlling both travelers can decline in place.
+- **Reconnect** retains pending decisions. Refresh on the recipient's device during a gift. Leave the room and confirm that a remaining player controls the same traveler with the same hand.
+- **Shared information** includes all four hands. Undiscovered Paths, waiting Guide identities and face-down Celestials are concealed on the server. A stale or unauthorized action leaves the match unchanged.
+- **Local isolation** keeps online rooms, practice and tutorial moves out of the local save. The tutorial works in the single-file build too.
+- **Hosting limit** applies to active rooms. They live in one process and end when that process restarts. Durable recovery across deployments is a future improvement.
+
+## Earlier review
 
 The [0.7.6 source](https://github.com/uramakugame/celestial/tree/26a813e601ad5028aed5f88ca1ba27f40f028b20) was the basis of the review. This release builds on 0.7.7.
 
@@ -14,7 +24,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 02 · Shrine of Vows | Gifts and swaps leave the original vow in place. Only a legitimate Path waiver or a new turn lifts the restriction. | Declare the Shepherd, send the other Guide and swap the Shepherd with the watcher. The new Guide cannot act under that vow. |
 | 03 · Playtest | The regular journey and tab-specific practice table have separate storage. Practice has its own Undo history. | Use two presets, refresh and return to the journey. |
 | 04 · Sky | The summary distinguishes revealed cards from effects in force. Available Providence opens its own reroll even after another reveal. | Try **Stacked skies** and **Light and Dark rerolls**. |
-| 05 · Guardian | Updated in 0.8.4. Once a fall begins, the Guardian has one rescue point after the required steps. | In **Undertow + Duality · fall**, select the Precipice. The only catch is at Dark III. |
+| 05 · Guardian | Updated in 0.8.4. Once a fall begins, the Guardian has one rescue point after the required steps. | In **Undertow + Duality · fall**, the only catch is at Dark III. Decline to reach the Precipice. |
 | 06 · Hidden Guide | Returning to Dark IV reveals the location and its Guide together. It skips the landing prompt. | Survive after skipping IV. The tile, inspection and swap now agree. |
 | 07 · Saves | A versioned loader checks the table before drawing it. An unreadable save remains untouched during unsaved play. Starting over from recovery first attempts a backup. | Recovery, older names, missing fields and unavailable storage have automated checks. |
 | 08 · Keyboard | Focus follows the decision. Arrow keys step through available destinations. Enter selects. A sensitive choice receives focus on its heading first. | Try **Meet on Light I** using the keyboard. Escape closes the dialog. |
@@ -25,11 +35,13 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
 | 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
 | 15 · Falls | The log counts a long fall only if an empty gap extends the completed move. A rescue at the intended landing or extra steps alone do not count. | Compare accepting and declining a rescue, then Undo. |
-| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.3 the tests cover 30 presets for each player count. |
+| 16 · Practice deals | Stacked skies has four different Light Paths. Each preset is checked at two, three and four players. | As of 0.9.4 the tests cover 31 presets for each player count. |
 
 ## Rule decisions
 
-- Updated in 0.9.0. Giving stays available before, during and after threshold tests. Celestials apply as usual, including Isolation and Harmony.
+- Give before rolling or after resolving the roll, including with Communion or the Shepherd. Ordinary falls, rescues and returns to IV from either threshold allow gifts. Try **Communion · give before and after**.
+- **Hard Fall** ends the turn on landing when Dark wins outright with a final 6 showing on the Dark die. Compare **Guardian · rescue** and **Guardian · Hard Fall**. Both allow the rescue. Only the first allows an immediate pickup. Double sixes and threshold tests are exempt.
+- While deciding the roll you can still pick up, leave or swap Guides and use eligible abilities. A final Dark win forces descent once no choices remain. The Rampart, the Ledge and the Guardian retain their usual effects. Duality applies only on a Light win, in either direction.
 - The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hermitage on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
 - Updated in 0.9.2. The Alchemist normally flips only the higher visible face. While Harmony is active, flip both dice together, even on doubles. A Guided player with this combination can secure Light on any threshold roll. A Lost player borrowing the Alchemist through Transcendence still loses ties.
 
@@ -38,7 +50,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 - The rules now validate destinations, commitments, offers and threshold actions. Practice and saving have their own files. Optional rerolls use stable identifiers in saved games. The original card numbers and local save key remain compatible.
 - The board and turn region stay mounted. Path illustrations are cached and unchanged tiles keep their DOM. Timing, hover, keyboard, reload, the two endings and both delivery formats have automated checks.
 - **No deck reorder or wholesale ID migration.** Existing journeys refer to numeric slots. Renumbering them would risk changing live games without adding a player benefit. Named IDs and a save schema provide a starting point for future changes.
-- **No new balance changes, round limit or player tracking.** Simulated turns can detect broken choices. They cannot establish how often real groups collaborate well, how the Alchemist feels or whether everyone felt involved.
+- **No round limit or player tracking.** Simulated turns can detect broken choices. They cannot establish how often real groups collaborate well, how the Alchemist feels or whether everyone felt involved.
 - **Keep all twelve Celestials visible.** Hiding them on small screens would make it harder to see stacked effects. The spread wraps there. Very short windows can show a shorter summary in a paired hand. Inspect the Guide or open Cards for the full text.
-- **Keep the explicit handoff.** End turn protects the opportunity to give, pick up or replace a Guide. Ordinary movement needs no second confirmation. Offering a Guide, accepting a rescue and resolving a threshold still require a decision.
+- **Keep the explicit handoff after ordinary landings.** End turn protects the opportunity to give, pick up or replace a Guide. A Hard Fall advances the turn automatically. Offering a Guide, accepting a rescue and resolving a threshold still require a decision.
 - **Keep the larger simulations out of per-push checks.** They are useful for stress testing but add variable runtime. Repeatable interaction tests run on each development push.

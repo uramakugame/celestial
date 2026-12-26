@@ -77,6 +77,10 @@ function decodeSave(raw) {
   ) {
     throw Error('Invalid game position');
   }
+  if (state.lastFallDice != null && (phase !== 'before' || !Array.isArray(state.lastFallDice) ||
+      state.lastFallDice.length !== 2 || state.lastFallDice[1] !== 6 ||
+      !Number.isInteger(state.lastFallDice[0]) || state.lastFallDice[0] < 1 || state.lastFallDice[0] > 5))
+    delete state.lastFallDice;
   if (dice != null || ['after', 'catch', 'offer', 'end'].includes(phase)) {
     if (
       !Array.isArray(dice) ||
@@ -105,13 +109,10 @@ function decodeSave(raw) {
     (revealed.includes(Sky.Reversal) ||
       (phase === 'catch' && revealed.includes(Sky.Undertow)) ||
       (phase === 'offer' && !p[a].h.length && revealed.includes(Sky.Isolation)));
-  // Older saves could spend Duality partway through a fall or Wanderer on a Dark win.
-  // Keep a legal Duality move if the shorter route had a safe landing.
-  const extendedFall =
-    state.catchAt < -1 &&
-    slot[state.catchAt + 1] == null &&
-    state.pending?.effects?.includes(skyname(Sky.Duality));
-  if (oldCenterMove || (phase === 'catch' && (state.pending?.w || extendedFall))) {
+  // A rescue from an old Dark win may include a now Light-only bonus.
+  const extraDarkStep = phase === 'catch' &&
+    (state.pending?.w || state.pending?.effects?.includes(skyname(Sky.Duality)));
+  if (oldCenterMove || extraDarkStep) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }
@@ -131,6 +132,8 @@ function decodeSave(raw) {
 }
 
 function saveGame() {
+  if (online) return 'Room ' + online.code;
+  if (lesson || tutorialFromHome) return 'Tutorial';
   if (!practice && recovery) return 'Unsaved · Recovery';
   try {
     const store = practice ? sessionStorage : localStorage;
@@ -152,7 +155,7 @@ function load() {
       recovery = true;
     }
   }
-  // First-time players can start directly from the spread without opening setup.
+  // Keep the local journey in memory while visiting a room or the tutorial.
   openingPending = !s && !recovery;
   if (!s) fresh(defaults(4));
   if (!recovery) {
@@ -170,8 +173,7 @@ function load() {
       } catch {}
     }
   }
-  render();
-  if (recovery) recoveryPrompt();
+  bootTable();
 }
 function recoveryPrompt() {
   pop(

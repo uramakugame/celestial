@@ -3,12 +3,48 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Celestial · The shared journey · 0.9.3</title>
+    <title>Celestial · The shared journey · 0.10.0</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="lobby.css" />
+    <link rel="stylesheet" href="tutorial.css" />
   </head>
   <body>
     <canvas aria-hidden="true"></canvas>
-    <main>
+    <section id="foyer" hidden>
+      <div class="front">
+        <div class="skyline" aria-hidden="true"></div>
+        <div class="frontTitle">
+          <div class="skybadge" aria-hidden="true"><svg viewBox="0 0 50 50"><use href="#compass" /></svg></div>
+          <h1>Celestial</h1>
+          <p>Four travelers. One shared journey.</p>
+        </div>
+        <div class="arrival">
+          <section id="home">
+            <div id="entry">
+              <h2 id="entryTitle">Gather your companions</h2>
+              <p id="entryHint">Play alone or invite up to three friends.</p>
+              <label for="displayName">Your name</label>
+              <input id="displayName" autocomplete="nickname" maxlength="16" placeholder="Enter a name" />
+              <button class="primary" id="createRoom">Create lobby</button>
+              <div class="divider">or join a lobby</div>
+              <div class="codeRow">
+                <input id="roomCode" maxlength="6" autocomplete="off" autocapitalize="characters" aria-label="Lobby code" placeholder="Room code" />
+                <button id="joinRoom">Join lobby</button>
+              </div>
+            </div>
+            <div id="offlineIntro" hidden><h2>Begin your journey</h2><p>Share this device or guide all four travelers yourself. Open the hosted game to invite friends online.</p></div>
+            <div id="entryError" role="alert"></div>
+            <div class="frontLinks">
+              <button id="localPlay">Play on this device</button>
+              <button id="learnHome" aria-label="Tutorial">Tutorial</button>
+            </div>
+          </section>
+          <section id="lobby" hidden aria-label="Private lobby"></section>
+        </div>
+      </div>
+    </section>
+    <div id="networkMessage" hidden role="status" aria-live="polite"></div>
+    <main hidden>
       <header>
         <div class="brand flex">
           <svg id="compass" viewBox="0 0 50 50" fill="none" stroke="currentColor">
@@ -18,13 +54,16 @@
             <path d="M25 12L27 23L38 25L27 27L25 38L23 27L12 25L23 23Z" fill="currentColor" />
           </svg>
           <h1>CELESTIAL</h1>
-          <span class="version">V0.9.3</span>
+          <span class="version">V0.10.0</span>
         </div>
         <nav>
-          <button id="returnJourney" hidden onclick="returnToJourney()">Return to journey</button>
+          <button id="roomButton" hidden onclick="roomDetails()">Lobby</button>
+          <button id="returnJourney" hidden onclick="lesson ? exitTutorial() : returnToJourney()">Return to journey</button>
+          <button id="goHome" onclick="showHome()">Home</button>
+          <button id="learnGame" onclick="launchTutorial()">Tutorial</button>
           <button onclick="reference()">Cards</button><button onclick="rules()">How to play</button
           ><button onclick="historyView()">Journey log</button
-          ><button onclick="lab()">Playtest</button><button onclick="setup()">＋ New game</button>
+          ><button id="playtest" onclick="lab()">Playtest</button><button id="setup" onclick="setup()">＋ New game</button>
         </nav>
       </header>
       <div id="table"></div>
@@ -36,9 +75,14 @@
     </dialog>
     <script src="cards.js"></script>
     <script src="engine.js"></script>
+    <script src="actions.js"></script>
+    <script src="seats.js"></script>
     <script src="table.js"></script>
     <script src="storage.js"></script>
     <script src="practice.js"></script>
+    <script src="horizon.js"></script>
+    <script src="lobby.js"></script>
+    <script src="tutorial.js"></script>
     <script src="menus.js"></script>
   </body>
 </html>

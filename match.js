@@ -1,0 +1,108 @@
+// One isolated instance of the browser rules per room. Only bundled source is
+// compiled. A player sends an action name and data, never a board or a roll.
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const { Script } = require('node:vm');
+const rules = new Script(
+  ['cards.js', 'engine.js', 'actions.js'].map((name) =>
+    readFileSync(join(__dirname, 'public', name), 'utf8')).join('\n') + `
+  ({
+    start(names) { fresh(names); },
+    get state() { return s; },
+    set state(game) { s = game; },
+    commands, castFor, advanceForcedDark, guardianOwner, offers, transfers,
+    cancelMove, offer, give, log, who, gname
+  })`,
+  { filename: 'celestial-rules.js' },
+);
+
+const signatures = {
+  reveal: 'n', roll: '', declare: 'n', ignorePath: '', change: 'dn', swap: 'nn',
+  give: 'nnb', leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
+  offer: 'nn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
+  resolveTest: '', settleTie: '', nextTurn: '', respond: 'b',
+};
+function validAction(action) {
+  if (!action || typeof action.name !== 'string' || !Array.isArray(action.args) ||
+      !Object.hasOwn(signatures, action.name)) return false;
+  const signature = [].concat(signatures[action.name]).find((sig) => sig.length === action.args.length);
+  return signature !== undefined && action.args.every((arg, i) => {
+    if (signature[i] === 'b') return typeof arg === 'boolean';
+    if (signature[i] === 'd' && typeof arg === 'string') return arg.length <= 40;
+    return Number.isSafeInteger(arg);
+  });
+}
+function publicGame(state) {
+  const game = structuredClone(state);
+  for (const x of Object.keys(game.map)) if (!game.seen[x]) delete game.map[x];
+  for (const x of Object.keys(game.slot)) {
+    if (+x < 0 && !game.known[x]) game.slot[x] = -1; // a watcher, identity unknown
+  }
+  game.spread = game.spread.map((k) => game.revealed.includes(k) ? k : -1);
+  return game;
+}
+function createMatch(names, saved = null) {
+  const engine = rules.runInNewContext();
+  if (saved) engine.state = structuredClone(saved);
+  else engine.start(names);
+  let prompt = null;
+  let castIndex = null;
+  function decision() {
+    if (prompt) return prompt.to;
+    if (engine.state.phase === 'catch') return engine.guardianOwner();
+    return engine.state.a;
+  }
+  function respond(yes) {
+    const {kind, to, guide, shepherd} = prompt;
+    if (kind === 'martyr') {
+      if (yes) engine.offer(to, guide);
+      else engine.cancelMove(true);
+    } else if (yes) engine.give(to, guide, shepherd);
+    else engine.log(engine.who(to) + ' declined the ' + engine.gname(guide) + '.');
+    prompt = null;
+  }
+  function act(owned, action) {
+    if (!validAction(action)) throw Error('Unknown action.');
+    const { name, args } = action;
+    const s = engine.state;
+    if (s.phase === 'end' || !owned.includes(decision())) throw Error('Another traveler must act.');
+    if (prompt) {
+      if (name !== 'respond') throw Error('Answer the offer first.');
+      respond(args[0]);
+      castIndex = null;
+      return;
+    }
+    if (name === 'respond' || (s.phase === 'catch' && !['catchFall', 'fall'].includes(name)))
+      throw Error('That decision is unavailable.');
+    const [to, guide, shepherd] = args;
+    if (name === 'cancelMove' && args[0]) {
+      // A human controlling both travelers may decline in the local choice dialog.
+      const volunteer = engine.offers().find(([i]) => i !== s.a);
+      if (s.phase !== 'offer' || !volunteer || !owned.includes(volunteer[0]))
+        throw Error('Only the owner may decline the Martyr.');
+    }
+    if (!owned.includes(to)) {
+      const gift = name === 'give' && engine.transfers(shepherd).some(([i, g]) => i === to && g === guide);
+      const martyr = name === 'offer' && s.phase === 'offer' &&
+        engine.offers().some(([i, g]) => i === to && g === guide);
+      if (gift || martyr) {
+        prompt = {kind: gift ? 'gift' : 'martyr', to, guide, shepherd: !!shepherd};
+        castIndex = null;
+        return;
+      }
+    }
+    const before = JSON.stringify(s);
+    const adjusting = s.phase === 'after';
+    engine.commands[name](...args);
+    if (before === JSON.stringify(s)) throw Error('That action is no longer available.');
+    castIndex = engine.castFor(name, args);
+    if (castIndex !== null || adjusting) engine.advanceForcedDark();
+  }
+  return {
+    act,
+    view: () => ({ game: publicGame(engine.state), decision: decision(),
+      prompt: prompt && {...prompt}, castIndex }),
+    ended: () => engine.state.phase === 'end',
+  };
+}
+module.exports = { createMatch };

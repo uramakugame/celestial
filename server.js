@@ -1,9 +1,62 @@
 const { createServer } = require('node:http');
 const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
+const { createRooms, RoomError } = require('./rooms');
 
-// Only these flat, bundled assets are served. No repository files are public.
-function createApp() {
+const bodyLimit = 8 * 1024;
+function send(res, status, body) {
+  if (res.destroyed || res.writableEnded) return;
+  if (status === 503) res.setHeader('Connection', 'close');
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'no-store',
+  }).end(JSON.stringify(body));
+}
+function roomRequest(rooms, command, req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return send(res, 405, { error: 'Use POST for room requests.' });
+  }
+  if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+    req.resume();
+    return send(res, 415, { error: 'Send JSON to this endpoint.' });
+  }
+  let size = 0;
+  const parts = [];
+  const disconnected = new AbortController();
+  res.once('close', () => disconnected.abort());
+  req.on('error', () => disconnected.abort());
+  req.on('data', (part) => {
+    size += part.length;
+    if (size > bodyLimit) {
+      if (!res.headersSent) {
+        res.setHeader('Connection', 'close');
+        send(res, 413, { error: 'Request too large.' });
+      }
+    } else parts.push(part);
+  });
+  req.on('end', async () => {
+    if (size > bodyLimit || disconnected.signal.aborted) return;
+    let data;
+    try {
+      data = JSON.parse(Buffer.concat(parts).toString('utf8'));
+    } catch {
+      return send(res, 400, { error: 'Invalid JSON.' });
+    }
+    try {
+      const body = await rooms.request(command, data, disconnected.signal);
+      send(res, 200, body);
+    } catch (err) {
+      if (err instanceof RoomError) return send(res, err.status, { error: err.message });
+      console.error('Room request failed', err);
+      send(res, 500, { error: 'Unable to update the room. Try again.' });
+    }
+  });
+}
+
+function createApp(options) {
+  // Only these flat, bundled assets are served. No repository files are public.
   const root = path.join(__dirname, 'public');
   const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
   const resources = new Map();
@@ -13,12 +66,15 @@ function createApp() {
   }
   resources.set('/', resources.get('/index.html'));
   resources.set('/health', { type: 'text/plain', data: Buffer.from('ok') });
-  return createServer((req, res) => {
+  const rooms = createRooms(options);
+  const server = createServer((req, res) => {
+    const route = req.url.split('?')[0];
+    if (route.startsWith('/api/')) return roomRequest(rooms, route.slice(5), req, res);
     if (!['GET', 'HEAD'].includes(req.method)) {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
     }
-    const entry = resources.get(req.url.split('?')[0]);
+    const entry = resources.get(route);
     if (!entry) {
       res.writeHead(404).end('Not found');
       return;
@@ -32,6 +88,13 @@ function createApp() {
     });
     res.end(req.method === 'HEAD' ? undefined : entry.data);
   });
+  // An outstanding wait must not delay a deployment or a graceful shutdown.
+  const close = server.close.bind(server);
+  server.close = (callback) => {
+    rooms.shutdown();
+    return close(callback);
+  };
+  return server;
 }
 module.exports = { createApp };
 if (require.main === module) {

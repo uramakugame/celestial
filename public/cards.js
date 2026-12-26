@@ -51,7 +51,11 @@ const guides = [
     'During another player’s fall',
     'Place the Guardian on the first empty Dark landing to catch another player.',
   ],
-  ['Shepherd', 'Anytime on your turn', 'Send another Guide you carry to any player. Repeat freely.'],
+  [
+    'Shepherd',
+    'When giving is allowed',
+    'Send another Guide you carry to any player. Repeat freely.',
+  ],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
   ['Fool', 'Passive', 'Ignore all Path and Celestial effects, even those that help you.'],
   [
@@ -97,13 +101,13 @@ const skies = [
   ['Eclipse', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
   ['Isolation', 'Players cannot give Guides to each other or offer the Martyr.'],
   ['Oppression', 'Reroll a Light 6 once.'],
-  ['Duality', 'You may add 1 step in either direction before a fall begins.'],
+  ['Duality', 'On a Light win, you may add 1 step in either direction.'],
   ['Reversal', 'The lower die wins. Matching dice resolve as usual.'],
   [
     'Transcendence',
     'Use the Guide watching your location, even at a threshold. Lost players remain Lost.',
   ],
-  ['Communion', 'Before rolling, you may give Guides to other players across any distance.'],
+  ['Communion', 'Whenever you can give a Guide, you may give it across any distance.'],
 ];
 // Alignment is independent of the IDs stored in the spread and saved journeys.
 const alignments = {

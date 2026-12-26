@@ -10,7 +10,8 @@ test('Railway health, home and linked assets work without serving private source
   const html = await (await get('')).text();
   assert.match(html, /CELESTIAL/);
   const files = [...html.matchAll(/(?:href|src)="([\w.-]+)"/g)].map((m) => m[1]);
-  assert.equal(files.length, 7);
+  for (const name of ['engine.js', 'actions.js', 'lobby.js', 'seats.js', 'tutorial.js', 'tutorial.css', 'lobby.css'])
+    assert.ok(files.includes(name));
   for (let file of files) assert.equal((await get(file)).status, 200);
   for (let file of ['.git/config', 'server.js', 'package.json', '.env'])
     assert.equal((await get(file)).status, 404);

@@ -57,7 +57,10 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --fail --retry 5 --retry-connrefused --retry-delay 1 http://127.0.0.1:39080/health
           python tests/browser.py http://127.0.0.1:39080/
+          python tests/tutorial.py http://127.0.0.1:39080/
+          python tests/multiplayer.py http://127.0.0.1:39080/
       - name: Test the exported game in Chromium
         run: |
           version=$(node -p "require('./package.json').version")
           python tests/browser.py "file://$PWD/dist/Celestial-v$version.html"
+          python tests/tutorial.py "file://$PWD/dist/Celestial-v$version.html"

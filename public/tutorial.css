@@ -1,0 +1,177 @@
+/* The current instruction occupies the sky and log row. Keep the table and
+   the active hand visible while the learner works directly with the cards. */
+.learning .band,
+.learning .stage .controls button[data-lesson-lock],
+.learning .stage .controls:not(:has(.lessonTarget)) {
+  display: none;
+}
+#lessonStrip {
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  gap: 1.35em;
+  align-items: center;
+  min-height: 6.1em;
+  margin-block: var(--gap);
+  padding: 0.55em 1.15em;
+  border: 1px solid #eac78772;
+  border-radius: 0.9em;
+  background:
+    radial-gradient(ellipse at 7% 0%, #94704326, transparent 48%),
+    linear-gradient(110deg, #242438, #101a30);
+  box-shadow: inset 0 0 2em #b68a4810;
+}
+#lessonProgress {
+  display: grid;
+  justify-items: center;
+  min-width: 9.5em;
+  gap: 0.15em;
+  border-right: 1px solid #e1bb743f;
+  padding-right: 1.2em;
+}
+#lessonProgress small {
+  color: var(--gold);
+}
+#lessonProgress span {
+  font: 1.17em Georgia, serif;
+}
+#lessonProgress div {
+  margin-top: 0.42em;
+  display: flex;
+  gap: 0.8em;
+}
+#lessonProgress i {
+  height: 0.44em;
+  width: 0.44em;
+  transform: rotate(45deg);
+  border: 1px solid #caa9829c;
+}
+#lessonProgress i.lit {
+  border-color: var(--gold);
+  background: var(--gold);
+  box-shadow: 0 0 0.5em #edca7a99;
+}
+#lessonCopy h3 {
+  color: var(--gold);
+  font-size: 1.29em;
+  margin-bottom: 0.13em;
+}
+#lessonCopy p {
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+#lessonControls {
+  display: flex;
+  gap: 0.45em;
+  font-size: 0.9em;
+}
+#lessonControls button {
+  min-height: 32px;
+  white-space: nowrap;
+}
+#lessonControls button:not(.primary) {
+  color: #e0deed;
+  background: #151e32;
+}
+.learning button.lessonTarget:not(.primary, .die) {
+  border-color: #88f7e2;
+  box-shadow: 0 0 0 1px var(--action), 0 0 1.5em #72e7d955;
+}
+.learning .lessonTarget:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.learning .picking button[data-lesson-lock] {
+  opacity: 0.49;
+  border-color: var(--line);
+  color: var(--mist);
+}
+.learning button.die[data-lesson-lock] {
+  opacity: 1;
+}
+.learning button.die[data-lesson-lock] small {
+  text-decoration: none;
+}
+.learning button.die[data-lesson-lock] svg {
+  outline: none;
+}
+.learning .gCard[data-lesson-lock] {
+  opacity: 0.78;
+}
+@media (min-width: 1001px) and (max-height: 820px) {
+  #lessonStrip {
+    gap: 1em;
+    min-height: 5.4em;
+    padding-block: 0.36em;
+    margin-block: 0.45em;
+  }
+  #lessonCopy h3 {
+    font-size: 1.17em;
+  }
+}
+@media (min-width: 1001px) and (max-height: 670px) {
+  #lessonStrip {
+    min-height: 4.55em;
+    margin-block: 0.35em;
+    gap: 0.8em;
+  }
+  #lessonCopy {
+    font-size: 12px;
+  }
+  #lessonCopy h3,
+  #lessonCopy p {
+    display: inline;
+  }
+  #lessonCopy h3 {
+    margin-right: 0.45em;
+  }
+}
+@media (max-width: 1000px) {
+  #lessonStrip {
+    grid-template-columns: 1fr auto;
+    gap: 0.3em;
+    padding: 0.7em 0.9em;
+    margin-block: 0.5em;
+  }
+  #lessonProgress {
+    grid-area: 1 / 1;
+    justify-items: start;
+    border-right: none;
+    padding: 0;
+    gap: 0.25em;
+  }
+  #lessonProgress span {
+    display: none;
+  }
+  #lessonControls {
+    grid-area: 1 / 2;
+    font-size: 12px;
+  }
+  #lessonControls button {
+    min-height: 35px;
+    padding-inline: 0.72em;
+  }
+  #lessonCopy {
+    grid-area: 2 / 1 / 3 / -1;
+    font-size: 14px;
+  }
+  #lessonCopy h3 {
+    font-size: 1.15em;
+  }
+  .learning .stage {
+    min-height: 0;
+  }
+}
+@media (max-width: 370px) {
+  #lessonStrip {
+    padding-inline: 0.65em;
+  }
+  #lessonControls button {
+    padding-inline: 0.5em;
+  }
+}
+/* Consecutive guided actions often share the same screen position. Keep
+   their hit areas fixed when the pointer rests on the next button's edge. */
+.learning button.lessonTarget:hover {
+  transform: none;
+}

@@ -1,0 +1,152 @@
+/* An open sky on the gathering screen. The board keeps its own compact header. */
+#foyer {
+  --edge: #e8c38248;
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  background: linear-gradient(110deg,#33235f30,transparent 60%,#0b172988);
+  isolation: isolate;
+  font-size: clamp(15px, 1.16vw, 21px);
+}
+.front {
+  display: grid;
+  width: min(91%, 78em);
+  margin: auto;
+  grid-template-columns: 1.45fr 1fr;
+  align-items: center;
+  gap: 3em;
+  padding: 3em 0;
+}
+.skyline {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.frontTitle { text-align: center; padding-bottom: min(37svh, 23em); }
+.frontTitle h1 {
+  font: normal clamp(3em, 5.6vw, 7.8em)/1.12 Georgia, serif;
+  color: #ffe3ab;
+  text-shadow: 0 0 36px #ffbd692e;
+  text-transform: uppercase;
+  letter-spacing: .133em;
+  padding-left: .133em;
+}
+.frontTitle p { font: italic 1.34em/1.5 Georgia, serif; color: #e4dcef; margin: .66em 0 0; }
+.skybadge { display:flex; align-items:center; justify-content:center; gap:1em; margin-bottom:1em; }
+.skybadge svg { width: 3.2em; height:3.2em; color: var(--gold); }
+.skybadge::before, .skybadge::after { content:''; height:1px; width:6em; background:linear-gradient(90deg,transparent,#f5cb8199); }
+.skybadge::after { transform:scale(-1); }
+.arrival {
+  width: 100%;
+  max-width: 29em;
+  justify-self:center;
+  padding: 2.4em;
+  position:relative;
+  background: linear-gradient(153deg,#1c233aef,#0c1425f7 85%);
+  border:1px solid var(--edge);
+  border-radius:1.25em;
+  box-shadow:0 1.8em 6em #06091666, inset 0 0 0 5px #101729, inset 0 0 0 6px #eac57717;
+}
+.arrival h2 { font-size:1.85em; color: #ffdfaa; text-wrap:balance; line-height:1.18; }
+.arrival p { margin: .7em 0 1.5em; color: #bfcae0; line-height:1.55; font-size:.96em; }
+.arrival label, .arrival small, .divider {
+  display:block; font-size:.75em; font-weight:600; color:#bbcade;
+  letter-spacing:.13em; text-transform:uppercase;
+}
+.arrival input, .arrival button, .arrival select { min-height:3em; }
+.arrival input, .arrival select {
+  width:100%;
+  background:#060d1c99;
+  padding:.8em .95em;
+  border:1px solid #6f819c88;
+}
+.arrival input::placeholder {color:#94a2bc;}
+#displayName, #extraTraveler { margin-top:.5em; }
+#extraTraveler { font-size:1.28em; }
+#roomCode { min-width:0; text-transform:uppercase; font-variant-numeric: tabular-nums; letter-spacing:.13em; }
+#roomCode::placeholder { text-transform:none; letter-spacing:0; }
+#createRoom { display:block; width:100%; margin-top:.82em; }
+#foyer .primary:hover { color:#251b11; background:linear-gradient(110deg,#ffe7bb,#efba75); }
+.codeRow, .frontLinks, .invite, .roomActions { display:flex; align-items:center; gap:.65em; }
+.codeRow button { flex:none; padding-inline:1.25em; }
+.divider { display:flex; align-items:center; gap:.95em; margin:2em 0; font-size:.7em; color:var(--mist); }
+.divider::before, .divider::after { content:''; flex:1; height:1px; background:#c6d7f930; }
+.frontLinks {
+  border-top: 1px solid var(--line);
+  margin-top:1.5em;
+  padding-top:.94em;
+  justify-content:space-between;
+}
+.frontLinks button { background:transparent; padding:.5em .1em; border:0; font-size:.94em; color:#e8ebf6; }
+.frontLinks #learnHome { color:var(--action); }
+.frontLinks #learnHome::before { content:'✧ '; }
+.frontLinks button:hover { color:#ffe3ad; }
+#entryError:not(:empty) { color: #ffba9a; margin-top:.86em; }
+#lobby .between { gap:.4em; }
+#lobby .invite {
+  background: linear-gradient(110deg,#6c618830,#595e7715);
+  border:1px solid var(--line);
+  margin-top:1.3em;
+  padding:.8em 1em;
+  border-radius:.65em;
+  justify-content:space-between;
+}
+#inviteCode { display:block; margin-top:.1em; font:bold 1.65em/1.15 Georgia,serif; letter-spacing:.14em; color:#ffdfaa; }
+#copyInvite { font-size:.87em; }
+.members { margin:.9em 0; }
+.member {
+  display:flex; gap:.7em; align-items:center; padding:.7em 0; min-height:3.45em;
+  border-bottom:1px solid var(--line); overflow-wrap:anywhere;
+}
+.member small { display:block; font-size:.68em; letter-spacing:.09em; }
+.member b { font-weight:500; }
+.presence { width:.55em; height:.55em; border-radius:50%; background:#817a86; flex:none; }
+.presence.online {background:var(--action); box-shadow:0 0 10px #81efdc66;}
+.stones {display:flex; margin-left:auto; gap:.3em; font-size:.92em; }
+.stones .token {flex:none;}
+.member .remove {font-size:.75em; padding:.2em .4em; color:var(--mist); min-height:2.4em; border-color:transparent; background:transparent;}
+.allocation {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3em .9em; font-size:.92em; margin:1.3em 0 1em;}
+.allocation small {grid-column:span 2; margin-bottom:.35em;}
+.allocation span {color:var(--c); overflow-wrap:anywhere;}
+.roomActions {justify-content:space-between; }
+#lobby #leaveRoom { background:transparent; border-color:transparent; color:#c7d0e4; padding-inline:.24em; }
+#networkMessage {
+  position:fixed; z-index:10; bottom:1.4em; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:92%; background:#102039; color:#f7dfa7; border:1px solid #eaca9240;
+  padding:.72em 1em; border-radius:.8em; box-shadow:0 10px 30px #0005; pointer-events:none;
+}
+#roomButton { color:var(--action); border-color:#81efdc44; }
+.seat.mine .title .token { outline:1px solid #fff8; outline-offset:2px; }
+.seat.mine .title h3::before {content:'You · '; color:var(--action); font: 600 .7em system-ui; }
+@media (max-width: 1050px) {
+  .front { gap:1.85em; width:94%; grid-template-columns: 1.15fr 1fr; }
+  .arrival {padding:1.95em;}
+  nav button { padding-inline:.48em; }
+}
+@media (max-width: 780px) {
+  #foyer {font-size:16px;}
+  .front {grid-template-columns:1fr; width:min(92%, 28em); padding:2em 0; gap:0;}
+  .frontTitle {padding-bottom:clamp(7.75em,20svh,11em);}
+  .frontTitle h1 {font-size:clamp(2.05em,10.7vw,3.45em);}
+  .frontTitle p {margin:.25em 0 0; font-size:1.03em;}
+  .skybadge {margin-bottom:.6em;}
+  .skybadge svg {height:2em;width:2em;}
+  .arrival {padding:1.6em;}
+  .arrival h2 {font-size:1.55em;}
+  .arrival p {margin:.5em 0 1em; font-size:.9em;}
+  .divider {margin:1.6em 0;}
+  .frontLinks {margin-top:1.2em;padding-top:.6em;}
+  .frontLinks button {font-size:.9em;}
+  #lobby .invite {padding:.7em;}
+  .roomActions button {padding-inline:.6em;}
+  #inviteCode {font-size:1.25em;}
+  .member {gap:.4em;}
+}
+@media (max-width: 365px) {
+  .arrival {padding:1.25em;}
+  .codeRow button {padding-inline:.6em;}
+  .frontLinks button {font-size:.81em;}
+}
+.skyline canvas { position:absolute; inset:0; width:100%; height:100%; opacity:1; }

@@ -1,0 +1,185 @@
+"""Exercise a private room in isolated Chromium contexts against a running server."""
+import os
+import re
+import sys
+from urllib.parse import parse_qs, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+
+def exercise(browser, url):
+    errors = []
+    expect.set_options(timeout=15000)
+    host = browser.new_page(permissions=["clipboard-read", "clipboard-write"])
+    guest = browser.new_page(viewport={"width": 390, "height": 844})
+    for page in (host, guest):
+        page.set_default_timeout(15000)
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.goto(url)
+        page.locator("#createRoom").wait_for()
+
+    def leave(page):
+        page.get_by_role("button", name=re.compile(r"^Leave (room|lobby)$")).click()
+        page.locator("#confirmLeave").click()
+        page.locator("#createRoom").wait_for()
+
+    def create():
+        host.locator("#displayName").fill("Ada")
+        host.locator("#createRoom").click()
+        code = host.locator("#inviteCode")
+        expect(code).to_have_text(re.compile(r"[A-Z0-9]{6}"))
+        return code.inner_text().strip()
+
+    def join():
+        guest.locator("#displayName").fill("Kai")
+        guest.locator("#joinRoom").click()
+        for page in (host, guest):
+            expect(page.locator("#lobby .member")).to_have_count(2)
+            expect(page.locator(".allocation [data-traveler]")).to_have_count(4)
+        assert not guest.locator("#startRoom:visible:enabled").count()
+
+    def synchronized():
+        rev = host.evaluate("online.revision")
+        guest.wait_for_function("rev => online?.match && online.revision === rev", arg=rev)
+        assert guest.evaluate("s") == host.evaluate("s")
+        assert not errors, errors
+
+    # Leave a distinct local game behind. An invitation and a reload in the
+    # online room must never overwrite that game, even in the same browser tab.
+    guest.locator("#localPlay").click()
+    guest.locator(".spread .back:enabled").first.click()
+    guest.keyboard.press("Escape")
+    guest.locator("#goHome").click()
+    local = guest.evaluate("localStorage.getItem(saveKey)")
+    assert local
+
+    # The invite must carry a room code without the host's private session.
+    code = create()
+    host.bring_to_front()
+    host.locator("#copyInvite").click()
+    host.wait_for_function("async code => (await navigator.clipboard.readText()).includes(code)", arg=code)
+    invite = host.evaluate("navigator.clipboard.readText()")
+    link = urlsplit(invite)
+    assert link.netloc == urlsplit(url).netloc
+    assert parse_qs(link.query) == {"room": [code]} and not link.fragment
+    guest.goto(invite)
+    expect(guest.locator("#roomCode")).to_have_value(code)
+    join()
+    first, second = host.evaluate("online.you"), guest.evaluate("online.you")
+    assert first != second
+    for page in (host, guest):
+        assert page.evaluate("online.seats") == [first, second, first, second]
+    host.locator("#startRoom").click()
+    for page in (host, guest):
+        page.wait_for_function("online?.match && s.phase === 'spread'")
+        expect(page.locator(".seat")).to_have_count(4)
+        expect(page.locator(".seat.mine")).to_have_count(2)
+        assert page.evaluate("s.p.every(p => p.x === 0 && p.h.length === 1)")
+    synchronized()
+
+    # Only the host owns the opening traveler. Both see the same revealed sky.
+    assert not guest.locator(".spread .back:enabled").count()
+    for page in (host, guest):
+        if page.locator("#opening").is_visible():
+            page.keyboard.press("Escape")
+    host.locator(".spread .back:enabled").first.click()
+    host.wait_for_function("s.phase === 'before' && s.revealed.length === 1")
+    synchronized()
+    assert not guest.locator(".stage button:enabled").filter(has_text="Roll dice").count()
+    # Isolation can prevent a gift. Otherwise Kai can decline Ada's offer
+    # without changing either hand or giving up Ada's chance to roll.
+    if host.evaluate("transfers().length"):
+        before = host.evaluate("s.p")
+        host.get_by_role("button", name="Give Guide", exact=True).click()
+        host.locator('dialog .choice:has([data-seat="2"])').click()
+        host.wait_for_function("online.match.prompt?.kind === 'gift'")
+        guest.get_by_role("button", name="Decline", exact=True).click()
+        host.wait_for_function("!online.match.prompt")
+        synchronized()
+        assert guest.evaluate("s.p") == before
+    host.get_by_role("button", name="Roll dice", exact=True).click()
+    host.wait_for_function("s.rolled && s.dice.length === 2 || s.turn === 2")
+    synchronized()
+
+    # A fresh table always has a Guide at every Dark landing. Head that way
+    # on either win, unless the dice sent us back to the Celestial spread.
+    if host.evaluate("s.phase === 'after'"):
+        if host.evaluate("pickingSky()"):
+            host.locator(".spread .back:enabled").first.click()
+        elif host.evaluate("result() === 'Quiet'"):
+            host.get_by_role("button", name="Clear the sky").click()
+        else:
+            host.locator('.tile.reachable[data-x^="-"]').first.click()
+    host.wait_for_function("['discover', 'done'].includes(s.phase) || s.turn === 2")
+    if host.evaluate("s.turn === 2"):
+        assert host.evaluate("s.lastFallDice[1] === 6 && s.p[0].x < 0 && s.known[s.p[0].x]")
+    else:
+        if host.evaluate("s.phase === 'discover'"):
+            host.get_by_role("button", name="Leave here", exact=True).click()
+        host.get_by_role("button", name="End turn →", exact=True).click()
+    host.wait_for_function("s.a === 1 && s.turn === 2")
+    synchronized()
+
+    # Reload during the guest's turn. Their original seat and controls return.
+    guest.reload()
+    guest.wait_for_function("online?.match && s.a === 1")
+    assert guest.evaluate("online.you") == second
+    synchronized()
+    expect(guest.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
+    assert not host.locator(".stage button:enabled").filter(has_text="Roll dice").count()
+    guest.locator("#roomButton").click()
+    leave(guest)
+    host.wait_for_function("online.players.length === 1 && online.seats.every(id => id === online.you)")
+    expect(host.locator(".seat.mine")).to_have_count(4)
+    expect(host.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
+    assert host.evaluate("s.turn === 2 && s.a === 1")
+    assert guest.evaluate("localStorage.getItem(saveKey)") == local
+    host.locator("#roomButton").click()
+    leave(host)
+
+    # Manual code entry and lobby departure use the same two people.
+    code = create()
+    guest.locator("#roomCode").fill(code)
+    join()
+    leave(guest)
+    expect(host.locator("#lobby .member")).to_have_count(1)
+    host.locator("#startRoom").click()
+    expect(host.locator(".seat.mine")).to_have_count(4)
+    host.keyboard.press("Escape")
+    host.locator("#roomButton").click()
+    leave(host)
+    guest.locator("#localPlay").click()
+    guest.locator(".stage").wait_for()
+    assert guest.evaluate("localStorage.getItem(saveKey)") == local
+    # A trio can give the extra traveler to someone other than the host.
+    # The same invitation accommodates a fourth person until play begins.
+    guest.locator("#goHome").click()
+    code = create()
+    guest.locator("#roomCode").fill(code)
+    join()
+    third, fourth = browser.new_page(), browser.new_page()
+    for number, (person, name) in enumerate([(third, "Luz"), (fourth, "Sol")], 3):
+        person.on("pageerror", lambda exc: errors.append(str(exc)))
+        person.goto(url + "?room=" + code)
+        person.locator("#displayName").fill(name)
+        person.locator("#joinRoom").click()
+        expect(host.locator("#lobby .member")).to_have_count(number)
+        if number == 3:
+            host.locator("#extraTraveler").select_option(label="Luz")
+            third.wait_for_function("online?.seats[0]===online?.you && !!online && online.seats[2]===online.you")
+            host.wait_for_function("!sending && online.seats[0]!==online.you")
+    expect(host.locator("#extraTraveler")).to_have_count(0)
+    host.locator("#startRoom").click()
+    for person in (host, guest, third, fourth):
+        expect(person.locator(".seat.mine")).to_have_count(1)
+        assert person.evaluate("s.p.map(p=>p.name)") == ["Ada", "Kai", "Luz", "Sol"]
+        assert person.locator(".back:enabled").count() == (12 if person == host else 0)
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        exercise(browser, sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/")
+        browser.close()
+    print("Multiplayer browser checks passed")

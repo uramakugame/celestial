@@ -10,6 +10,7 @@ def exercise(page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
     page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
+    page.locator("#localPlay").click()
     page.locator(".stage").wait_for()
     assert page.locator(".seat").count() == 4
 
@@ -109,11 +110,8 @@ def exercise(page):
     assert turn_layout() == initial_layout
     normal = page.evaluate("localStorage.getItem(saveKey)")
     preset("Meet on Light I")
-    state("s.phase === 'after' && transfers().length === 2 && transfers().every(([i]) => i>1)")
-    click("Give Guide")
-    click("Give Shepherd to Player 3")
-    state("!hand().length && s.p[2].h[0]===Guide.Shepherd && s.phase==='after'")
-    click("↶ Undo")
+    state("s.phase === 'after' && !transfers().length")
+    assert not page.get_by_role("button", name="Give Guide", exact=True).count()
     assert choices() == [-1, 1]
     assert page.locator(".stage .directions").count() == 0
     click("Inspect Light I")
@@ -147,13 +145,10 @@ def exercise(page):
     preset("Stack up to four steps")
     assert choices() == [-5,-4,-3,-1,0,1,2]
     state("document.querySelectorAll('.tile.wanderer').length===2")
-    use("Shepherd")
-    gifts = page.locator("dialog .choice").all_text_contents()
-    assert gifts and all(label.startswith("Give Wanderer to ") for label in gifts)
-    click("Give Wanderer to Player 2")
-    state("hand().join() === '4' && s.p[1].h.includes(7) && usedGuide(4)")
-    assert choices() == [-4,-3,-1,0,1]
-    click("↶ Undo")
+    state("!canUse(Guide.Shepherd) && !transfers(true).length")
+    page.locator(".seat.active .gCard").filter(has_text="Shepherd").click()
+    assert "Finish resolving the roll" in page.locator("#modal").inner_text()
+    click("Close")
     assert turn_layout() == initial_layout
     state("document.documentElement.scrollHeight === innerHeight")
     move(2)
@@ -269,6 +264,20 @@ def exercise(page):
     move(-3)
     click("Place Guardian")
     state("s.slot[-1]===3 && here()===-1 && !s.stats.falls")
+    click("Take Guardian")
+    state("s.phase==='done' && hand().includes(Guide.Guardian) && !slot(-1)")
+
+    # A six still allows dice changes and a rescue. The Guardian stays behind.
+    preset("Guardian · Hard Fall")
+    state("s.phase==='after' && canUse(Guide.Alchemist)")
+    assert "Hard Fall" in page.locator(".stage .sub").inner_text()
+    move(-3)
+    click("Place Guardian")
+    state("""s.phase==='before' && s.turn===2 && s.a===1 && s.p[0].x===-1 &&
+        s.slot[-1]===Guide.Guardian && s.p[0].h.length===1 && s.p[0].h[0]===Guide.Alchemist""")
+    assert "Hard Fall" in page.locator(".stage .hint").inner_text()
+    assert not page.get_by_role("button", name="Take Guardian", exact=True).count()
+
     preset("Equilibrium · Undertow")
     state("here()===0 && !hand().length && result()==='Dark' && active(Sky.Undertow)")
     assert choices() == [-4]
@@ -330,7 +339,7 @@ def exercise(page):
     click("Return to journey")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
 
-    # Neither the Wanderer nor Duality can extend a fall already in progress.
+    # Neither the Wanderer nor Duality can extend a Dark win.
     preset("Guardian · rescue")
     page.evaluate("""() => {
         s.p[0].h=[7];s.slot[3]=1;
@@ -361,7 +370,11 @@ def exercise(page):
         s.slot[-4] = s.slot[3]; delete s.slot[3]
         render()
     }""")
-    assert sorted(choices()) == [-4, -3]
+    assert choices() == [-3]
+    assert "Duality" not in page.locator(".stage .sub").inner_text()
+    # Change only the winner. Duality now extends a voluntary descent or climb.
+    page.evaluate("() => {roll([5, 2]); render()}")
+    assert choices() == [-3, -2, 0, 1]
     assert "Optional Duality +1" in page.locator(".stage .sub").inner_text()
     preset("Undertow + Duality · fall")
     move(-5)
@@ -396,17 +409,46 @@ def exercise(page):
     page.locator("#modal .choice").first.click()
     state("s.dice.join()==='3,4' && usedGuide(8) && !canUse(8)")
 
-    # The Shepherd can relay three different Guides on the same turn.
+    # Communion can reach the same distant player in both giving windows.
+    preset("Communion · give before and after")
+    click("Give Guide")
+    click("Give Weaver to Player 2")
+    page.evaluate("() => {const seq = [5,2]; die = () => seq.shift()}")
+    click("Roll dice")
+    assert not page.get_by_role("button", name="Give Guide", exact=True).count()
+    move(-1)
+    state("s.phase==='discover' && here()===-1")
+    click("Give Guide")
+    click("Give Wanderer to Player 2")
+    click("Take Architect")
+    state("s.p[1].h.join()==='2,7' && hand()[0]===Guide.Architect")
+
+    # An ordinary forced descent still allows Communion on arrival and after a reload.
+    preset("Communion · give before and after")
+    click("Give Guide")
+    click("Give Weaver to Player 2")
+    page.evaluate("() => {const seq = [2,5]; die = () => seq.shift()}")
+    click("Roll dice")
+    state("s.phase==='discover' && here()===-1 && transfers().length>0")
+    assert not choices()
+    click("Take Architect")
+    page.reload()
+    state("s.phase==='done' && active(Sky.Communion)")
+    click("Give Guide")
+    click("Give Architect to Player 2")
+    state("s.p[1].h.join()==='2,8' && hand().join()==='7'")
+
+    # The Shepherd can relay three Guides, even after an ordinary Dark win.
     preset("Shepherd · three gifts")
     use("Shepherd")
     click("Give Weaver to Player 2")
     click("Take Seer")
-    page.evaluate("() => {const seq = [2,5]; die = () => seq.shift()}")
-    click("Roll dice")
     use("Shepherd")
     click("Give Seer to Player 3")
+    page.evaluate("() => {const seq = [2,5]; die = () => seq.shift()}")
+    click("Roll dice")
     page.reload()
-    state("s.phase==='after' && s.p[2].h[0]===Guide.Seer && !slot(-1)")
+    state("s.phase==='after' && s.p[2].h[0]===Guide.Seer && !slot(-1) && !canUse(Guide.Shepherd)")
     move(-2)
     click("Take Architect")
     use("Architect")
@@ -430,8 +472,9 @@ def exercise(page):
     click("Leave Seer · Take Fool")
     state("s.dice.join()==='2,6' && result()==='Dark'")
 
+    # A waiting Seer stops a Hard Fall. Rerolling the six to a five permits pickup.
     preset("Seer · catch a fall")
-    page.evaluate("() => {const seq = [5,1,2,6]; die = () => seq.shift()}")
+    page.evaluate("() => {const seq = [5,1,2,6,5]; die = () => seq.shift()}")
     use("Seer")
     move(-3)
     click("Leave Guide")
@@ -440,6 +483,12 @@ def exercise(page):
     click("Roll dice")
     assert choices() == [-3]
     move(-3)
+    state("""s.phase==='before' && s.a===2 && s.p[1].x===-3 && s.known[-3] &&
+        s.slot[-3]===Guide.Seer && s.stats.falls===1""")
+    click("↶ Undo")
+    use("Weaver")
+    click("Reroll Dark · 6")
+    state("s.phase==='discover' && s.dice.join()==='2,5'")
     click("Take Seer")
     state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
 

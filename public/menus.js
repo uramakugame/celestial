@@ -2,7 +2,7 @@ function defaults(n) {
   return arr(n, (i) => 'Player ' + (i + 1));
 }
 function diceDetail(name, status) {
-  const options = diceActions().filter((a) => a.source === name);
+  const options = mayPlay() ? diceActions().filter((a) => a.source === name) : [];
   dlgActions = [];
   return (
     (status ? '<p class="aqua">' + status + '</p>' : '') +
@@ -55,7 +55,7 @@ function guideInfo(k, owner) {
     'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Under Harmony, flip both dice together, even on doubles.',
     'Keep the new result. Under Harmony, the Weaver rerolls both dice together.',
     'The Guardian leaves your hand and catches another player at the first empty Dark landing.',
-    'Send as many Guides as you can, including one you just picked up. Send the Shepherd itself only through Give Guide.',
+    'Give before rolling or after resolving the roll. You can send a Guide you just picked up. Give the Shepherd itself only through Give Guide.',
     'When another player enters an unguarded Light location, its owner can volunteer the Martyr. It stays until replaced.',
     'The Fool also silences helpful effects. Movement, offerings and threshold rules still apply.',
     'A destination marked ✦ adds one step on top of all other bonuses. You can skip a gap, but all five positions must be guarded to face Enlightenment.',
@@ -99,14 +99,14 @@ function skyDetails(k = s.sky) {
   );
 }
 function watcherMenu() {
-  if (!canReplaceWatcher()) return;
+  if (!mayPlay() || !canReplaceWatcher()) return;
   const watcher = s.slot[here()];
   choose(
     'Replace the ' + gname(watcher),
     loc(here()) + ' stays guarded. Choose a companion to leave in exchange.',
     hand().map((g) => [
       'Leave ' + gname(g) + ' · Take ' + gname(watcher),
-      () => changeState(() => replaceWatcher(g)),
+      () => play('replaceWatcher', g),
     ]),
   );
 }
@@ -131,7 +131,7 @@ function showCards(index, focus = true) {
       effect,
     ]);
     note =
-      'Use each Guide once per turn. The Shepherd can send repeatedly. The Fool is passive. The same timing applies at thresholds.';
+      'Use each Guide once per turn. The Shepherd can send repeatedly before rolling or after resolving the roll. The Fool is passive. The same timing applies at thresholds.';
   } else if (index === 3) {
     headers = ['Celestial', 'Alignment', 'Duration', 'Effect'];
     rows = Object.values(alignments).flat().map((i) => [
@@ -198,18 +198,21 @@ function rules() {
   pop(
     'How to play',
     `
-<p>Guide all five Light spaces and win the roll at the Summit. You each move your own token. A single player’s victory or defeat ends the journey for everyone.</p>
+<p>Guide all five Light spaces and win the roll at the Summit. One to four people control four travelers. Take turns in token order. Two people alternate. With three people, one leads the first and third travelers. A single player’s victory or defeat ends the journey for everyone.</p>
 <details open><summary>On your turn</summary>
 <p>Roll both dice. Tap a marked Guide or die to use its ability. Select a highlighted Path to move, or its information icon to inspect it. On a Guided tie, select a face-down Celestial directly. Finish any landing choices, then choose End turn.</p>
-<p>Manage your Guides before rolling, while deciding the roll and after arriving, until you choose End turn. Changing companions can change the result of a pending roll. Completed moves and automatic rerolls stand.</p>
+<p>Pick up, leave or swap Guides where allowed, even while deciding the roll. Changing companions can change a pending result. Completed moves and automatic rerolls stand.</p>
 <p><b>Light wins</b> · Choose one step in either direction. Only a Light win lets the Wanderer add a step, even if you choose to head toward Dark. A voluntary descent can stop on an empty space.</p>
-<p><b>Dark wins</b> · Move toward Dark. If you land in Darkness, fall through empty locations until a waiting Guide catches you or you reach the Precipice.</p>
+<p><b>Dark wins</b> · Descend automatically when no decisions remain. If you still have options, tap the highlighted Path to accept the result. The Rampart and the Ledge can give you a choice. In Darkness, fall through empty locations until a Guide catches you or you reach the Precipice.</p>
+<p><b>Hard Fall</b> · Finish any dice changes first. If Dark wins outright with a 6 showing on the Dark die and you descend, your turn ends on landing. The Guardian can still catch you. You cannot pick up, leave, swap, use or give Guides on arrival. A 6 with a bonus counts. A 5 with a bonus, double sixes and threshold tests are exempt.</p>
 <p><b>Matching dice</b> · If Guided, stay here. Double ones clear the sky and other doubles draw a Celestial. If Lost, resolve a Dark win. Some cards override these outcomes.</p></details>
 <details><summary>Guides and cooperation</summary>
-<p>Four unique Guides start with the players. Two players get two each. With three players, one randomly receives a second. With four, everyone gets one. Five more await in Darkness.</p>
+<p>Each of the four travelers starts with one unique Guide. Five more await in Darkness. When you lead several travelers, each keeps a separate hand.</p>
+<p>In a private lobby, the person who controls the recipient responds to a gift. The owners of the Martyr and Guardian decide whether to help. If you control both travelers, you make both decisions.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
-<p><b>Give Guide</b> · Give a companion to someone on your space, including Equilibrium. Only the active player gives. Both players must agree and the recipient needs room. Before rolling, Communion lets you give across any distance. Isolation blocks gifts and the Martyr.</p>
-<p><b>The Shepherd</b> · Send another Guide you carry to any player with room. You can do this repeatedly, even while meeting a Guide in Darkness. Send a companion to free up a slot, take the waiting Guide, then send that Guide too. To give the Shepherd itself, choose Give Guide.</p>
+<p><b>When to give</b> · Give before rolling or after resolving the roll, including after an ordinary fall or rescue. Giving pauses while you decide the roll. A Hard Fall ends your turn on landing.</p>
+<p><b>Give Guide</b> · Only the active player gives. Both players must agree and the recipient needs room. Give on the same space, including Equilibrium. Communion extends your reach to any distance. Isolation blocks gifts and the Martyr.</p>
+<p><b>The Shepherd</b> · During those same times, repeatedly send another Guide you carry to any player with room. You may send a Guide you just picked up. To give the Shepherd itself, choose Give Guide.</p>
 <p><b>Using Guides</b> · Active abilities work once per turn, except the Shepherd. Picking a Guide back up never refreshes an ability you used. The Guardian can catch someone else at the first empty Dark landing after counting their steps. The Martyr can volunteer to watch another player’s Light destination.</p>
 <p><b>Transcendence</b> · Use a Guide watching your location without taking it. You stay Lost if your hand is empty. The Guardian and Martyr need to leave someone’s hand to intervene.</p>
 <p><b>The Fool</b> · While the Fool accompanies you, ignore helpful and harmful Path and Celestial effects, including the Hermitage and the Temple of Silence. A watching Fool does the same while Transcendence reaches you. You still need a Guide to enter an unguarded Light location.</p></details>
@@ -218,11 +221,11 @@ function rules() {
 <p>In Darkness you can also pick up a waiting Guide if you have room, or leave a companion at an empty location to catch another traveler. You may leave your last Guide and become Lost. You can climb through empty Dark spaces.</p>
 <p>Everyone can enter Equilibrium without a Guide. It has no Path effect of its own. Celestials apply here from the first roll, and Guided ties can change the sky.</p>
 <p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. Select the glowing Path to move. The arrow shows the distance and a star marks the Wanderer.</p>
-<p><b>Falls</b> · Count required steps first. If you reach a gap, fall to the next waiting Guide or the end of that side. Duality cannot extend a fall. From Dark I with Undertow, you must reach Dark III. If III is empty and you fall, the Guardian can catch you only at III. If III has a Guide, Duality lets you choose one extra step.</p>
+<p><b>Falls</b> · Count required steps first. If you reach a gap, fall to the next waiting Guide or the end of that side. Duality only applies on a Light win, even when you choose to descend. From Dark I with Undertow, you must reach Dark III. If III is empty and you fall, the Guardian can catch you only at III. If III has a Guide, stop there.</p>
 <p>Each side uses four of its eight Paths. Arriving reveals the card. The Architect can swap two revealed Paths on one side once per turn, even after arrival. Ongoing effects change immediately. The swap never repeats a roll or changes a vow already made. Players and Guides stay in place.</p></details>
 <details><summary>Thresholds</summary>
 <p>Reach Light V with a Guide on all five Light locations. You may place the last one when entering. End your turn. Roll for Enlightenment on your next turn. A Light win brings Enlightenment. Dark returns you to Light IV.</p>
-<p>At Dark V, you may swap, take or leave a waiting Guide. End your turn and roll for survival on your next turn. If the location is empty, you may leave a Guide before the first survival roll. Dark brings the Abyss. Light returns you to Dark IV.</p>
+<p>At Dark V, you may swap, take or leave a Guide. After a Hard Fall, wait until your next turn to do so. Face the Abyss Roll on the turn after arrival. Dark brings the Abyss. Light returns you to Dark IV.</p>
 <p>All Celestials and Guides keep their usual conditions. A threshold tests the dice without a movement choice, so movement bonuses cannot extend it. The Shepherd can send Guides, and Transcendence lets you call on the watching Guide.</p>
 <p>Guided ties count as Light. Lost ties count as Dark. This includes double ones. A threshold tie never changes the sky. Returning to IV reveals the location and its watcher. You can still manage Guides before ending your turn.</p></details>
 <details><summary>Celestials and dice timing</summary>
@@ -232,7 +235,7 @@ function rules() {
 <p>At the Rampart, you may stay on a Dark win if either die shows 6. Under Reversal, for example, Light 6 and Dark 2 give you that choice.</p>
 <p>Without Harmony, the Alchemist may flip only the higher die, even under Reversal. Compare the faces showing before bonuses. Matching faces leave the Alchemist unable to act. If another effect rerolls a die, compare the new faces.</p>
 <p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Providence lets you reroll a Light 1. Echo Cave lets you reroll Dark. The Crossroads lets a Lost player reroll both. Each optional Path or Celestial reroll works once per turn, independently of your Guide. A reroll can give the same face. Add numerical bonuses last and compare totals. Use the final result to check for a tie. Reversal makes the lower total win.</p></details>
-<p class="muted">Use the information icon on a highlighted Path to inspect it. Undo steps back one choice. Playtest uses a separate practice table. Return to journey restores your game. This table saves on this device when the browser permits it.</p>`,
+<p class="muted">Use the information icon on a highlighted Path to inspect it. Local games support Undo and a separate Playtest table. A private lobby keeps the group synchronized. Refresh in the same tab to reconnect.</p>`,
   );
 }
 function historyView() {
@@ -271,17 +274,19 @@ function select(id, a, v) {
   );
 }
 function setup() {
+  if (online || lesson) return;
   pop(
     'New journey',
-    '<p>Play together at this table. Four Guides start with the group and five wait in Darkness.</p><label>Players ' +
+    '<p>Four travelers start with one Guide each. Pass this device between turns or play all four yourself.</p><label>Players ' +
       select(
         'count',
         [
-          [2, '2 players'],
-          [3, '3 players'],
+          [1, '1 player · all four travelers'],
+          [2, '2 players · two each'],
+          [3, '3 players · one leads two'],
           [4, '4 players'],
         ],
-        s.p.length,
+        s.localPlayers?.length ?? s.p.length,
       ) +
       '</label>' +
       join(
@@ -294,11 +299,13 @@ function setup() {
             '<input maxlength="18" id="name' +
             i +
             '" value="' +
-            esc(s.p[i]?.name || name) +
+            esc(s.localPlayers ? s.localPlayers[i] ?? name : s.p[i]?.name ?? name) +
             '"></label>',
         ),
       ) +
-      '<p class="muted">' +
+      '<label id="extraRow">Who leads two? ' +
+      select('localExtra', arr(3, (i) => [i, 'Player ' + (i + 1)]), s.localExtra ?? 0) +
+      '</label><p class="muted">' +
       (practice
         ? 'This replaces only your practice table.'
         : recovery
@@ -309,6 +316,7 @@ function setup() {
       '</button>',
   );
   $('count').onchange = () => {
+    $('extraRow').hidden = +$('count').value !== 3;
     for (let i = 0; i < 4; i++) $('row' + i).hidden = i >= +$('count').value;
   };
   $('count').onchange();
@@ -317,11 +325,16 @@ function tokenForSetup(i) {
   return '<span style="color:' + colors[i] + '">Player ' + (i + 1) + '</span>';
 }
 function newJourney() {
+  if (online || lesson) return;
   const names = arr(+$('count').value, (i) => $('name' + i).value.trim() || 'Player ' + (i + 1));
   closeDialog();
   if (recovery && !practice) archiveSave();
   historyStack = [];
-  fresh(names);
+  const players = names.map((name, id) => ({ name, id }));
+  const extra = +$('localExtra').value;
+  fresh(travelerNames(players, travelerSeats(players.map((p) => p.id), extra)));
+  s.localPlayers = names;
+  s.localExtra = extra;
   render();
   focusDecision();
   if (!practice) showOpening();

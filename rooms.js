@@ -1,0 +1,239 @@
+const { randomBytes, randomInt } = require('node:crypto');
+const { travelerSeats, travelerNames } = require('./public/seats');
+
+const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const randomCode = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
+const secret = (size) => randomBytes(size).toString('base64url');
+const offlineAfter = 30_000;
+const takeoverAfter = 60_000;
+
+class RoomError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+function requireRoom(condition, status, message) {
+  if (!condition) throw new RoomError(status, message);
+}
+
+function makePlayer(value) {
+  const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/ +/g, ' ') : '';
+  requireRoom(name && [...name].length <= 16 && !/[<>\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u.test(name),
+    400, 'Enter a name of up to 16 characters.');
+  return { id: secret(8), name, token: secret(24), lastSeen: 0, online: true, absent: false };
+}
+
+function canRemove(room, caller, player) {
+  return player !== caller && ((!room.match && room.host === caller.id) || player.absent);
+}
+
+// Only the departing player's travelers change hands. Prioritize the smallest
+// hands, breaking ties in favor of whoever sits across from the vacated seat.
+function reassign(room, leaving) {
+  const counts = new Map(room.players.map(({ id }) => [id, room.seats.filter((s) => s === id).length]));
+  room.seats = room.seats.map((id, i) => {
+    if (id !== leaving) return id;
+    const min = Math.min(...counts.values());
+    const opposite = room.seats[(i + 2) % 4];
+    const next = counts.get(opposite) === min
+      ? opposite
+      : room.players.find((p) => counts.get(p.id) === min).id;
+    counts.set(next, min + 1);
+    return next;
+  });
+}
+
+function snapshot(room, caller) {
+  return {
+    code: room.code,
+    you: caller.id,
+    host: room.host,
+    players: room.players.map((p) => ({
+      id: p.id, name: p.name, online: p.online, canRemove: canRemove(room, caller, p),
+    })),
+    seats: [...room.seats],
+    version: room.version,
+    revision: room.revision,
+    match: room.match?.view() ?? null,
+  };
+}
+
+// A presence update wakes listeners but must not invalidate a player's move.
+function publish(room) {
+  room.version++;
+  for (const wake of room.waiting) wake();
+}
+function refreshPresence(room, time) {
+  let changed = false;
+  for (const p of room.players) {
+    const age = time - p.lastSeen;
+    const online = age < offlineAfter, absent = age >= takeoverAfter;
+    if (p.online !== online || p.absent !== absent) changed = true;
+    p.online = online;
+    p.absent = absent;
+  }
+  if (changed) publish(room);
+}
+
+function waitForUpdate(room, caller, duration, signal) {
+  requireRoom([...room.waiting].filter((wake) => wake.player === caller).length < 4,
+    429, 'Too many connections. Close another tab and try again.');
+  return new Promise((resolve) => {
+    const timeout = setTimeout(wake, duration);
+    function wake() {
+      clearTimeout(timeout);
+      room.waiting.delete(wake);
+      signal?.removeEventListener('abort', wake);
+      resolve();
+    }
+    wake.player = caller;
+    room.waiting.add(wake);
+    if (signal?.aborted) wake();
+    else signal?.addEventListener('abort', wake, { once: true });
+  });
+}
+
+// One registry per HTTP server. The room code is an invitation. Only an
+// individual session token grants control over an existing player's seats.
+function createRooms({
+  createMatch = (names) => require('./match').createMatch(names),
+  now = Date.now,
+  waitMs = 12_000,
+  idleMs = 6 * 60 * 60 * 1000,
+  capacity = 512,
+} = {}) {
+  const rooms = new Map();
+  let stopped = false;
+  function expire(room) {
+    rooms.delete(room.code);
+    publish(room);
+  }
+  function clean(time) {
+    for (const room of rooms.values()) if (time - room.updated >= idleMs) expire(room);
+  }
+  const sweep = setInterval(() => clean(now()), 60_000).unref();
+
+  function depart(room, player) {
+    room.players.splice(room.players.indexOf(player), 1);
+    if (!room.players.length) return expire(room);
+    if (player.id === room.host)
+      room.host = (room.players.find((p) => p.online) ?? room.players[0]).id;
+    if (room.match) {
+      reassign(room, player.id);
+      room.revision++;
+    } else room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+    publish(room);
+  }
+
+  async function request(command, data, signal) {
+    requireRoom(!stopped, 503, 'Server restarting. Please reconnect.');
+    requireRoom(data && typeof data === 'object' && !Array.isArray(data), 400, 'Invalid request.');
+    const time = now();
+    if (command === 'create') {
+      const caller = makePlayer(data.name);
+      if (rooms.size >= capacity) clean(time);
+      requireRoom(rooms.size < capacity, 503, 'All tables are busy. Try again later.');
+      let code;
+      do code = randomCode(); while (rooms.has(code));
+      caller.lastSeen = time;
+      const room = {
+        code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]),
+        version: 1, revision: 0, updated: time, waiting: new Set(), match: null,
+      };
+      rooms.set(code, room);
+      return { ...snapshot(room, caller), token: caller.token };
+    }
+
+    const code = typeof data.code === 'string' ? data.code.trim().toUpperCase() : '';
+    const room = rooms.get(code);
+    if (room && time - room.updated >= idleMs) expire(room);
+    requireRoom(rooms.has(code), 404, 'Room not found. Check your invitation or create a new room.');
+    if (command === 'join') {
+      requireRoom(!room.match, 409, 'This journey has already started.');
+      requireRoom(room.players.length < 4, 409, 'This room is full.');
+      const caller = makePlayer(data.name);
+      requireRoom(!room.players.some((p) => p.name.toLowerCase() === caller.name.toLowerCase()),
+        409, 'That name is already in use. Choose another name.');
+      caller.lastSeen = room.updated = time;
+      room.players.push(caller);
+      room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+      refreshPresence(room, time);
+      publish(room);
+      return { ...snapshot(room, caller), token: caller.token };
+    }
+
+    const caller = room.players.find((p) => p.token === data.token);
+    requireRoom(caller, 401, 'This seat is no longer yours. Join the room again.');
+    caller.lastSeen = room.updated = time;
+    refreshPresence(room, time);
+    if (command === 'state') return snapshot(room, caller);
+    if (command === 'wait') {
+      requireRoom(Number.isSafeInteger(data.version), 400, 'Missing room version.');
+      if (data.version === room.version) {
+        await waitForUpdate(room, caller, waitMs, signal);
+        requireRoom(!stopped, 503, 'Server restarting. Please reconnect.');
+        requireRoom(rooms.get(code) === room, 404, 'That room is no longer available.');
+        requireRoom(room.players.includes(caller), 401, 'You have left this room.');
+        refreshPresence(room, now());
+      }
+      return snapshot(room, caller);
+    }
+    if (command === 'leave') {
+      depart(room, caller);
+      return { left: true };
+    }
+    if (command === 'remove') {
+      const player = room.players.find((p) => p.id === data.id);
+      requireRoom(player, 409, 'That player has already left.');
+      requireRoom(canRemove(room, caller, player), 403, 'This player cannot be removed.');
+      depart(room, player);
+      return snapshot(room, caller);
+    }
+    if (command === 'act') {
+      requireRoom(room.match, 409, 'The journey has not started.');
+      requireRoom(data.revision === room.revision, 409, 'The table has changed. Check the current turn.');
+      const seats = room.seats.flatMap((id, i) => id === caller.id ? [i] : []);
+      requireRoom(seats.includes(room.match.view().decision), 403, 'Another player is deciding.');
+      const action = data.action;
+      requireRoom(action && typeof action.name === 'string' && Array.isArray(action.args),
+        400, 'Invalid action.');
+      try {
+        room.match.act(seats, action);
+      } catch {
+        throw new RoomError(409, 'That action is unavailable. Check the current turn.');
+      }
+      room.revision++;
+    } else {
+      requireRoom(['assign', 'start', 'reset'].includes(command), 404, 'Unknown room request.');
+      requireRoom(room.host === caller.id, 403, 'Only the host can do that.');
+      if (command === 'reset') {
+        requireRoom(room.match?.ended(), 409, 'Finish this journey first.');
+        room.match = null;
+        room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+        room.revision++;
+      } else {
+        requireRoom(!room.match, 409, 'This journey has already started.');
+        if (command === 'assign') {
+          requireRoom(room.players.length === 3 && room.players.some((p) => p.id === data.id),
+            409, 'Select one of three players to guide two travelers.');
+          room.seats = travelerSeats(room.players.map((p) => p.id), data.id);
+        } else {
+          requireRoom(room.players.every((p) => p.online), 409, 'Wait for everyone to reconnect or remove offline players.');
+          room.match = createMatch(travelerNames(room.players, room.seats));
+          room.revision++;
+        }
+      }
+    }
+    publish(room);
+    return snapshot(room, caller);
+  }
+
+  function shutdown() {
+    stopped = true;
+    clearInterval(sweep);
+    for (const room of rooms.values()) expire(room);
+  }
+  return { request, shutdown };
+}
+module.exports = { createRooms, RoomError };

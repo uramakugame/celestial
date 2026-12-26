@@ -58,6 +58,8 @@ function lab() {
           'Harmony · double sixes',
           'Equilibrium · Undertow',
           'Transcendence · Mercy’s Well',
+          'Communion · give before and after',
+          'Guardian · Hard Fall',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -136,7 +138,7 @@ function preset(i) {
       s.p[1].x = -2;
       Object.assign(s.slot, { 2: 6, 3: 0 });
     }
-    if (i === 4 || i === 20) {
+    if (i === 4 || i === 20 || i === 31) {
       giveTo(0, 1);
       giveTo(1, Guide.Guardian, Guide.Architect);
       s.slot[i === 20 ? -5 : -3] = Guide.Seer;
@@ -309,6 +311,12 @@ function preset(i) {
       });
       overrideSky(Sky.Transcendence);
     }
+    if (i === 30) {
+      giveTo(0, Guide.Weaver, Guide.Wanderer);
+      for (const p of s.p.slice(1)) p.x = 1;
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer, '-1': Guide.Architect });
+      overrideSky(Sky.Communion);
+    }
     for (let n of nums) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -321,7 +329,7 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if (i === 16 || i === 21 || i === 22) return;
+    if (i === 16 || i === 21 || i === 22 || i === 30) return;
     if (i === 23) return roll([2, 6]);
     if (i === 24) return roll([4, 2]);
     if (i === 25) return roll([1, 5]);
@@ -329,6 +337,7 @@ function preset(i) {
     if (i === 27) return roll([6, 6]);
     if (i === 28) return roll([5, 5]);
     if (i === 29) return roll([3, 3]);
+    if (i === 31) return roll([2, 6]);
     if (i === 20) return roll([2, 5]);
     if (i === 17) return roll([6, 4, 6, 2]);
     if (i === 18) return roll([6, 2]);

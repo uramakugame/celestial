@@ -1,0 +1,145 @@
+"""Exercise the tutorial on the real board in both directions, online and offline."""
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+
+def exercise(page):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(10000)
+    page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+        assert not errors, errors
+
+    def check(expression):
+        assert page.evaluate(expression), (expression, page.locator("#lessonCopy").inner_text(), errors)
+        assert not errors, errors
+
+    def step(name):
+        target = page.locator(".lessonTarget").filter(has_text=name).first
+        target.click()
+        assert not errors, errors
+
+    def travel(x):
+        page.locator(f'.lessonTarget.tile[data-x="{x}"]').click()
+        assert not errors, errors
+
+    def start():
+        page.locator("#learnHome:visible, #learnGame:visible").click()
+        check("lesson.steps.length === 1 && s.p.length === 4 && s.p.every(p => p.x === 0)")
+        step("Begin")
+        click("Reveal Celestial 6")
+        check("active(Sky.Communion) && !document.querySelector('#opening').open")
+        step("Roll dice")
+        check("s.dice.join()==='2,5' && !canGiveNow() && canUse(Guide.Seer)")
+        step("Seer")
+        check("s.dice.join()==='5,2' && !canUse(Guide.Seer)")
+        assert page.locator(".tile.lessonTarget").count() == 2
+
+    def first_pair(light):
+        travel(1 if light else -1)
+        step("Seer" if light else "Take Weaver")
+        step("End turn")
+        step("Roll dice")
+        travel(-1 if light else 1)
+        step("Take Weaver" if light else "Architect")
+        step("End turn")
+        check("s.a===2 && !slot(-1) && slot(1)")
+        if light:
+            step("Give Guide")
+            click("Give Wanderer to Luz")
+            check("lesson.retry && hand()[0]===Guide.Wanderer")
+        step("Give Guide")
+        click("Give Wanderer to " + ("Ari" if light else "Sol"))
+        check("!hand().length && s.p.find(p=>p.x===1).h.includes(Guide.Wanderer)")
+
+    def rescue():
+        step("Roll dice")
+        check("s.phase==='catch' && s.catchAt===-1 && s.to===-2")
+        step("Place Guardian")
+        step("Leave here")
+        check("slot(-1) && canGiveNow() && !transfers().length")
+        step("End turn")
+        step("Roll dice")
+        check("s.phase==='discover' && s.dice.join()==='4,4' && here()===-1")
+        step("Take Guardian")
+        step("End turn")
+        step("Roll dice")
+        check("s.a===0 && pickingSky() && s.dice.join()==='3,3'")
+        click("Reveal Celestial 7")
+        check("active(Sky.Radiance) && active(Sky.Communion)")
+
+    def finish():
+        step("Skip to Light III")
+        check("here()===3 && !s.test && [1,2,3,4].every(slot)")
+        step("Roll dice")
+        check("scores().join()==='5,3' && routes().find(r=>r.x===5).effects.join()==='Radiance'")
+        travel(5)
+        step("Shepherd")
+        check("here()===5 && !s.test && [1,2,3,4,5].every(slot)")
+        step("End turn")
+        check("here()===5 && s.test && s.phase==='before'")
+        step("Roll dice")
+        step("Confirm Light")
+        check("s.phase==='end' && s.end==='Enlightenment'")
+
+    assert page.evaluate("localStorage.getItem(saveKey) === null")
+    start()
+    click("Previous tutorial step")
+    check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
+    step("Seer")
+    first_pair(True)
+    rescue()
+    finish()
+    click("Replay")
+    check("lesson.steps.length===1 && !s.revealed.length")
+    page.locator("#returnJourney").click()
+    page.locator("#home").wait_for()
+    assert page.locator("#lessonStrip").count() == 0
+    assert page.evaluate("localStorage.getItem(saveKey) === null")
+
+    # Re-enter from an in-progress local game. The board, previous moves
+    # and saved game must all survive learning and finishing a second time.
+    page.locator("#localPlay").click()
+    page.locator("#table").wait_for()
+    if page.locator("#opening").is_visible():
+        page.keyboard.press("Escape")
+    click("Reveal Celestial 1")
+    if page.locator("#opening").is_visible():
+        page.keyboard.press("Escape")
+    snapshot = "[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]"
+    initial = page.evaluate(snapshot)
+    page.set_viewport_size({"width": 390, "height": 844})
+    start()
+    check("document.documentElement.scrollWidth<=innerWidth")
+    first_pair(False)
+    rescue()
+    finish()
+    step("Finish tutorial")
+    assert page.evaluate("!lesson && !document.querySelector('#lessonStrip')")
+    assert page.evaluate(snapshot) == initial
+
+    # An interlude in the tutorial must also leave practice and its undo stack alone.
+    click("Playtest")
+    click("Meet on Light I")
+    practice = "[JSON.stringify(s),JSON.stringify(historyStack),sessionStorage.getItem(practiceKey)]"
+    before = page.evaluate(practice)
+    click("Tutorial")
+    step("Begin")
+    click("Exit tutorial")
+    assert page.evaluate(practice) == before
+    click("Return to journey")
+    assert page.evaluate(snapshot) == initial
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        exercise(browser.new_page(viewport={"width": 1440, "height": 900}, reduced_motion="reduce"))
+        browser.close()
+    print("Tutorial checks passed")

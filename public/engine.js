@@ -71,6 +71,7 @@ function begin(test = Math.abs(here()) === 5) {
     test,
     phase: 'before',
     dice: null,
+    lastFallDice: null,
     shieldedLegacy: false,
     used: null,
     usedGuides: [],
@@ -142,10 +143,13 @@ function companions() {
   return active(Sky.Transcendence) && g != null ? [...hand(), g] : hand();
 }
 const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
-// Discovery already has its own Take / Swap / Leave controls. Gifts and
-// abilities are available there too, including when both hands are full.
+// Discovery has its own Take / Swap / Leave controls. Managing a local
+// Guide is still possible while resolving the dice, even when gifts are closed.
 const canManageGuides = () => ['before', 'after', 'done'].includes(s.phase);
 const canAct = () => canManageGuides() || s.phase === 'discover';
+function canGiveNow() {
+  return ['before', 'discover', 'done'].includes(s.phase);
+}
 function vowBlocks(k) {
   // Moving the Shrine cannot revoke a vow or require a new one after rolling.
   if (s.ignored || protectedByFool()) return false;
@@ -196,6 +200,7 @@ function nextTurn() {
   begin();
 }
 function die() {
+  if (typeof lesson !== 'undefined' && lesson) return tutorialDie();
   return rand(6) + 1;
 }
 
@@ -257,6 +262,7 @@ function roll(forced = null) {
 }
 function keep(d) {
   s.rolled = true;
+  s.lastFallDice = null;
   s.dice = d;
 
   s.phase = 'after';
@@ -341,6 +347,14 @@ function result() {
   if (!hand().length) return path() === Path.MercysWell ? 'Light' : 'Dark';
   return l === 1 ? 'Quiet' : 'Celestial';
 }
+// Use the faces left by the final reroll or flip. A bonus may decide the
+// winner, but cannot supply the six. Ties and threshold tests are separate.
+function hardFall() {
+  if (s.test || !['after', 'catch'].includes(s.phase) ||
+      s.dice?.[1] !== 6 || s.dice[0] === 6) return false;
+  const [light, dark] = scores();
+  return light !== dark && result() === 'Dark';
+}
 function canStayAtRampart() {
   return (
     s.phase === 'after' && path() === Path.Rampart && s.dice.includes(6) && result() === 'Dark'
@@ -353,10 +367,11 @@ function done(t) {
 }
 function settleTie() {
   if (s.phase !== 'after' || s.test) return;
-  if (result() === 'Quiet') {
+  const outcome = result();
+  if (outcome === 'Quiet') {
     resetSpread();
     done('Quiet Skies. All twelve Celestials are shuffled face down.');
-  } else if (result() === 'Celestial') {
+  } else if (outcome === 'Celestial') {
     if (s.revealed.length === 12) done('All twelve Celestials are revealed. Stay here.');
     else s.phase = 'spread';
   }
@@ -437,6 +452,9 @@ function land() {
   if (!nums.includes(s.to) || !['after', 'catch', 'offer'].includes(s.phase)) return;
   if (s.phase === 'after' && !s.pending) return;
   if (s.to > 0 && !slot(s.to)) return;
+  // A new watcher can change which Celestials apply. Decide at the origin,
+  // after the Guardian and Path have determined the actual landing.
+  const hard = hardFall();
   if (s.pending?.w) spend(Guide.Wanderer);
   if (s.pending?.fall && here() - s.to > s.pending.steps) s.stats.falls++;
   s.pending = null;
@@ -445,12 +463,17 @@ function land() {
   me().x = x;
   s.seen[x] = true;
   log(who() + ' moves from ' + loc(old) + ' to ' + loc(x) + '.');
-  if (x < 0 && slot(x)) {
-    s.phase = 'discover';
-    s.known[x] = true;
+  const waiting = x < 0 && slot(x);
+  if (waiting) s.known[x] = true;
+  if (hard) {
+    const dice = s.dice;
+    finishLanding('Hard Fall · ' + who() + ' ends the turn at ' + loc(x) + '.');
+    nextTurn();
+    s.lastFallDice = dice;
     return;
   }
-  finishLanding();
+  if (waiting) s.phase = 'discover';
+  else finishLanding();
 }
 function finishLanding(msg) {
   done(
@@ -534,10 +557,9 @@ function swap(x, y) {
 }
 function transfers(shepherd = false) {
   const a = [];
-  if (!canAct() || active(Sky.Isolation)) return a;
+  if (!canGiveNow() || active(Sky.Isolation)) return a;
   if (shepherd && !permit(Guide.Shepherd)) return a;
-  // Communion extends ordinary gifts across the table only before rolling.
-  const anywhere = shepherd || (s.phase === 'before' && active(Sky.Communion));
+  const anywhere = shepherd || active(Sky.Communion);
   const offered = shepherd ? hand().filter((g) => g !== Guide.Shepherd) : hand();
   s.p.forEach((p, i) => {
     if (i === s.a || (!anywhere && p.x !== here()) || !recipient(i)) return;
@@ -566,8 +588,10 @@ function bonuses(d, outcome) {
     if (path() === Path.SunrisePass) optional.push(pathName(Path.SunrisePass));
     if (active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
   }
-  if (active(Sky.Duality)) optional.push(skyname(Sky.Duality));
-  if (outcome === 'Light' && permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
+  if (outcome === 'Light') {
+    if (active(Sky.Duality)) optional.push(skyname(Sky.Duality));
+    if (permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
+  }
   return { forced, optional };
 }
 function routes() {
@@ -586,12 +610,8 @@ function routes() {
       const catchAt = fall && first < 0 && guardianOwner() >= 0 ? first : null;
       if (a.some((v) => v.x === x)) return;
       a.push({ x, d, steps: n, effects, w, fall, catchAt, soft, block: barred(x) });
-      return fall;
     }
-    // Count mandatory steps first. Optional movement ends where a fall begins.
-    for (let n = 0; n <= optional.length; n++) {
-      if (add(forced.concat(optional.slice(0, n)))) break;
-    }
+    for (let n = 0; n <= optional.length; n++) add(forced.concat(optional.slice(0, n)));
     if (r === 'Dark' && path() === Path.Ledge) add(forced, true);
   }
   return a;
@@ -608,7 +628,18 @@ function stayReason(options = routes()) {
 }
 function stay() {
   const reason = stayReason();
-  if (reason) done(who() + ' stays at ' + loc(here()) + '.');
+  if (!reason) return;
+  done(who() + ' stays at ' + loc(here()) + '.');
+}
+function advanceForcedDark() {
+  if (s.phase !== 'after' || s.test || result() !== 'Dark') return;
+  // Even a traveler without a reroll in hand can borrow or swap in a Guide.
+  if (diceActions().length || canPickUp() || canReplaceWatcher() || canLeave() ||
+      canUse(Guide.Architect)) return;
+  const options = routes();
+  if (options.length !== 1 || canStayAtRampart()) return;
+  const route = options[0];
+  move(route.x, route.w, route.steps);
 }
 function canReplaceWatcher() {
   return (
