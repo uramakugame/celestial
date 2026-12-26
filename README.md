@@ -69,11 +69,11 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 - **Summit · Transcendence** starts at the Summit with the Alchemist in hand and the Architect watching. Use the Architect before rolling or while deciding the roll. Both Guides can help in the same test.
 - **Shepherd · three gifts** starts at Dark I with the Shepherd and Weaver. Send the Weaver, pick up the Seer and send it too. Use Playtest to roll Light 5 and Dark 2, then choose to descend to Dark II. Pick up the Architect, swap two Paths if you like and send the Architect before ending your turn. With two players, the only recipient has room for two gifts.
 - **Fool + Reversal** shows Light 2 and Dark 6. Swap the Fool for the Seer to change the winner without rerolling.
-- **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Equilibrium. The Seer catches the fall.
+- **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Origin. The Seer catches the fall.
 - **Harmony · optional rerolls** starts on Echo Cave with Light 1 and Dark 5. Tap either die to see the Weaver, Echo Cave and Providence. Each rerolls both dice. The Alchemist can flip the pair to Light 6 and Dark 2.
 - **Harmony · stacked sixes** starts at the Narrow Gate. The Gate rerolls 6 / 4 to 6 / 2. Light is still 6, so Oppression rerolls both dice again to 3 / 5.
 - **Harmony · double sixes** lets you choose a Celestial or flip both dice with the Alchemist for Quiet Skies. Try replacing the dice with double ones to reverse the choice.
-- **Equilibrium · Undertow** starts Lost with double fives. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark IV.
+- **Origin · Undertow** starts Lost with double fives. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark IV.
 - **Transcendence · Mercy’s Well** starts Lost at Dark I with double threes. Take the Wanderer to reveal a Celestial, or leave it watching Dark I and use its extra step to reach Light I. Picking it up and putting it back lets you compare the choices on the same roll.
 - **Communion · give before and after** lets you give across the table. Check that giving pauses while you decide the roll and returns after an ordinary Light or Dark win.
 
@@ -81,7 +81,7 @@ Open **Playtest** and choose a scenario. Use **Undo** to reverse individual chan
 
 Choose a face-down Celestial to begin. Guided doubles of 2–6 normally reveal another card in place. Guided double ones clear and reshuffle the whole spread. With all twelve revealed, further draws leave the sky unchanged. Isolation overrides Communion.
 
-You may pick up, leave or swap a Dark Guide before rolling, while deciding the roll and after an ordinary landing. A Light watcher always needs a replacement. Celestials apply at Equilibrium from the opening reveal. Entering Equilibrium still requires no Guide.
+You may pick up, leave or swap a Dark Guide before rolling, while deciding the roll and after an ordinary landing. A Light watcher always needs a replacement. Celestials apply at Origin from the opening reveal. Entering Origin still requires no Guide.
 
 **Give before rolling or after resolving the roll.** Only the active player can give. Giving pauses during dice decisions and resumes after an ordinary fall or rescue. A Hard Fall ends your turn on arrival.
 

@@ -14,7 +14,7 @@ function inspect(x) {
     reveal = s.seen[x],
     status =
       x === 0
-        ? 'Everyone can enter Equilibrium without a Guide. Celestials apply here, including on the first roll.'
+        ? 'Everyone can enter Origin without a Guide. Celestials apply here, including on the first roll.'
         : slot(x)
           ? x > 0
             ? 'The ' + gname(s.slot[x]) + ' watches here until another Guide replaces it.'
@@ -26,7 +26,7 @@ function inspect(x) {
               ? 'Someone must relinquish a Guide to enter.'
               : 'Forced falls continue through it unless you reach the threshold.');
   const option = pathChoices().find((r) => r.x === x);
-  const t = !x ? 'Equilibrium' : x === 5 ? 'The Summit' : x === -5 ? 'The Precipice' : loc(x);
+  const t = x === 5 ? 'The Summit' : x === -5 ? 'The Precipice' : loc(x);
   const players = s.p.flatMap((p, i) => (p.x === x ? [esc(who(i))] : [])).join(', ');
   pop(
     t,
@@ -138,7 +138,7 @@ function showCards(index, focus = true) {
       skyname(i), alignment(i), 'Persistent', skies[i][1],
     ]);
     note =
-      'Celestials apply across the entire journey, including Equilibrium and both thresholds. Threshold ties never change the sky.';
+      'Celestials apply across the entire journey, including Origin and both thresholds. Threshold ties never change the sky.';
   } else {
     const dark = index === 1;
     headers = ['Path', 'Timing', 'Effect'];
@@ -211,7 +211,7 @@ function rules() {
 <p>In a private lobby, the person who controls the recipient responds to a gift. The owners of the Martyr and Guardian decide whether to help. If you control both travelers, you make both decisions.</p>
 <p>Carry up to two. Zero means Lost, one means Guided, and two means Attuned. Both Guided and Attuned players can awaken Celestials.</p>
 <p><b>When to give</b> · Give before rolling or after resolving the roll, including after an ordinary fall or rescue. Giving pauses while you decide the roll. A Hard Fall ends your turn on landing.</p>
-<p><b>Give Guide</b> · Only the active player gives. Both players must agree and the recipient needs room. Give on the same space, including Equilibrium. Communion extends your reach to any distance. Isolation blocks gifts and the Martyr.</p>
+<p><b>Give Guide</b> · Only the active player gives. Both players must agree and the recipient needs room. Give on the same space, including Origin. Communion extends your reach to any distance. Isolation blocks gifts and the Martyr.</p>
 <p><b>The Shepherd</b> · During those same times, repeatedly send another Guide you carry to any player with room. You may send a Guide you just picked up. To give the Shepherd itself, choose Give Guide.</p>
 <p><b>Using Guides</b> · Active abilities work once per turn, except the Shepherd. Picking a Guide back up never refreshes an ability you used. The Guardian can catch someone else at the first empty Dark landing after counting their steps. The Martyr can volunteer to watch another player’s Light destination.</p>
 <p><b>Transcendence</b> · Use a Guide watching your location without taking it. You stay Lost if your hand is empty. The Guardian and Martyr need to leave someone’s hand to intervene.</p>
@@ -219,8 +219,8 @@ function rules() {
 <details><summary>Travel and discovery</summary>
 <p>Swap a companion with a Guide watching your space as often as you like. Every occupied Light space must stay guarded. The Hermitage prevents receiving a Guide.</p>
 <p>In Darkness you can also pick up a waiting Guide if you have room, or leave a companion at an empty location to catch another traveler. You may leave your last Guide and become Lost. You can climb through empty Dark spaces.</p>
-<p>Everyone can enter Equilibrium without a Guide. It has no Path effect of its own. Celestials apply here from the first roll, and Guided ties can change the sky.</p>
-<p>On a Dark win, fall through empty Light locations to the next watching Guide or Equilibrium. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. Select the glowing Path to move. The arrow shows the distance and a star marks the Wanderer.</p>
+<p>Everyone can enter Origin without a Guide. It has no Path effect of its own. Celestials apply here from the first roll, and Guided ties can change the sky.</p>
+<p>On a Dark win, fall through empty Light locations to the next watching Guide or Origin. On a Light win, you may step either way and must place a Guide if you land on an empty Light location. If blocked you may stay. Longer moves can skip gaps, but you must fill every gap before the final test.</p><p><b>Movement bonuses stack.</b> Start with one step. Glass Ridge and Undertow each force one extra step on a Dark win. Other bonuses are optional. For example, on a Light win with Duality and the Wanderer, choose one, two or three steps. Sunrise Pass can add a fourth toward Light. You stop at a threshold. Select the glowing Path to move. The arrow shows the distance and a star marks the Wanderer.</p>
 <p><b>Falls</b> · Count required steps first. If you reach a gap, fall to the next waiting Guide or the end of that side. Duality only applies on a Light win, even when you choose to descend. From Dark I with Undertow, you must reach Dark III. If III is empty and you fall, the Guardian can catch you only at III. If III has a Guide, stop there.</p>
 <p>Each side uses four of its eight Paths. Arriving reveals the card. The Architect can swap two revealed Paths on one side once per turn, even after arrival. Ongoing effects change immediately. The swap never repeats a roll or changes a vow already made. Players and Guides stay in place.</p></details>
 <details><summary>Thresholds</summary>

@@ -128,7 +128,7 @@ test('The Alchemist under Harmony can turn a reveal into Quiet Skies or vice ver
       assert.deepEqual(s.revealed, face === 6 ? [] : [Sky.Harmony]);
     }
   }));
-test('The Fool keeps the Alchemist limited to the higher die at Equilibrium and on Paths', () =>
+test('The Fool keeps the Alchemist limited to the higher die at Origin and on Paths', () =>
   check(() => {
     for (const tile of [-1, Path.EchoCave]) {
       stage({ tile, h: [Guide.Alchemist, Guide.Fool], celestial: Sky.Harmony });
@@ -156,7 +156,7 @@ test('The Crossroads and Seer each roll exactly one pair under Harmony', () =>
     assert.deepEqual(diceActions(), []);
     assert.equal(s.rollNotes.length, 2);
   }));
-test('The Fool suppresses automatic and optional Harmony effects at Equilibrium and on Paths', () =>
+test('The Fool suppresses automatic and optional Harmony effects at Origin and on Paths', () =>
   check(() => {
     for (const tile of [-1, Path.NarrowGate]) {
       stage({ tile, h: [Guide.Fool, Guide.Weaver], celestial: Sky.Harmony, faces: [3] });
@@ -617,7 +617,29 @@ test('Nine unique Guides stay in play after a full-hand swap and catch', () =>
     assert.equal(target(-1, 1), -1);
     assert.equal(new Set([...s.p.flatMap((p) => p.h), ...Object.values(s.slot)]).size, 9);
   }));
-test('Every opening Celestial is active at Equilibrium while Path-only abilities need a Path', () =>
+test('Origin is the same center in new games and old saves, even with a traveler named Equilibrium', () =>
+  check(() => {
+    fresh(['Equilibrium', 'B', 'C', 'D']);
+    assert.equal(loc(0), 'Origin');
+    assert.equal(s.log[0][1], 'The journey begins at Origin.');
+    const messages = [
+      'Equilibrium reached Equilibrium.',
+      'Equilibrium moves from Light I to Equilibrium.',
+      'B moves from Equilibrium to Dark I.',
+      'B gives the Weaver to Equilibrium.',
+      'The journey begins at Equilibrium.',
+    ];
+    s.log = messages.map(line => [1, line]);
+    s.done = messages[0];
+    const saved = decodeSave(JSON.stringify(s));
+    assert.deepEqual(saved.p, s.p);
+    assert.equal(saved.done, 'Equilibrium reached Origin.');
+    assert.deepEqual(saved.log.map(entry => entry[1]), [
+      saved.done, 'Equilibrium moves from Light I to Origin.', 'B moves from Origin to Dark I.',
+      messages[3], 'The journey begins at Origin.',
+    ]);
+  }));
+test('Every opening Celestial is active at Origin while Path-only abilities need a Path', () =>
   check(() => {
     for (let celestial = 0; celestial < 12; celestial++) {
       fresh(['A', 'B', 'C', 'D']);
@@ -633,7 +655,7 @@ test('Every opening Celestial is active at Equilibrium while Path-only abilities
       assert.equal(s.sky, celestial);
     }
   }));
-test('At Equilibrium Harmony pairs Oppression, Providence and the Alchemist flip to Quiet Skies', () =>
+test('At Origin Harmony pairs Oppression, Providence and the Alchemist flip to Quiet Skies', () =>
   check(() => {
     stage({ h: [Guide.Alchemist], celestial: Sky.Harmony, faces: [1, 5, 6, 6] });
     s.revealed.push(Sky.Oppression, Sky.Providence);
@@ -647,7 +669,7 @@ test('At Equilibrium Harmony pairs Oppression, Providence and the Alchemist flip
     settleTie();
     assert.deepEqual(s.revealed, []);
   }));
-test('At Equilibrium Reversal changes the winner and movement stacks before a fall', () =>
+test('At Origin Reversal changes the winner and movement stacks before a fall', () =>
   check(() => {
     stage({ celestial: Sky.Reversal });
     s.revealed.push(Sky.Radiance, Sky.Duality, Sky.Undertow);
@@ -665,7 +687,7 @@ test('At Equilibrium Reversal changes the winner and movement stacks before a fa
     assert.equal(here(), -2);
     assert.equal(s.slot[-2], Guide.Guardian);
   }));
-test('Isolation prevents an opening Martyr offer from Equilibrium but still allows your own Guide', () =>
+test('Isolation prevents an opening Martyr offer from Origin but still allows your own Guide', () =>
   check(() => {
     stage({ h: [Guide.Weaver], celestial: Sky.Isolation });
     roll([6, 2]);
@@ -963,7 +985,7 @@ test('A newly met Guide can be given locally after a voluntary descent or an ord
       assert.ok(!slot(-1));
     }
   }));
-test('End-of-turn gifts respect Isolation at Equilibrium and the Hermitage on a Path', () =>
+test('End-of-turn gifts respect Isolation at Origin and the Hermitage on a Path', () =>
   check(() => {
     for (const [destination, tile, celestial, allowed] of [
       [2, 9, 6, false],
@@ -1353,7 +1375,7 @@ test('A full hand can give during a voluntary Dark discovery, then send the newl
       assert.ok(!slot(-2));
     }
   }));
-test('Isolation blocks the Shepherd before leaving Equilibrium and on returning', () =>
+test('Isolation blocks the Shepherd before leaving Origin and on returning', () =>
   check(() => {
     stage({ h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Isolation });
     s.map[-1] = Path.EchoCave;
@@ -1858,7 +1880,7 @@ test('Harmony retains spent sources when resuming old and new pending rolls', ()
     for (const source of ['Echo Cave', 'Providence', Guide.Weaver])
       assert.ok(has(source, BOTH_DICE));
   }));
-test('Old Equilibrium Martyr offers resume at the roll under Isolation, new valid offers stay open', () =>
+test('Old Origin Martyr offers resume at the roll under Isolation, new valid offers stay open', () =>
   check(() => {
     practiceAction = (fn) => fn();
     fresh(['One', 'Two', 'Three', 'Four']);
@@ -1866,7 +1888,7 @@ test('Old Equilibrium Martyr offers resume at the roll under Isolation, new vali
     move(1);
     assert.equal(s.phase, 'offer');
     assert.deepEqual(offers(), [[1, Guide.Martyr]]);
-    // The old Equilibrium rule allowed this proposal while Isolation was revealed.
+    // The old Origin rule allowed this proposal while Isolation was revealed.
     resetSpread(Sky.Isolation);
     s = decodeSave(JSON.stringify({ ...s, schema: 1 }));
     assert.equal(s.phase, 'after');
@@ -1884,7 +1906,7 @@ test('Old Equilibrium Martyr offers resume at the roll under Isolation, new vali
     offer(s.a, hand()[0]);
     assert.equal(here(), 1);
   }));
-test('Old Equilibrium rescues recalculate Undertow once and new saves keep the correct catch', () =>
+test('Old Origin rescues recalculate Undertow once and new saves keep the correct catch', () =>
   check(() => {
     practiceAction = (fn) => fn();
     fresh(['One', 'Two', 'Three', 'Four']);

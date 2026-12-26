@@ -56,7 +56,7 @@ function lab() {
           'Harmony · optional rerolls',
           'Harmony · stacked sixes',
           'Harmony · double sixes',
-          'Equilibrium · Undertow',
+          'Origin · Undertow',
           'Transcendence · Mercy’s Well',
           'Communion · give before and after',
           'Guardian · Hard Fall',
@@ -293,7 +293,7 @@ function preset(i) {
       overrideSky(Sky.Harmony);
     }
     if (i === 28) {
-      // A Lost traveler at Equilibrium, with a Guide at Dark I and a gap beyond.
+      // A Lost traveler at Origin, with a Guide at Dark I and a gap beyond.
       giveTo(1, Guide.Guardian, Guide.Architect);
       Object.assign(s.slot, {
         1: Guide.Martyr, 2: Guide.Shepherd, 3: Guide.Alchemist, 4: Guide.Wanderer,

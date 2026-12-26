@@ -90,6 +90,14 @@ function decodeSave(raw) {
       throw Error('Invalid roll');
   }
 
+  // Update location references in saved messages without renaming travelers.
+  const originText = (line) => line
+    .replace(/ moves from Equilibrium to /, ' moves from ' + loc(0) + ' to ')
+    .replace(/ (reached|moves from (?:Light|Dark) [IV]+ to|begins at|stays at|ends the turn at) Equilibrium\.$/,
+      ' $1 ' + loc(0) + '.');
+  for (const entry of state.log) entry[1] = originText(entry[1]);
+  if (typeof state.done === 'string') state.done = originText(state.done);
+
   // Preserve old usage limits and any Hermit protection already invoked.
   const formerNames = { Refuge: pathName(1), Solace: pathName(7) };
   state.rerolled = state.rerolled.map((name) => rerollId(formerNames[name] ?? name));
@@ -100,7 +108,7 @@ function decodeSave(raw) {
   state.declared ??= null;
   state.used ??= null;
   if (phase === 'done' && Math.abs(p[a].x) === 4) state.test = false;
-  // A move from Equilibrium chosen under the old sky exemption may now
+  // A move from Origin chosen under the old sky exemption may now
   // have a different winner, rescue point or eligible Guide. Keep the roll.
   const oldCenterMove =
     state.schema !== saveSchema && state.origin === 0 &&

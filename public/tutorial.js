@@ -109,7 +109,7 @@ const lessonPlan = [
   [
     {
       title: 'Four travelers, one journey',
-      text: 'You control all four travelers here. Start at Equilibrium, leave a Guide at each Light space and win at the Summit. Tutorial rolls are fixed.',
+      text: 'You control all four travelers here. Start at Origin, leave a Guide at each Light space and win at the Summit. Tutorial rolls are fixed.',
       next: 'Begin',
     },
     {
@@ -189,7 +189,7 @@ const lessonPlan = [
   [
     {
       title: 'Luz gave up the Guardian',
-      text: 'Luz is Lost at Equilibrium. Roll the dice and watch what happens when they match.',
+      text: 'Luz is Lost at Origin. Roll the dice and watch what happens when they match.',
       target: lessonPrimary, dice: [4, 4],
     },
     {

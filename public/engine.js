@@ -12,7 +12,7 @@ const nums = arr(11, (i) => i - 5),
   colors = ['#69e6dc', '#ffb576', '#c7a6ff', '#fa94b4'];
 const loc = (x) =>
   x === 0
-    ? 'Equilibrium'
+    ? 'Origin'
     : x === 5
       ? 'the Summit'
       : x === -5
@@ -64,7 +64,7 @@ function fresh(names) {
       .forEach((k, i) => (s.map[d * (i + 1)] = k));
   begin();
   s.phase = 'spread';
-  log('The journey begins at Equilibrium.');
+  log('The journey begins at ' + loc(0) + '.');
 }
 function begin(test = Math.abs(here()) === 5) {
   Object.assign(s, {
@@ -452,7 +452,7 @@ function land() {
   if (!nums.includes(s.to) || !['after', 'catch', 'offer'].includes(s.phase)) return;
   if (s.phase === 'after' && !s.pending) return;
   if (s.to > 0 && !slot(s.to)) return;
-  // A new watcher can change which Celestials apply. Decide at the origin,
+  // A new watcher can change which Celestials apply. Decide before leaving the current space,
   // after the Guardian and Path have determined the actual landing.
   const hard = hardFall();
   if (s.pending?.w) spend(Guide.Wanderer);

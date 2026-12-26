@@ -73,6 +73,10 @@ def exercise(page):
     page.keyboard.press("Escape")
     opening.wait_for(state="hidden")
     state("s.revealed.length===1 && s.revealed[0]===Sky.Isolation && s.phase==='before' && here()===0")
+    assert page.locator('.tile[data-x="0"] .caption .full').text_content() == "Origin"
+    click("Inspect Origin · Always open")
+    assert page.locator("#modalHeading").inner_text() == "Origin"
+    page.keyboard.press("Escape")
     fool = page.evaluate("hand().includes(Guide.Fool)")
     assert page.get_by_role("button", name="Give Guide", exact=True).is_visible() == fool
     assert page.locator(".spread .face.mutedSky").count() == int(fool)
@@ -105,7 +109,7 @@ def exercise(page):
     for card, alignment in [("Transcendence", "Light"), ("Harmony", "Neutral")]:
         row = page.locator("tbody tr").filter(has_text=card)
         assert row.locator("td").first.inner_text() == alignment
-    assert "including Equilibrium" in page.locator("#catalog").inner_text()
+    assert "including Origin" in page.locator("#catalog").inner_text()
     click("Close")
     assert turn_layout() == initial_layout
     normal = page.evaluate("localStorage.getItem(saveKey)")
@@ -278,7 +282,7 @@ def exercise(page):
     assert "Hard Fall" in page.locator(".stage .hint").inner_text()
     assert not page.get_by_role("button", name="Take Guardian", exact=True).count()
 
-    preset("Equilibrium · Undertow")
+    preset("Origin · Undertow")
     state("here()===0 && !hand().length && result()==='Dark' && active(Sky.Undertow)")
     assert choices() == [-4]
     assert "1 revealed · 1 in effect" in page.locator(".sky").text_content()

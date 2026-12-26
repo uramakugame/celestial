@@ -233,7 +233,7 @@ function tile(x, options) {
   const found = s.seen[x],
     route = options.find((r) => r.x === x);
   const n = !x
-    ? 'Equilibrium'
+    ? loc(x)
     : isPath(x)
       ? found
         ? paths[at(x)][0]
@@ -288,7 +288,7 @@ function tile(x, options) {
       <span class="trail">${join(s.p.map((p, i) => (p.x === x ? token(i) : '')))}</span>
       ${route ? '<span class="distance">' + badge + '</span>' : ''}
       <span class="caption ${found ? '' : 'hide'}"><span class="full">${n}</span>
-        <span class="short">${x === 0 ? '0' : (x > 0 ? '+' : '−') + Math.abs(x)}</span></span>
+        <span class="short">${x === 0 ? n : (x > 0 ? '+' : '−') + Math.abs(x)}</span></span>
     </span>
     <span class="watch ${cost ? 'cost' : slot(x) ? 'on' : 'empty'}"><span class="full">${cost ? (hand().length ? 'Offer Guide' : 'Martyr') : status}</span><span class="short">${summary}</span></span>
   </button>${route ? '<button class="inspect" aria-label="Inspect ' + loc(x) + '" onclick="inspect(' + x + ')">i</button>' : ''}`;
