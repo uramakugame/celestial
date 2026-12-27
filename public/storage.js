@@ -181,6 +181,13 @@ function saveGame() {
   }
 }
 function load() {
+  // The public table uses only the tutorial and server-owned rooms. Leave
+  // development saves untouched, even when returning with an old tab.
+  if (!localPlayEnabled) {
+    fresh(defaults(4));
+    bootTable();
+    return;
+  }
   let raw;
   try {
     raw = localStorage.getItem(saveKey);

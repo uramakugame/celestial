@@ -5,7 +5,8 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 ## Start a journey
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
-- **Play on this device** opens a shared screen without a server connection. Use **Set up players** or **New game** to enter names and assign travelers. Your browser saves the local journey when storage is available. Older tables with two or three tokens can finish under their original setup.
+- **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
+- **Play on this device** is available for development and the offline test export. The public beta leaves local saves untouched and only reconnects to online games.
 - **Create lobby** starts a private online table. Enter a name, then share **Copy invite link** or the four-character code. Friends can use **Join lobby** from another tab or device. Joining reserves a place until someone leaves. When everyone is present, the host chooses **Begin journey**. Everyone must join before play starts.
 
 | People | Turn order | Travelers per person |
@@ -54,6 +55,8 @@ Open [localhost:3000](http://localhost:3000). To play offline, run `npm run buil
 Deploy from the repository root. Railway detects the `Dockerfile`, which starts `node server.js` as the unprivileged `node` user. Leave the custom build and start commands blank. The server listens on `0.0.0.0` using Railway's `PORT` or 3000 by default. Generate a domain in the service's public networking settings to share the game.
 
 In each environment, set **Healthcheck Path** to `/health` and **Healthcheck Timeout** to **30 seconds** under **Settings → Deploy**. When migrating from `railway.json`, verify these settings before the first Docker deployment.
+
+Deploy the public beta from `main`. The server uses Railway’s `RAILWAY_GIT_BRANCH` to enable local play and practice only on `development`. Production containers without a branch also default to lobbies and Tutorial.
 
 Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow HTTP long polls to `/api/wait` to complete (up to 12 seconds).
 

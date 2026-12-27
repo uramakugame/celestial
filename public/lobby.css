@@ -83,6 +83,7 @@
 }
 .frontLinks button { background:transparent; padding:.5em .1em; border:0; font-size:.94em; color:#e8ebf6; }
 .frontLinks #learnHome { color:var(--action); }
+.frontLinks #learnHome:only-child { margin-inline:auto; }
 .frontLinks #learnHome::before { content:'✧ '; }
 .frontLinks button:hover { color:#ffe3ad; }
 #entryError:not(:empty) { color: #ffba9a; margin-top:.86em; }

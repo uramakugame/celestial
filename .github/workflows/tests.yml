@@ -2,7 +2,7 @@ name: Celestial tests
 
 "on":
   push:
-    branches: [development]
+    branches: [development, main]
   pull_request:
     branches: [main]
 
@@ -54,12 +54,18 @@ jobs:
         run: docker build --tag celestial:ci .
       - name: Test the containerized game in Chromium
         run: |
-          server=$(docker run -d -e PORT=39080 -p 127.0.0.1:39080:39080 celestial:ci)
+          server=$(docker run -d -e PORT=39080 -e RAILWAY_GIT_BRANCH=development -p 127.0.0.1:39080:39080 celestial:ci)
           trap 'docker logs "$server"; docker rm -f "$server"' EXIT
           curl --fail --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:39080/health
           python tests/browser.py http://127.0.0.1:39080/
           python tests/tutorial.py http://127.0.0.1:39080/
           python tests/multiplayer.py http://127.0.0.1:39080/
+      - name: Test the public beta lobby and tutorial
+        run: |
+          server=$(docker run -d -e PORT=39081 -e RAILWAY_GIT_BRANCH=main -p 127.0.0.1:39081:39081 celestial:ci)
+          trap 'docker logs "$server"; docker rm -f "$server"' EXIT
+          curl --fail --retry 5 --retry-all-errors --retry-delay 1 http://127.0.0.1:39081/health
+          python tests/beta.py http://127.0.0.1:39081/
       - name: Test the exported game in Chromium
         run: |
           version=$(node -p "require('./package.json').version")

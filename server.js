@@ -55,14 +55,18 @@ function roomRequest(rooms, command, req, res) {
   });
 }
 
-function createApp(options) {
+function createApp({ localPlay = false, ...options } = {}) {
   // Only these flat, bundled assets are served. No repository files are public.
   const root = path.join(__dirname, 'public');
   const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
   const resources = new Map();
   for (const name of readdirSync(root)) {
     const type = mime[path.extname(name)];
-    if (type) resources.set('/' + name, { type, data: readFileSync(path.join(root, name)) });
+    if (!type) continue;
+    let data = readFileSync(path.join(root, name));
+    if (name === 'index.html' && localPlay)
+      data = Buffer.from(data.toString().replace('<body>', '<body data-local-play>'));
+    resources.set('/' + name, { type, data });
   }
   resources.set('/', resources.get('/index.html'));
   resources.set('/health', { type: 'text/plain', data: Buffer.from('ok') });
@@ -98,7 +102,11 @@ function createApp(options) {
 }
 module.exports = { createApp };
 if (require.main === module) {
-  const app = createApp();
+  // A deployment without branch metadata defaults to the public lobby.
+  const branch = process.env.RAILWAY_GIT_BRANCH;
+  const localPlay = branch ? branch === 'development'
+    : !process.env.RAILWAY_ENVIRONMENT_ID && process.env.NODE_ENV !== 'production';
+  const app = createApp({ localPlay });
   app.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
     console.log('Celestial listening on port ' + app.address().port);
   });

@@ -3,6 +3,7 @@
 let online = null, session = null, localTable = null;
 let tutorialFromHome = false, sending = null, feedbackTimer;
 const offlineFile = location.protocol === 'file:';
+const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-play');
 const mainTable = document.querySelector('main');
 const tabKey = 'celestial-tab';
 function readTab() {
@@ -42,12 +43,14 @@ function showHome(message = '') {
   $('lobby').hidden = true;
   $('lobby').innerHTML = '';
   $('entryError').textContent = message;
-  $('localPlay').textContent = practice ? 'Resume practice'
-    : s.rolled || s.turn > 1 || s.revealed.length ? 'Resume local game' : 'Play on this device';
+  if (localPlayEnabled) {
+    $('localPlay').textContent = practice ? 'Resume practice'
+      : s.rolled || s.turn > 1 || s.revealed.length ? 'Resume local game' : 'Play on this device';
+  }
   writeTab(null);
 }
 function playLocal() {
-  if (online || session || lesson) return;
+  if (!localPlayEnabled || online || session || lesson) return;
   writeTab({local: true});
   showTable();
   render();
@@ -357,7 +360,12 @@ async function enterLobby(joining) {
 function bootTable() {
   $('entry').hidden = offlineFile;
   $('offlineIntro').hidden = !offlineFile;
-  $('localPlay').onclick = playLocal;
+  if (localPlayEnabled) {
+    const local = document.createElement('button');
+    local.id = 'localPlay';
+    local.onclick = playLocal;
+    $('learnHome').before(local);
+  }
   $('learnHome').onclick = launchTutorial;
   $('createRoom').onclick = () => enterLobby(false);
   $('joinRoom').onclick = () => enterLobby(true);
@@ -376,6 +384,6 @@ function bootTable() {
   if (saved?.token && !offlineFile && (!invite || invite === saved.code)) {
     feedback('Rejoining your room…');
     connectRoom(saved);
-  } else if (!invite && saved?.local) playLocal();
+  } else if (localPlayEnabled && !invite && saved?.local) playLocal();
   else showHome(invalidInvite ? 'This invitation is invalid. Ask the host for a new link.' : '');
 }
