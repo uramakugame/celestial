@@ -35,7 +35,7 @@ test('One to four people can start a real match with four travelers and four uni
   const { request } = table(t);
   for (let count = 1; count <= 4; count++) {
     const host = await request('create', { name: 'Alex' });
-    assert.match(host.code, /^[A-Z2-9]{6}$/);
+    assert.match(host.code, /^[A-HJ-NP-Z2-9]{4}$/);
     assert.equal(host.you, host.host);
     const group = [host];
     while (group.length < count) group.push(await join(request, host, 'Guest ' + group.length));
@@ -96,9 +96,10 @@ test('Only the assigned player can act and the server rejects duplicate or inval
   const after = await request('act', action(host, revision + 1, 'roll'));
   assert.equal(after.revision, revision + 2);
   assert.equal(after.match.castIndex, 2);
-  // An immediate Hard Fall may already have started the next turn.
-  const { dice, lastFallDice } = after.match.game;
-  assert.ok((dice ?? lastFallDice).every((die) => die >= 1 && die <= 6));
+  assert.equal(after.match.game.turn, 1);
+  assert.equal(after.match.game.phase, 'after');
+  assert.equal(after.match.game.p[0].x, 0);
+  assert.ok(after.match.game.dice.every((die) => die >= 1 && die <= 6));
 });
 
 test('Session tokens bind to one room only, removed sessions cannot rejoin by token', async (t) => {

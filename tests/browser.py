@@ -64,6 +64,9 @@ def exercise(page):
         })()""")
 
     initial_layout = turn_layout()
+    state("boardNums().every(x => !!s.seen[x] === !isPath(x)) && !s.known[-1]")
+    assert page.locator(".tile .caption.hide").count() == 8
+    assert "Waiting" in page.locator('.tile[data-x="-1"] .watch').text_content()
     opening = page.locator("#opening")
     assert not opening.is_visible()
     isolation = page.evaluate("s.spread.indexOf(Sky.Isolation) + 1")
@@ -147,7 +150,7 @@ def exercise(page):
     click("Give Seer to Player 1")
     state("!hand().length && s.p[0].h.join() === '4,0' && s.slot[1] === 2")
     preset("Stack up to four steps")
-    assert choices() == [-5,-4,-3,-1,0,1,2]
+    assert choices() == [-4,-3,-1,0,1,2]
     state("document.querySelectorAll('.tile.wanderer').length===2")
     state("!canUse(Guide.Shepherd) && !transfers(true).length")
     page.locator(".seat.active .gCard").filter(has_text="Shepherd").click()
@@ -167,7 +170,7 @@ def exercise(page):
     page.evaluate("die = () => 1")
     preset("Light and Dark rerolls")
     state("s.dice.join() === '1,5'")
-    page.evaluate("s.revealed.push(8);s.sky=8;render()")
+    page.evaluate("s.revealed.push(Sky.Harmony);s.sky=Sky.Harmony;render()")
     page.locator(".sky.ready").click()
     assert page.locator("#modalHeading").text_content() == "Providence"
     page.locator("dialog .choice").click()
@@ -194,17 +197,20 @@ def exercise(page):
     page.select_option("#ld", "6")
     click("Replace dice")
     state("s.dice[0] === 2 && s.rollNotes[0].includes('Oppression')")
-    preset("The Narrow Gate + Oppression")
-    state("s.dice.join() === '2,4' && result() === 'Dark'")
-    assert page.locator(".roll-note").all_text_contents() == [
-        "The Narrow Gate · Light 6 → 6 (same face)",
-        "Oppression · Light 6 → 2",
-    ]
+    preset("The Observatory · choose a star")
+    state("path() === Path.Observatory && result() === 'Celestial' && pickingSky()")
+    page.locator(".spread .back:enabled").first.click()
+    page.locator(".spread .back:enabled").first.click()
+    assert page.locator(".spread .preview").count() == 2
+    page.locator(".spread .preview").last.click()
+    state("s.phase==='done' && s.stats.draws===1 && s.revealed.length===2")
+    assert page.locator(".spread .back").count() == 10
+    preset("The Observatory · choose a star")
     click("Playtest")
     page.select_option("#ld", "6")
     click("Replace dice")
-    state("s.rollNotes.length === 1 && s.rollNotes[0].includes('The Narrow Gate')")
-    assert "No automatic reroll needed" in page.locator(".sky").inner_text()
+    state("s.dice[0] === 2 && s.rollNotes.length === 1 && s.rollNotes[0].includes('Oppression')")
+    assert "Automatic reroll applied" in page.locator(".sky").inner_text()
     preset("The Rampart + Reversal")
     state("s.dice.join() === '6,2' && result() === 'Dark' && routes().length > 0")
     move(-1)
@@ -237,11 +243,14 @@ def exercise(page):
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
     state("!diceActions().some(a => a.source === 'Providence')")
-    preset("The Crossroads · Lost")
-    page.locator(".tile.here").click()
-    page.locator("dialog .choice").click()
-    state("s.dice.join() === '2,2' && alreadyRerolled('The Crossroads')")
-    check_cast("Light", "Dark")
+    preset("The Weeping Willow · Lost")
+    state("scores().join()==='5,6' && !diceActions().length")
+    assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
+    click("Take Wanderer")
+    state("scores().join()==='5,5' && result()==='Balance'")
+    page.evaluate("() => {me().h.push(s.slot[-2]); delete s.slot[-2]; render()}")
+    assert "Light 4 + 2 = 6" in page.locator(".dice").text_content()
+    state("scores().join()==='6,5' && result()==='Light' && !routes().some(r=>r.effects.includes('Light 6'))")
     preset("Guided tie")
     assert choices() == []
     page.locator(".spread .back").first.click()
@@ -249,9 +258,9 @@ def exercise(page):
     page.reload()
     state("s.revealed.length===2")
     preset("Stacked skies")
-    state("active(10) && !active(11) && s.revealed.length===5")
+    state("active(10) && active(11) && s.revealed.length===5")
     state("new Set(Object.values(s.map)).size===8")
-    assert "5 revealed · 4 in effect" in page.locator(".sky").text_content()
+    assert "5 revealed · 5 in effect" in page.locator(".sky").text_content()
     click("Roll dice")
     state("canUse(0) && !hand().includes(0)")
     check_cast("Light", "Dark")
@@ -271,16 +280,18 @@ def exercise(page):
     click("Take Guardian")
     state("s.phase==='done' && hand().includes(Guide.Guardian) && !slot(-1)")
 
-    # A six still allows dice changes and a rescue. The Guardian stays behind.
+    # The six forces two steps before the gap. Rescue and pickup are both possible.
     preset("Guardian · Hard Fall")
     state("s.phase==='after' && canUse(Guide.Alchemist)")
     assert "Hard Fall" in page.locator(".stage .sub").inner_text()
     move(-3)
-    click("Place Guardian")
-    state("""s.phase==='before' && s.turn===2 && s.a===1 && s.p[0].x===-1 &&
-        s.slot[-1]===Guide.Guardian && s.p[0].h.length===1 && s.p[0].h[0]===Guide.Alchemist""")
+    state("s.phase==='catch' && s.catchAt===-2 && s.pending.steps===2")
     assert "Hard Fall" in page.locator(".stage .hint").inner_text()
-    assert not page.get_by_role("button", name="Take Guardian", exact=True).count()
+    click("Place Guardian")
+    state("""s.phase==='discover' && s.turn===1 && s.a===0 && here()===-2 &&
+        s.slot[-2]===Guide.Guardian && s.seen[-2] && !s.seen[-1] && !s.seen[-3] && !s.known[-3]""")
+    click("Take Guardian")
+    state("s.phase==='done' && hand().includes(Guide.Guardian) && !slot(-2) && canGiveNow()")
 
     preset("Origin · Undertow")
     state("here()===0 && !hand().length && result()==='Dark' && active(Sky.Undertow)")
@@ -315,7 +326,7 @@ def exercise(page):
     page.locator(".seat.i1 .gCard.use").click()
     click("Decline for this turn")
     state("s.phase==='after' && s.p[1].h.includes(5)")
-    assert choices() == [-1,0]
+    assert choices() == [-1, 0]
     move(0)
     state("s.phase==='done' && here()===0")
     preset("Martyr · rescue")
@@ -375,10 +386,11 @@ def exercise(page):
     }""")
     assert choices() == [-3]
     assert "Duality" not in page.locator(".stage .sub").inner_text()
-    # Change only the winner. Duality now extends a voluntary descent or climb.
+    # Duality now changes the Alchemist's flip and leaves both distances alone.
     page.evaluate("() => {roll([5, 2]); render()}")
-    assert choices() == [-3, -2, 0, 1]
-    assert "Optional Duality +1" in page.locator(".stage .sub").inner_text()
+    assert choices() == [-2, 0]
+    assert "Duality" not in page.locator(".stage .sub").inner_text()
+    state("diceActions().some(a=>a.source===Guide.Alchemist && a.duality)")
     preset("Undertow + Duality · fall")
     move(-5)
     state("!m.open && s.phase==='catch' && s.catchAt===-3 && s.pending.steps===2")
@@ -412,34 +424,135 @@ def exercise(page):
     page.locator("#modal .choice").first.click()
     state("s.dice.join()==='3,4' && usedGuide(8) && !canUse(8)")
 
-    # Communion can reach the same distant player in both giving windows.
-    preset("Communion · give before and after")
-    click("Give Guide")
-    click("Give Weaver to Player 2")
-    page.evaluate("() => {const seq = [5,2]; die = () => seq.shift()}")
-    click("Roll dice")
-    assert not page.get_by_role("button", name="Give Guide", exact=True).count()
-    move(-1)
-    state("s.phase==='discover' && here()===-1")
-    click("Give Guide")
-    click("Give Wanderer to Player 2")
-    click("Take Architect")
-    state("s.p[1].h.join()==='2,7' && hand()[0]===Guide.Architect")
-
-    # An ordinary forced descent still allows Communion on arrival and after a reload.
-    preset("Communion · give before and after")
-    click("Give Guide")
-    click("Give Weaver to Player 2")
-    page.evaluate("() => {const seq = [2,5]; die = () => seq.shift()}")
-    click("Roll dice")
-    state("s.phase==='discover' && here()===-1 && transfers().length>0")
+    # On Balance you may stay, awaken, or quiet. Closing the details commits nothing.
+    preset("Harmony + Communion · Balance")
+    state("result()==='Balance' && pickingSky() && canQuiet() && canUse(Guide.Weaver)")
     assert not choices()
-    click("Take Architect")
+    assert page.locator(".spread .canQuiet").count() == 3
+    click("Keep the sky")
+    state("s.phase==='done' && s.revealed.length===3 && active(Sky.Isolation)")
+    click("↶ Undo")
+    page.locator(".spread .back").first.click()
+    state("s.phase==='done' && s.revealed.length===4 && s.stats.draws===1")
+    click("↶ Undo")
+    page.locator(".spread .canQuiet").filter(has_text="Isolation").click()
+    click("Close")
+    state("s.phase==='after' && active(Sky.Isolation)")
+    page.locator(".spread .canQuiet").filter(has_text="Isolation").click()
+    click("Quiet Isolation")
+    state("s.phase==='done' && !active(Sky.Isolation) && active(Sky.Communion) && s.stats.draws===0")
+    state("!transfers().length && s.log[0][1].includes('quiets Isolation')")
     page.reload()
-    state("s.phase==='done' && active(Sky.Communion)")
-    click("Give Guide")
-    click("Give Architect to Player 2")
-    state("s.p[1].h.join()==='2,8' && hand().join()==='7'")
+    state("s.revealed.length===2 && !active(Sky.Isolation) && here()===0")
+    preset("Harmony + Communion · Balance")
+    page.evaluate("() => {roll([2,2]); render()}")
+    page.locator(".spread .canQuiet").filter(has_text="Communion").click()
+    click("Quiet Communion")
+    state("s.phase==='done' && !active(Sky.Communion) && s.sky===Sky.Harmony")
+    click("↶ Undo")
+    page.evaluate("() => {roll([1,1]); render()}")
+    assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
+    click("Clear the sky")
+    state("s.phase==='done' && !s.revealed.length")
+
+    # A traveler at the Observatory can help someone else change the sky.
+    # Even Eclipse cannot erase a Light win already earned at Mercy's Well.
+    preset("The Observatory · Mercy’s Well")
+    state("path()===Path.MercysWell && result()==='Light' && pickingSky() && canQuiet()")
+    assert 0 in choices()
+    for sky in ["Eclipse", "Reversal"]:
+        index = page.evaluate("name => s.spread.indexOf(Sky[name]) + 1", sky)
+        page.locator(f".spread .back:nth-child({index})").click()
+        state("s.phase==='spread' && !canQuiet() && s.stats.draws===0 && s.revealed.length===3")
+        assert not choices()
+        page.reload()
+        state("practice && s.phase==='spread' && !canQuiet()")
+    previews = page.locator(".spread .preview")
+    assert previews.count() == 2
+    assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
+    previews.filter(has_text="Eclipse").click()
+    state("""s.stats.draws===1 && s.revealed.length===4 && active(Sky.Eclipse) &&
+        !active(Sky.Reversal) && result()==='Light' && !pickingSky() && !diceActions().length""")
+    assert page.locator(".spread .back").count() == 8
+    page.reload()
+    state("result()==='Light' && !pickingSky() && !canQuiet()")
+    move(0)
+    state("s.phase==='done' && here()===0")
+
+    # The Fault Line also allows Communion before its compulsory Fall.
+    preset("Harmony + Communion · Balance")
+    page.evaluate("""() => {
+        const x = boardNums().find(x => at(x)===Path.FaultLine);
+        [s.map[1], s.map[x]] = [s.map[x], s.map[1]]
+        arrive(me(),1)
+        begin()
+        roll([4,5])
+        render()
+    }""")
+    state("path()===Path.FaultLine && result()==='Dark' && pickingSky() && canQuiet()")
+    assert choices() == [0]
+    page.locator(".spread .canQuiet").filter(has_text="Harmony").click()
+    click("Quiet Harmony")
+    state("!active(Sky.Harmony) && result()==='Dark' && !pickingSky() && !diceActions().length")
+    assert choices() == [0]
+    move(0)
+    state("s.phase==='done' && here()===0")
+
+    preset("Temple of Silence + Transcendence")
+    state("!canUse(Guide.Seer) && !canUse(Guide.Weaver) && !canUse(Guide.Alchemist)")
+    assert not page.locator(".seat.active .gCard.use, .stage button.die").count()
+    click("Swap with Weaver")
+    click("Leave Seer · Take Weaver")
+    state("!diceActions().length && s.slot[1]===Guide.Seer")
+    page.evaluate("() => {[s.slot[1],s.p[1].h[0]]=[s.p[1].h[0],s.slot[1]];render()}")
+    state("protectedByFool() && canUse(Guide.Alchemist) && canUse(Guide.Weaver)")
+
+    preset("The Hermitage · Martyr")
+    move(1)
+    click("Ask Player 2 · Martyr")
+    click("Player 2 offers Martyr")
+    click("Swap with Martyr")
+    click("Leave Weaver · Take Martyr")
+    state("here()===1 && !recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
+    click("Swap with Weaver")
+    click("Leave Martyr · Take Weaver")
+    state("hand()[0]===Guide.Weaver && s.slot[1]===Guide.Martyr")
+
+    # Distant giving is closed even under Communion. A player at the landing
+    # can still accept a local gift after a Fall or Hard Fall.
+    for dark, landing, label in [(5, -1, "Fall"), (6, -2, "Hard Fall")]:
+        preset("Harmony + Communion · Balance")
+        page.evaluate("""landing => {
+          overrideSky(Sky.Communion)
+          s.p[1].x=landing
+          s.seen[landing]=s.known[landing]=true
+          s.p[2].x=0
+          begin()
+          render()
+        }""", landing)
+        click("Give Guide")
+        assert page.locator("dialog .choice").count() == 2
+        click("Give Weaver to Player 3")
+        page.evaluate("dark => {const seq = [2,dark]; die = () => seq.shift()}", dark)
+        click("Roll dice")
+        state("s.phase==='after' && here()===0 && !diceActions().length && !canGiveNow()")
+        assert choices() == [landing]
+        assert page.locator(".stage .sub").inner_text().startswith(label)
+        move(landing)
+        state(f"s.phase==='discover' && here()==={landing} && transfers().length===1")
+        assert not choices()
+        if dark == 6:
+            click("Give Guide")
+            click("Give Wanderer to Player 2")
+            click("Take Fool")
+            state("s.p[1].h.join()==='7' && hand()[0]===Guide.Fool && !active(Sky.Communion)")
+        else:
+            click("Take Architect")
+            page.reload()
+            state("s.phase==='done' && active(Sky.Communion)")
+            click("Give Guide")
+            click("Give Architect to Player 2")
+            state("s.p[1].h.join()==='8' && hand().join()==='7'")
 
     # The Shepherd can send once. A new companion or landing never refreshes it.
     preset("Shepherd · one gift")
@@ -474,7 +587,7 @@ def exercise(page):
     preset("Temple of Return · shortcut")
     assert choices() == [-1, 1, 3]
     move(3)
-    state("here()===3 && !s.seen[1] && !s.seen[2] && hand()[0]===Guide.Seer")
+    state("here()===3 && !s.seen[1] && !s.seen[2] && !slot(1) && !slot(2) && hand()[0]===Guide.Seer")
     preset("Shrine of Vows · fixed dice")
     state("active(Sky.Oppression) && s.dice.join()==='6,2' && !diceActions().length && !s.rollNotes.length")
     assert page.locator("button.die").count() == 0
@@ -482,11 +595,11 @@ def exercise(page):
     assert choices() == [-2, -1, 1, 2]
     move(2)
     click("Architect")
-    state("here()===2 && s.slot[2]===Guide.Architect && !s.seen[1]")
+    state("here()===2 && s.slot[2]===Guide.Architect && s.seen[2] && !s.seen[1] && !slot(1)")
     preset("Return across a gap")
     assert choices() == [1, 3]
     move(1)
-    state("here()===1 && !s.seen[2] && !hand().length")
+    state("here()===1 && !s.seen[2] && !slot(2) && !hand().length")
 
     # A true pair can reveal a Celestial even without a companion or at a threshold.
     preset("Lost tie")
@@ -510,7 +623,7 @@ def exercise(page):
     click("Leave Seer · Take Fool")
     state("s.dice.join()==='2,6' && result()==='Dark'")
 
-    # A waiting Seer stops a Hard Fall. Rerolling the six to a five permits pickup.
+    # A waiting Seer stops both a Hard Fall and a regular Fall after a reroll.
     preset("Seer · catch a fall")
     page.evaluate("() => {const seq = [5,1,2,6,5]; die = () => seq.shift()}")
     use("Seer")
@@ -521,17 +634,22 @@ def exercise(page):
     click("Roll dice")
     assert choices() == [-3]
     move(-3)
-    state("""s.phase==='before' && s.a===2 && s.p[1].x===-3 && s.known[-3] &&
+    state("""s.phase==='discover' && s.a===1 && s.p[1].x===-3 && s.known[-3] &&
         s.slot[-3]===Guide.Seer && s.stats.falls===1""")
+    click("Take Seer")
+    state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
+    click("↶ Undo")
     click("↶ Undo")
     use("Weaver")
     click("Reroll Dark · 6")
+    state("s.phase==='after' && s.dice.join()==='2,5' && here()===0")
+    move(-3)
     state("s.phase==='discover' && s.dice.join()==='2,5'")
     click("Take Seer")
     state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
 
-    preset("Harmony · optional rerolls")
-    assert page.locator(".spread .face.Neutral").inner_text() == "Harmony"
+    preset("Duality · optional rerolls")
+    assert page.locator(".spread .face.Neutral").inner_text() == "Duality"
     page.emulate_media(reduced_motion="no-preference")
     page.evaluate("() => {const seq = [1,4,3,2,4,1]; die = () => seq.shift()}")
     for die in ["Light die, showing 1", "Dark die, showing 5"]:
@@ -560,13 +678,13 @@ def exercise(page):
     click("Weaver · reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
-    preset("Harmony · double sixes")
+    preset("Duality · double sixes")
     state("pickingSky() && canUse(Guide.Alchemist)")
     click("Change Light die, showing 6")
     click("Flip both · Light 6 → 1 · Dark 6 → 1")
     check_cast("Light", "Dark")
     state("s.dice.join()==='1,1' && !pickingSky() && !canUse(Guide.Alchemist)")
-    assert page.locator(".roll-note").inner_text() == "Alchemist + Harmony · Both 6 / 6 → 1 / 1"
+    assert page.locator(".roll-note").inner_text() == "Alchemist + Duality · Both 6 / 6 → 1 / 1"
     click("Clear the sky")
     state("s.phase==='done' && !s.revealed.length")
     click("↶ Undo")
@@ -580,13 +698,12 @@ def exercise(page):
     click("Flip both · Light 1 → 6 · Dark 1 → 6")
     state("pickingSky() && s.dice.join()==='6,6'")
     page.locator(".spread .back").first.click()
-    state("s.phase==='done' && s.revealed.length===2 && s.revealed.includes(Sky.Harmony)")
+    state("s.phase==='done' && s.revealed.length===2 && s.revealed.includes(Sky.Duality)")
     page.emulate_media(reduced_motion="reduce")
-    preset("Harmony · stacked sixes")
-    state("s.dice.join()==='3,5' && s.rollNotes.length===2")
+    preset("Duality + Oppression")
+    state("s.dice.join()==='3,5' && s.rollNotes.length===1")
     assert page.locator(".roll-note").all_text_contents() == [
-        "The Narrow Gate + Harmony · Both 6 / 4 → 6 / 2",
-        "Oppression + Harmony · Both 6 / 2 → 3 / 5",
+        "Oppression + Duality · Both 6 / 4 → 3 / 5",
     ]
 
     # A threshold landing is separate from the next player's turn and the test.
@@ -628,6 +745,8 @@ def exercise(page):
         short_turn = turn_layout()
         page.evaluate("preset(10)")
         check_prompt(short_turn)
+        page.evaluate("preset(30)")
+        check_prompt(short_turn)
         page.evaluate("preset(26)")
         check_prompt(short_turn)
         state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
@@ -637,16 +756,16 @@ def exercise(page):
         state("""Array.from(document.querySelectorAll('.stage,.seat,.sky')).every(
             e=>e.scrollHeight<=e.clientHeight+1 && e.scrollWidth<=e.clientWidth+1)""")
         state("parseFloat(getComputedStyle(document.querySelector('.gCard small')).fontSize)>=11")
-        # Quiet Skies with two automatic rerolls and a Seer at the location.
+        # Quiet Skies with a mandatory reroll and a Seer at the location.
         page.evaluate("""() => {
             preset(17)
             ;[s.slot[2], s.slot[-5]] = [s.slot[-5], s.slot[2]]
             s.revealed.push(Sky.Transcendence)
             s.sky = Sky.Transcendence
-            roll([6, 1, 6, 1])
+            roll([6, 1, 1])
             render()
         }""")
-        state("result() === 'Quiet' && s.rollNotes.length === 2 && canUse(Guide.Seer)")
+        state("result() === 'Quiet' && s.rollNotes.length === 1 && canUse(Guide.Seer)")
         check_prompt(short_turn)
         # Arrive at the Precipice with another player and a waiting Guide.
         page.evaluate("() => {preset(1); s.p[1].x = -5; move(-5); discover(-1); render()}")

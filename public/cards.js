@@ -18,9 +18,9 @@ const Path = Object.freeze({
   HallowedGrove: 4,
   Rampart: 5,
   Ledge: 6,
-  Crossroads: 7,
+  WeepingWillow: 7,
   TempleOfReturn: 8,
-  NarrowGate: 9,
+  Observatory: 9,
   GlassRidge: 10,
   FaultLine: 11,
   Hermitage: 12,
@@ -72,15 +72,15 @@ const paths = [
   ['Mercy’s Well', 'Equal totals from different faces count as a Light win.', 'Balance'],
   ['Hallowed Grove', 'Ignore all Dark Celestials this turn.', 'Throughout turn'],
   ['The Rampart', 'On a Dark win with a 6, you may stay here.', 'Dark win'],
-  ['The Ledge', 'On a Dark win, you may stop after the required steps instead of falling.', 'Dark win'],
-  ['The Crossroads', 'If Lost, you may reroll both dice once.', 'After rolling'],
+  ['The Ledge', 'After the required steps of a fall, you may stop on an empty Dark space.', 'Dark win'],
+  ['The Weeping Willow', 'Add 1 to Light when the dice show different faces.', 'After rolling'],
   ['Temple of Return', 'From Origin or Light, you may travel straight here on a Light win once this Temple is revealed and watched.', 'Light win'],
-  ['The Narrow Gate', 'Reroll a Light 6 once.', 'Before optional changes'],
-  ['Glass Ridge', 'A Dark win forces 1 extra step toward Dark.', 'Dark win'],
+  ['The Observatory', 'While occupied, anyone revealing a Celestial looks at two face-down cards and awakens one. If only one remains, reveal it.', 'While occupied'],
+  ['Glass Ridge', 'Add 1 required step to a Fall or Hard Fall.', 'Dark win'],
   ['The Fault Line', 'Equal totals from different faces count as a Dark win.', 'Balance'],
   [
     'The Hermitage',
-    'You cannot receive Guides here. The Martyr can still watch over a Path.',
+    'You cannot receive gifts here. You may swap with the watching Guide.',
     'While here',
   ],
   [
@@ -89,25 +89,25 @@ const paths = [
     'During the roll',
   ],
   ['Sunless Court', 'Ignore all Light Celestials this turn.', 'Throughout turn'],
-  ['Temple of Silence', 'You cannot use your own Guide abilities this turn.', 'Throughout turn'],
+  ['Temple of Silence', 'You cannot invoke Guides this turn, even through Transcendence.', 'Throughout turn'],
 ];
 const pathName = (k) => paths[k][0];
 const skies = [
   ['Radiance', 'On a Light win, you may add 1 step toward Light.'],
-  ['Harmony', 'Rerolls and flips affect both dice. The Alchemist can flip doubles.'],
+  ['Harmony', 'On Balance, you may change the sky as on a pair of 2–6. Keep any Path win.'],
   ['Benevolence', 'If you carry a Guide, you may ignore your Light Path before rolling.'],
   ['Providence', 'You may reroll a Light 1 once.'],
-  ['Undertow', 'On a Dark win, you must move 1 extra step toward Dark before any fall.'],
+  ['Undertow', 'Add 1 required step to a Fall or Hard Fall.'],
   ['Eclipse', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
   ['Isolation', 'Players cannot give Guides to each other or offer the Martyr.'],
   ['Oppression', 'Reroll a Light 6 once.'],
-  ['Duality', 'On a Light win, you may add 1 step in either direction.'],
+  ['Duality', 'Rerolls and flips affect both dice. The Alchemist can flip doubles.'],
   ['Reversal', 'The lower total wins. Pairs and Balance resolve as usual.'],
   [
     'Transcendence',
     'Use the Guide watching your location, even at a threshold. Lost players remain Lost.',
   ],
-  ['Communion', 'Whenever you can give a Guide, you may give it across any distance.'],
+  ['Communion', 'Instead of revealing a Celestial, you may turn one revealed Celestial face down.'],
 ];
 // Alignment is independent of the IDs stored in the spread and saved journeys.
 const alignments = {

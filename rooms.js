@@ -3,7 +3,7 @@ const { travelerSeats, travelerNames } = require('./public/seats');
 const { journeys } = require('./public/engine');
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const randomCode = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
+const randomCode = () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
 const secret = (size) => randomBytes(size).toString('base64url');
 const offlineAfter = 30_000;
 const takeoverAfter = 60_000;
@@ -219,7 +219,7 @@ function createRooms({
       } else {
         requireRoom(!room.match, 409, 'This journey has already started.');
         if (command === 'journey') {
-          requireRoom(journeys.includes(data.journey), 400, 'Choose a journey length.');
+          requireRoom(journeys.includes(data.journey), 400, 'Choose a journey.');
           room.journey = data.journey;
         } else if (command === 'assign') {
           requireRoom(room.players.length === 3 && room.players.some((p) => p.id === data.id),

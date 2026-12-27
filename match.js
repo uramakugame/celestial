@@ -10,14 +10,14 @@ const rules = new Script(
     start(names, journey) { fresh(names, journey); },
     get state() { return s; },
     set state(game) { s = game; },
-    commands, castFor, advanceForcedDark, guardianOwner, offers, transfers,
+    commands, castFor, guardianOwner, offers, transfers,
     cancelMove, offer, give, beaconTargets, beacon, log, who, gname
   })`,
   { filename: 'celestial-rules.js' },
 );
 
 const signatures = {
-  reveal: 'n', roll: '', beacon: 'n', ignorePath: '', change: 'dn', swap: 'nn',
+  reveal: 'n', quiet: 'n', roll: '', beacon: 'n', ignorePath: '', change: 'dn', swap: 'nn',
   give: 'nnb', leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
   resolveTest: '', settleTie: '', nextTurn: '', respond: 'b',
@@ -38,7 +38,9 @@ function publicGame(state) {
   for (const x of Object.keys(game.slot)) {
     if (+x < 0 && !game.known[x]) game.slot[x] = -1; // a watcher, identity unknown
   }
-  game.spread = game.spread.map((k) => game.revealed.includes(k) ? k : -1);
+  // The table sees the two Observatory candidates only after both are chosen.
+  game.spread = game.spread.map((k, i) =>
+    game.revealed.includes(k) || (game.preview?.length === 2 && game.preview.includes(i)) ? k : -1);
   return game;
 }
 function createMatch(names, saved = null, journey = '5/5') {
@@ -55,10 +57,8 @@ function createMatch(names, saved = null, journey = '5/5') {
   function respond(yes) {
     const {kind, to, guide, shepherd} = prompt;
     if (kind === 'beacon') {
-      if (yes) {
-        engine.beacon(to);
-        engine.advanceForcedDark();
-      } else engine.log(engine.who(to) + ' declined the call to Beacon Hill.');
+      if (yes) engine.beacon(to);
+      else engine.log(engine.who(to) + ' declined the call to Beacon Hill.');
     } else if (kind === 'martyr') {
       if (yes) engine.offer(to, guide);
       else engine.cancelMove(true);
@@ -102,11 +102,9 @@ function createMatch(names, saved = null, journey = '5/5') {
       }
     }
     const before = JSON.stringify(s);
-    const adjusting = s.phase === 'after';
     engine.commands[name](...args);
     if (before === JSON.stringify(s)) throw Error('That action is no longer available.');
     castIndex = engine.castFor(name, args);
-    if (castIndex !== null || adjusting) engine.advanceForcedDark();
   }
   return {
     act,

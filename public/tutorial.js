@@ -28,16 +28,16 @@ function exitTutorial() {
 
 function restartTutorial() {
   fresh(['Ari', 'Sol', 'Kai', 'Luz']);
-  [Guide.Seer, Guide.Architect, Guide.Wanderer, Guide.Guardian].forEach((g, i) => {
+  [Guide.Seer, Guide.Architect, Guide.Wanderer, Guide.Shepherd].forEach((g, i) => {
     s.p[i].h = [g];
   });
   s.slot = {
-    '-1': Guide.Weaver, '-2': Guide.Shepherd, '-3': Guide.Fool,
+    '-1': Guide.Guardian, '-2': Guide.Weaver, '-3': Guide.Fool,
     '-4': Guide.Martyr, '-5': Guide.Alchemist,
   };
   s.map = {
     '-4': Path.BeaconHill, '-3': Path.EchoCave, '-2': Path.MercysWell, '-1': Path.SunrisePass,
-    1: Path.NarrowGate, 2: Path.ShrineOfVows, 3: Path.TempleOfReturn, 4: Path.GlassRidge,
+    1: Path.ShrineOfVows, 2: Path.Observatory, 3: Path.TempleOfReturn, 4: Path.GlassRidge,
   };
   s.spread = Object.values(Sky).filter(k => k !== Sky.Communion && k !== Sky.Radiance);
   s.spread.splice(5, 0, Sky.Communion, Sky.Radiance);
@@ -85,7 +85,7 @@ function lessonLanding() {
   }
   return {
     title: 'A Guide waits in Darkness',
-    text: 'Take the Weaver. You can carry two Guides. An empty Dark space can no longer catch a fall.',
+    text: 'Take the Guardian. You can carry two Guides. An empty Dark space can no longer catch a fall.',
     target: lessonMain,
   };
 }
@@ -119,7 +119,7 @@ const lessonPlan = [
     },
     {
       title: 'Ari goes first',
-      text: 'Communion lets you give Guides across any distance. Roll the gold Light die and the purple Dark die. The higher die usually wins.',
+      text: 'Communion gives you a choice on matching 2s through 6s. Roll the gold Light die and the purple Dark die. The higher die usually wins.',
       target: lessonPrimary, dice: [2, 5],
     },
   ],
@@ -131,7 +131,7 @@ const lessonPlan = [
     },
     {
       title: 'Light wins. Which way will you go?',
-      text: 'Choose either glowing Path. One step left finds a Guide. One step right leaves a Guide behind. The size of the win adds no steps.',
+      text: 'Choose left to find a Guide or right to leave one. The Path you land on turns face up for everyone.',
       target: '.tile.reachable',
     },
     lessonLanding,
@@ -156,14 +156,10 @@ const lessonPlan = [
     lessonArrival,
   ],
   [
-    () => {
-      const lost = s.p.find(p => p.x === 1);
-      return {
-        title: 'Send a Guide to ' + lost.name,
-        text: 'Normally travelers give on the same space. Communion reaches farther. Use Give Guide to send Kai’s Wanderer to ' + lost.name + ' at Light I.',
-        target: '.stage .controls.extra button:first-child',
-        check: () => s.p.find(p => p.x === 1).h.includes(Guide.Wanderer),
-      };
+    {
+      title: 'Give a Guide to Luz',
+      text: 'Kai and Luz are both at Origin. Travelers on the same space can give each other Guides. Use Give Guide to give Luz the Wanderer.',
+      target: '.stage .controls.extra button:first-child',
     },
     {
       title: 'Kai is now Lost',
@@ -171,13 +167,18 @@ const lessonPlan = [
       target: lessonPrimary, dice: [2, 5],
     },
     {
-      title: 'A fall through an empty space',
-      text: 'Dark wins with 5 plus 1 while Lost. Kai would fall past empty Dark I. As Luz, place the Guardian there to catch Kai.',
-      target: lessonMain + ', .seat.i3 .gCard.use',
+      title: 'Follow the Fall',
+      text: 'Dark shows 5. The Lost bonus makes 6, but this is a one-step Fall. Dark I is empty, so tap Dark II to follow the fall.',
+      target: '.tile[data-x="-2"]',
     },
+    () => ({
+      title: 'Catch Kai at Dark I',
+      text: 'A fall continues through empty spaces until a Guide catches you. As ' + who(guardianOwner()) + ', place the Guardian at Dark I to catch Kai sooner.',
+      target: lessonMain + ', .seat .gCard.use',
+    }),
     {
       title: 'Leave a handhold',
-      text: 'A winning 6 on the Dark die ends the turn on landing. This 5 with a bonus gives you a choice. Select Leave here to protect others.',
+      text: 'A winning Dark die showing 6 causes a two-step Hard Fall. You can still take or leave Guides after either fall. Choose Leave here.',
       target: '.stage .controls:not(.extra) button:last-child',
     },
     {
@@ -188,14 +189,23 @@ const lessonPlan = [
   ],
   [
     {
-      title: 'Luz gave up the Guardian',
-      text: 'Luz is Lost at Origin. Roll the dice. Watch how the extra point for Dark changes the totals.',
-      target: lessonPrimary, dice: [3, 2],
+      title: 'Luz is Attuned',
+      text: 'Kai’s gift left Luz with two Guides. Roll the dice and watch how the extra point for Light changes the totals.',
+      target: lessonPrimary, dice: [2, 3],
     },
     {
       title: 'Balance keeps you here',
-      text: 'Light 3 and Dark 2 plus 1 make equal totals. The faces differ, so the sky stays as it is. Choose Stay here.',
+      text: 'Light 2 plus 1 equals Dark 3. Different faces with equal totals create Balance. Harmony would let you change the sky. Choose Stay here.',
       target: lessonMain,
+    },
+    () => {
+      const lost = s.p.find(p => p.x === 1);
+      return {
+        title: 'Send the Wanderer to ' + lost.name,
+        text: 'The Shepherd can send one other Guide any distance once per turn. Tap the Shepherd and send the Wanderer to ' + lost.name + ' at Light I.',
+        target: '.seat.active .gCard.use',
+        check: () => s.p.find(p => p.x === 1).h.includes(Guide.Wanderer),
+      };
     },
     {
       title: 'One round together',
@@ -205,19 +215,19 @@ const lessonPlan = [
     () => ({
       title: 'The Path beneath your feet',
       text: (here() === 1
-        ? 'At the Narrow Gate, a Light 6 must be rerolled once.'
+        ? 'At the Shrine of Vows, neither die can be flipped or rerolled.'
         : 'Sunrise Pass can add a step toward Light on a Light win.') +
         ' Ari has a Guide this time. Roll again.',
       target: lessonPrimary, dice: [3, 3],
     }),
     {
       title: 'Matching faces change the sky',
-      text: 'Matching faces come before bonuses, even when Lost. Stay here and select the marked star. Double ones clear the sky instead.',
+      text: 'Matching faces take priority over bonuses. Communion lets you reveal a card or quiet a revealed one. Reveal the marked star.',
       target: '.spread .back:nth-child(7)',
     },
     {
       title: 'Two Celestials now shine',
-      text: 'Radiance offers an extra step toward Light. Communion still applies. Skip ahead to see how the group can finish the journey.',
+      text: 'Radiance offers an extra step toward Light. Communion stays active too. Double ones would clear the entire sky. Skip ahead to the final climb.',
       next: 'Skip to Light III', prepare: lessonFinalClimb,
     },
   ],
@@ -270,8 +280,7 @@ function lessonCheckpoint() {
 function tutorialChanged() {
   const current = lesson.current;
   if (current.check && !current.check()) {
-    // A different recipient is legal in a normal game, but this handoff
-    // sets up the two different kinds of tie in the next chapter.
+    // The Shepherd can reach anyone. This handoff helps the Lost traveler at Light I.
     s = structuredClone(lesson.steps.at(-1));
     lesson.retry = true;
     return;

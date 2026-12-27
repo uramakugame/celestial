@@ -1,7 +1,7 @@
 function lab() {
   const r = arr(6, (i) => [i + 1, i + 1]),
     before = s.phase === 'before',
-    after = s.phase === 'after';
+    after = s.phase === 'after' && !s.balanceWin;
   pop(
     'Playtest',
     '<p>Practice saves separately in this tab. Return to your journey at any time.</p>' +
@@ -25,7 +25,7 @@ function lab() {
           ) +
           '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
         : '') +
-      '<h3>Jump to a situation</h3><p class="muted">Each preset uses the 5/5 board with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
+      '<h3>Jump to a situation</h3><p class="muted">Each preset uses Departure with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
       join(
         [
           'Light IV · final climb',
@@ -45,7 +45,7 @@ function lab() {
           pathName(14) + ' · blocked sky',
           pathName(7) + ' · Lost',
           'Stacked skies',
-          pathName(9) + ' + Oppression',
+          pathName(Path.Observatory) + ' · choose a star',
           pathName(5) + ' + Reversal',
           'Meet on Light I',
           'Undertow + Duality · fall',
@@ -53,18 +53,21 @@ function lab() {
           'Shepherd · one gift',
           'Fool + Reversal',
           'Seer · catch a fall',
-          'Harmony · optional rerolls',
-          'Harmony · stacked sixes',
-          'Harmony · double sixes',
+          'Duality · optional rerolls',
+          'Duality + Oppression',
+          'Duality · double sixes',
           'Origin · Undertow',
           'Transcendence · Mercy’s Well',
-          'Communion · give before and after',
+          'Harmony + Communion · Balance',
           'Guardian · Hard Fall',
           'Beacon Hill · rescue',
           'Temple of Return · shortcut',
           'Shrine of Vows · fixed dice',
           'Light 6 · extra step',
           'Return across a gap',
+          'Temple of Silence + Transcendence',
+          'The Hermitage · Martyr',
+          'The Observatory · Mercy’s Well',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -184,7 +187,7 @@ function preset(i) {
       giveTo(0, 7, 4);
       giveTo(1, 6);
       Object.assign(s.slot, { 1: 8, '-1': 0 });
-      overrideSky(8);
+      overrideSky(Sky.Radiance);
     }
     if (i === 11) {
       me().x = 4;
@@ -212,7 +215,7 @@ function preset(i) {
       me().x = -1;
       giveTo(1, 4);
       Object.assign(s.slot, { 1: 6, 2: 1, 3: 8 });
-      s.map[-1] = 7;
+      s.map[-1] = Path.WeepingWillow;
       overrideSky(3);
     }
     if (i === 16) {
@@ -278,22 +281,22 @@ function preset(i) {
       me().x = -1;
       giveTo(0, Guide.Weaver, Guide.Alchemist);
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
-      s.revealed = [Sky.Providence, Sky.Harmony];
-      s.sky = Sky.Harmony;
+      s.revealed = [Sky.Providence, Sky.Duality];
+      s.sky = Sky.Duality;
     }
     if (i === 26) {
       me().x = 2;
       giveTo(0, Guide.Weaver);
       Object.assign(s.slot, { 1: Guide.Guardian, 2: Guide.Seer });
-      s.revealed = [Sky.Oppression, Sky.Harmony];
-      s.sky = Sky.Harmony;
+      s.revealed = [Sky.Oppression, Sky.Duality];
+      s.sky = Sky.Duality;
     }
     if (i === 27) {
       me().x = -2;
       giveTo(0, Guide.Alchemist);
       giveTo(1, Guide.Shepherd);
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
-      overrideSky(Sky.Harmony);
+      overrideSky(Sky.Duality);
     }
     if (i === 28) {
       // A Lost traveler at Origin, with a Guide at Dark I and a gap beyond.
@@ -319,7 +322,8 @@ function preset(i) {
       giveTo(0, Guide.Weaver, Guide.Wanderer);
       for (const p of s.p.slice(1)) p.x = 1;
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer, '-1': Guide.Architect });
-      overrideSky(Sky.Communion);
+      s.revealed = [Sky.Isolation, Sky.Harmony, Sky.Communion];
+      s.sky = Sky.Communion;
     }
     if (i === 32) {
       me().x = -4;
@@ -354,6 +358,31 @@ function preset(i) {
       giveTo(1, Guide.Guardian, Guide.Architect);
       Object.assign(s.slot, { 1: Guide.Shepherd, 3: Guide.Wanderer });
     }
+    if (i === 37) {
+      me().x = 1;
+      s.map[1] = Path.TempleOfSilence;
+      giveTo(0, Guide.Alchemist, Guide.Seer);
+      giveTo(1, Guide.Fool);
+      s.slot[1] = Guide.Weaver;
+      overrideSky(Sky.Transcendence);
+    }
+    if (i === 38) {
+      s.map[1] = Path.Hermitage;
+      giveTo(0, Guide.Weaver);
+      giveTo(1, Guide.Martyr, Guide.Shepherd);
+      s.p[1].x = -1;
+      s.slot[2] = Guide.Seer;
+    }
+    if (i === 39) {
+      me().x = -1;
+      s.map[-1] = Path.MercysWell;
+      s.p[1].x = 2;
+      giveTo(0, Guide.Weaver, Guide.Wanderer);
+      giveTo(1, Guide.Shepherd);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer });
+      s.revealed = [Sky.Isolation, Sky.Harmony, Sky.Communion];
+      s.sky = Sky.Communion;
+    }
     for (const n of boardNums()) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -366,19 +395,21 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if ([16, 21, 22, 30, 32].includes(i)) return;
+    if ([16, 21, 22, 32].includes(i)) return;
+    if (i === 15 || i === 30 || i === 39) return roll([4, 5]);
+    if (i === 37 || i === 38) return roll([4, 2]);
     if (i === 33 || i === 36) return roll([5, 2]);
     if (i === 34 || i === 35) return roll([6, 2]);
     if (i === 23) return roll([2, 6]);
     if (i === 24) return roll([4, 2]);
     if (i === 25) return roll([1, 5]);
-    if (i === 26) return roll([6, 4, 6, 2, 3, 5]);
+    if (i === 26) return roll([6, 4, 3, 5]);
     if (i === 27) return roll([6, 6]);
     if (i === 28) return roll([4, 5]);
     if (i === 29) return roll([4, 3]);
     if (i === 31) return roll([2, 6]);
     if (i === 20) return roll([2, 5]);
-    if (i === 17) return roll([6, 4, 6, 2]);
+    if (i === 17) return roll([3, 3]);
     if (i === 18) return roll([6, 2]);
     if (i === 19) return roll([5, 2]);
     if (i >= 12) roll(i === 13 ? [6, 2] : [1, 5]);

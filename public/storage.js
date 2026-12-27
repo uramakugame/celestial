@@ -2,13 +2,13 @@
 // belongs to this tab and never writes to the saved journey.
 const saveKey = 'celestial-playtest-0.7';
 const practiceKey = saveKey + '-practice';
-const saveSchema = 2;
+const saveSchema = 4;
 let practice = null;
 let recovery = false;
 
 function decodeSave(raw) {
   const state = JSON.parse(raw);
-  if (!state || (state.schema != null && ![1, saveSchema].includes(state.schema)))
+  if (!state || (state.schema != null && ![1, 2, 3, saveSchema].includes(state.schema)))
     throw Error('Unknown save');
   // Saves from the original board have no length. Resolve dimensions from the
   // incoming game, even when resuming practice over a different sized table.
@@ -69,9 +69,15 @@ function decodeSave(raw) {
     all.length !== 9 ||
     Object.keys(slot).some((k) => !nums.includes(+k) || +k === 0) ||
     (state.beaconUsed != null && typeof state.beaconUsed !== 'boolean') ||
+    (state.landingFall != null && !['Fall', 'Hard Fall'].includes(state.landingFall)) ||
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
-    (phase === 'spread' && revealed.length === 12) ||
+    (state.preview != null && (!ids(state.preview, 12) || state.preview.length > 2 ||
+      (state.preview.length && (phase !== 'spread' || !state.rolled || !dice ||
+        revealed.length > 10 || state.preview.some((i) => revealed.includes(spread[i])))))) ||
+    (state.balanceWin != null && (!['Light', 'Dark'].includes(state.balanceWin) ||
+      !state.rolled || !dice || dice[0] === dice[1] || state.test)) ||
+    (phase === 'spread' && revealed.length === 12 && (!state.rolled || !revealed.includes(Sky.Communion))) ||
     (phase === 'offer' && (!nums.includes(state.to) || state.to <= 0 || slot[state.to] != null)) ||
     (phase === 'catch' &&
       (!nums.includes(state.catchAt) ||
@@ -83,10 +89,6 @@ function decodeSave(raw) {
   ) {
     throw Error('Invalid game position');
   }
-  if (state.lastFallDice != null && (phase !== 'before' || !Array.isArray(state.lastFallDice) ||
-      state.lastFallDice.length !== 2 || state.lastFallDice[1] !== 6 ||
-      !Number.isInteger(state.lastFallDice[0]) || state.lastFallDice[0] < 1 || state.lastFallDice[0] > 5))
-    delete state.lastFallDice;
   if (dice != null || ['after', 'catch', 'offer', 'end'].includes(phase)) {
     if (
       !Array.isArray(dice) ||
@@ -105,32 +107,43 @@ function decodeSave(raw) {
   if (typeof state.done === 'string') state.done = originText(state.done);
 
   // Preserve old usage limits and any Hermit protection already invoked.
-  const formerNames = { Refuge: pathName(1), Solace: pathName(7) };
+  const formerNames = {
+    Refuge: pathName(Path.EchoCave), Solace: 'path:7', 'The Crossroads': 'path:7',
+  };
   state.rerolled = state.rerolled.map((name) => rerollId(formerNames[name] ?? name));
-  state.rollNotes = (state.rollNotes ?? []).map((note) => note.replace(/^Trial\b/, pathName(9)));
+  state.rollNotes = (state.rollNotes ?? []).map((note) => note.replace(/^Trial\b/, 'The Narrow Gate'));
   state.shieldedLegacy ??= !!state.hermit;
   delete state.hermit;
   state.sky = revealed.at(-1) ?? -1;
   delete state.declared;
   state.beaconUsed ??= false;
   state.used ??= null;
+  // An older Guardian prompt used a one-step landing for a Dark 6.
+  // Keep the original roll and recalculate the rescue before commitment.
+  const oldHardFall = phase === 'catch' && dice[1] === 6 &&
+    (state.schema != null ? state.schema < 3 : 'lastFallDice' in state);
+  delete state.lastFallDice;
+  state.landingFall ??= null;
   if (phase === 'done' && [precipice + 1, summit - 1].includes(p[a].x)) state.test = false;
   // A move from Origin chosen under the old sky exemption may now
   // have a different winner, rescue point or eligible Guide. Keep the roll.
   const oldCenterMove =
-    state.schema !== saveSchema && state.origin === 0 &&
+    (state.schema ?? 1) < 2 && state.origin === 0 &&
     (phase === 'offer' || phase === 'catch') &&
     !p[a].h.includes(Guide.Fool) && !state.shieldedLegacy &&
     (revealed.includes(Sky.Reversal) ||
       (phase === 'catch' && revealed.includes(Sky.Undertow)) ||
       (phase === 'offer' && !p[a].h.length && revealed.includes(Sky.Isolation)));
-  // A rescue from an old Dark win may include a now Light-only bonus.
-  const extraDarkStep = phase === 'catch' &&
-    (state.pending?.w || state.pending?.effects?.includes(skyname(Sky.Duality)));
+  // Older saves could extend moves with Duality or reroll on the Crossroads.
+  // Recheck uncommitted offers and rescues that used those old rules.
+  const changedMove = (phase === 'offer' || phase === 'catch') &&
+    ((phase === 'catch' && state.pending?.w) ||
+      state.pending?.effects?.includes(skyname(Sky.Duality)) ||
+      (state.schema !== saveSchema && map[state.origin] === Path.WeepingWillow));
   // The new Lost / Attuned modifiers may change an unfinished move. Preserve
   // the dice and let the player confirm any offer or catch against the new result.
   const oldPending = originalBoard && (phase === 'offer' || phase === 'catch');
-  if (oldCenterMove || extraDarkStep || oldPending) {
+  if (oldCenterMove || changedMove || oldPending || oldHardFall) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }
@@ -144,6 +157,7 @@ function decodeSave(raw) {
     state.to = state.pending = null;
   }
   for (const player of p) {
+    seen[player.x] = true;
     if (player.x < 0 && slot[player.x] != null) known[player.x] = true;
   }
   return state;

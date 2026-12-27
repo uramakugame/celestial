@@ -7,8 +7,13 @@ const arr = (n, f) => Array.from({ length: n }, (_, i) => f(i)),
     }
     return a;
   };
-// Journey sizes include the Precipice and Summit. Older games use the short board.
-const journeys = Object.freeze(['5/5', '5/9', '9/9']);
+// Save and lobby IDs count Dark/Light locations, including both thresholds.
+const journeyNames = Object.freeze({
+  '5/5': 'Departure',
+  '5/9': 'Awakening',
+  '9/9': 'Transcendence',
+});
+const journeys = Object.freeze(Object.keys(journeyNames));
 const darkLimit = (state = s) => state?.journey === '9/9' ? 9 : 5;
 const lightLimit = (state = s) => state?.journey?.endsWith('/9') ? 9 : 5;
 const boardNums = (state = s) => {
@@ -40,12 +45,18 @@ const me = () => s.p[s.a],
   at = (x) => s.map[x],
   slot = (x) => s.slot[x] != null;
 const isPath = (x) => x !== 0 && x > -darkLimit() && x < lightLimit();
+// A jump or fall reveals only the space where the traveler actually lands.
+function arrive(player, x) {
+  player.x = x;
+  s.seen[x] = true;
+  if (x < 0 && slot(x)) s.known[x] = true;
+}
 function log(t) {
   s.log.unshift([s.turn, t]);
   s.log.length = Math.min(s.log.length, 200);
 }
 function fresh(names, journey = journeys[0]) {
-  if (!journeys.includes(journey)) throw Error('Unknown journey length.');
+  if (!journeys.includes(journey)) throw Error('Unknown journey.');
   let bag = mix(arr(9, (i) => i)),
     extra = rand(3);
   s = {
@@ -82,7 +93,9 @@ function begin(test = isThreshold(here())) {
     test,
     phase: 'before',
     dice: null,
-    lastFallDice: null,
+    preview: [],
+    balanceWin: null,
+    landingFall: null,
     shieldedLegacy: false,
     used: null,
     usedGuides: [],
@@ -108,14 +121,30 @@ function resetSpread(k = -1) {
   s.revealed = k < 0 ? [] : [k];
   s.sky = k;
 }
+// The Observatory belongs to the board. Another traveler can keep it open
+// while the player rolling the dice decides whether to change the sky.
+function observing() {
+  return s.rolled && s.spread.length - s.revealed.length >= 2 && !protectedByFool() &&
+    s.p.some((p, i) => at(p.x) === Path.Observatory && !(i === s.a && s.ignored));
+}
 function reveal(index) {
   const k = s.spread[index];
   if (s.phase !== 'spread' || k == null || s.revealed.includes(k)) return;
+  if (observing()) {
+    s.preview ??= [];
+    if (s.preview.length < 2) {
+      if (!s.preview.includes(index)) s.preview.push(index);
+      return;
+    }
+    if (!s.preview.includes(index)) return;
+    s.preview = [];
+    log('The Observatory · ' + who() + ' chooses ' + skyname(k) + '.');
+  }
   s.revealed.push(k);
   s.sky = k;
   s.stats.draws++;
   const t = skyname(k) + ' · ' + skies[k][1];
-  if (s.rolled) done(t);
+  if (s.rolled) finishSky(t);
   else {
     s.phase = 'before';
     log(t);
@@ -145,9 +174,7 @@ function path() {
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
 }
 function active(k) {
-  if (!skyReaches(k) || protectedByFool()) return false;
-  if (k === Sky.Communion && active(Sky.Isolation)) return false;
-  return true;
+  return skyReaches(k) && !protectedByFool();
 }
 function companions() {
   const g = s.slot[here()];
@@ -197,14 +224,14 @@ function die() {
 
 const BOTH_DICE = 2;
 const oppositeFace = (face) => 7 - face;
-// Resolve the target before displaying a choice. Harmony pairs flips and
+// Resolve the target before displaying a choice. Duality pairs flips and
 // rerolls without changing which card is used or how often it can act.
 function diceAction(source, index) {
-  return index !== BOTH_DICE && active(Sky.Harmony)
-    ? { source, index: BOTH_DICE, harmony: true }
+  return index !== BOTH_DICE && active(Sky.Duality)
+    ? { source, index: BOTH_DICE, duality: true }
     : { source, index };
 }
-function applyDiceAction({ source, index, harmony }, old, nextFace = die) {
+function applyDiceAction({ source, index, duality }, old, nextFace = die) {
   const faces = old.map((face, i) => {
     if (index !== BOTH_DICE && index !== i) return face;
     return source === Guide.Alchemist ? oppositeFace(face) : nextFace();
@@ -214,7 +241,7 @@ function applyDiceAction({ source, index, harmony }, old, nextFace = die) {
     show(old) === show(faces) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
   const name = typeof source === 'number' ? gname(source) : source;
   recordRoll(
-    name + (harmony ? ' + Harmony' : '') + ' · ' + ['Light', 'Dark', 'Both'][index] +
+    name + (duality ? ' + Duality' : '') + ' · ' + ['Light', 'Dark', 'Both'][index] +
       ' ' + show(old) + ' → ' + show(faces) + note,
   );
   return faces;
@@ -228,8 +255,6 @@ function pair(dice) {
     if (faces[0] !== 6) return;
     faces = applyDiceAction(diceAction(source, 0), faces, () => rerolls.shift() ?? die());
   }
-  // Each card checks the face left by the previous card, exactly once.
-  if (path() === Path.NarrowGate) rerollSix(pathName(Path.NarrowGate));
   if (path() !== Path.ShrineOfVows && active(Sky.Oppression)) rerollSix(skyname(Sky.Oppression));
   return faces;
 }
@@ -238,7 +263,7 @@ function recordRoll(t) {
   log(t);
 }
 function roll(forced = null) {
-  if (s.phase !== 'before' && !(s.phase === 'after' && forced)) return;
+  if (s.phase !== 'before' && !(s.phase === 'after' && forced && !s.balanceWin)) return;
   if (
     forced &&
     (!Array.isArray(forced) ||
@@ -252,7 +277,6 @@ function roll(forced = null) {
 }
 function keep(d) {
   s.rolled = true;
-  s.lastFallDice = null;
   s.dice = d;
 
   s.phase = 'after';
@@ -263,7 +287,7 @@ function keep(d) {
 // Path / Celestial details. Recompute it after every change, even for ties.
 function rerollId(name) {
   if (name === skyname(Sky.Providence)) return 'sky:' + Sky.Providence;
-  for (const id of [Path.EchoCave, Path.Crossroads]) if (name === pathName(id)) return 'path:' + id;
+  if (name === pathName(Path.EchoCave)) return 'path:' + Path.EchoCave;
   return name;
 }
 function alreadyRerolled(name) {
@@ -271,7 +295,7 @@ function alreadyRerolled(name) {
 }
 // Dice actions target Light (0), Dark (1), or both, even if the face stays the same.
 function diceActions() {
-  if (s.phase !== 'after' || !s.dice || path() === Path.ShrineOfVows) return [];
+  if (s.phase !== 'after' || !s.dice || s.balanceWin || path() === Path.ShrineOfVows) return [];
   const a = [];
   // The Alchemist compares the visible faces before bonuses or Reversal.
   const [light, dark] = s.dice;
@@ -289,7 +313,6 @@ function diceActions() {
     if (!alreadyRerolled(source)) a.push(diceAction(source, index));
   }
   if (path() === Path.EchoCave) optional(pathName(Path.EchoCave), 1);
-  if (path() === Path.Crossroads && !hand().length) optional(pathName(Path.Crossroads), BOTH_DICE);
   if (active(Sky.Providence) && s.dice[0] === 1) optional(skyname(Sky.Providence), 0);
   if (permit(Guide.Seer)) a.push({ source: Guide.Seer, index: BOTH_DICE });
   return a;
@@ -310,7 +333,6 @@ function catchFall() {
   s.p[i].h.splice(s.p[i].h.indexOf(Guide.Guardian), 1);
   s.to = s.catchAt;
   s.slot[s.to] = Guide.Guardian;
-  s.known[s.to] = true;
   log(who(i) + ' places the Guardian at ' + loc(s.to) + ' to catch ' + who() + '.');
   land();
 }
@@ -327,9 +349,14 @@ function canUse(k, owner = s.a) {
 function scores() {
   const [l, d] = s.dice;
   if (l === d) return [l, d];
-  return [l + Number(hand().length === 2), d + Number(hand().length === 0)];
+  // A win at the Well or Fault Line was settled before the sky changed.
+  // Its only modifier is the +1 on the lower face from Lost or Attuned.
+  if (s.balanceWin) return [Math.max(l, d), Math.max(l, d)];
+  const lightBonus = Number(hand().length === 2) + Number(path() === Path.WeepingWillow);
+  return [l + lightBonus, d + Number(hand().length === 0)];
 }
 function result() {
+  if (s.balanceWin) return s.balanceWin;
   const [light, dark] = s.dice;
   if (light === dark) return light === 1 ? 'Quiet' : 'Celestial';
   const [l, d] = scores();
@@ -356,18 +383,54 @@ function done(t) {
   s.done = t;
   log(t);
 }
-function settleTie() {
+// Balance describes the totals, independently of the win a Path may award.
+function harmonyReady() {
+  if (s.phase !== 'after' || s.balanceWin || !s.dice ||
+      s.dice[0] === s.dice[1] || !active(Sky.Harmony)) return false;
+  const [l, d] = scores();
+  return l === d;
+}
+function skyOpportunity() {
+  return s.phase === 'spread' ||
+    (s.phase === 'after' && (result() === 'Celestial' || harmonyReady()));
+}
+function canQuiet() {
+  return s.rolled && !s.preview?.length && skyOpportunity() && active(Sky.Communion);
+}
+function finishSky(message) {
+  if (!s.balanceWin) return done(message);
+  // The new sky can change movement, but never the resolved dice or Path win.
+  log(message);
+  s.phase = 'after';
+}
+function settleTie(useHarmony = false) {
   if (s.phase !== 'after') return;
   const outcome = result();
-  if (outcome === 'Balance') {
+  if (useHarmony && !harmonyReady()) return;
+  if (outcome === 'Balance' && !useHarmony) {
     done('Balance. ' + who() + ' stays at ' + loc(here()) + '.');
   } else if (outcome === 'Quiet') {
     resetSpread();
     done('Quiet Skies. All twelve Celestials are shuffled face down.');
-  } else if (outcome === 'Celestial') {
-    if (s.revealed.length === 12) done('All twelve Celestials are revealed. Stay here.');
+  } else if (outcome === 'Celestial' || useHarmony) {
+    const full = s.revealed.length === s.spread.length && !canQuiet();
+    if (useHarmony) {
+      if (outcome !== 'Balance') {
+        s.balanceWin = outcome;
+        log(pathName(path()) + ' · Balance gives ' + who() + ' a ' + outcome + ' win.');
+      }
+      log('Harmony · ' + who() + ' uses Balance to change the sky.');
+    }
+    if (full) finishSky('All twelve Celestials are revealed.');
     else s.phase = 'spread';
   }
+}
+function quiet(index) {
+  const k = s.spread[index];
+  if (s.phase !== 'spread' || !canQuiet() || !s.revealed.includes(k)) return;
+  s.revealed.splice(s.revealed.indexOf(k), 1);
+  s.sky = s.revealed.at(-1) ?? -1;
+  finishSky('Communion · ' + who() + ' quiets ' + skyname(k) + '.');
 }
 function resolveTest() {
   if (!s.test || s.phase !== 'after' || !isThreshold(here())) return;
@@ -379,9 +442,7 @@ function resolveTest() {
     s.phase = 'end';
     log(who() + ' brought everyone to ' + s.end + '.');
   } else {
-    me().x -= Math.sign(here());
-    s.seen[here()] = true;
-    if (here() < 0 && slot(here())) s.known[here()] = true;
+    arrive(me(), here() - Math.sign(here()));
     // A threshold return does not trigger a new landing or reset spent abilities.
     s.test = false;
     done(who() + (here() > 0 ? ' steps back to ' : ' survives and returns to ') + loc(here()) + '.');
@@ -449,27 +510,19 @@ function land() {
   if (!boardNums().includes(s.to) || !['after', 'catch', 'offer'].includes(s.phase)) return;
   if (s.phase === 'after' && !s.pending) return;
   if (s.to > 0 && !slot(s.to)) return;
-  // A new watcher can change which Celestials apply. Decide before leaving the current space,
-  // after the Guardian and Path have determined the actual landing.
-  const hard = hardFall();
+  // An offering can change hand bonuses after a voluntary move was chosen.
+  // Only a forced descent counts as a Fall, even when moving toward Dark.
+  if (s.phase !== 'offer' && result() === 'Dark')
+    s.landingFall = hardFall() ? 'Hard Fall' : 'Fall';
   if (s.pending?.w) spend(Guide.Wanderer);
   if (s.pending?.fall && here() - s.to > s.pending.steps) s.stats.falls++;
   s.pending = null;
-  let x = s.to,
+  const x = s.to,
     old = here();
-  me().x = x;
-  s.seen[x] = true;
-  log(who() + ' moves from ' + loc(old) + ' to ' + loc(x) + '.');
-  const waiting = x < 0 && slot(x);
-  if (waiting) s.known[x] = true;
-  if (hard) {
-    const dice = s.dice;
-    finishLanding('Hard Fall · ' + who() + ' ends the turn at ' + loc(x) + '.');
-    nextTurn();
-    s.lastFallDice = dice;
-    return;
-  }
-  if (waiting) s.phase = 'discover';
+  arrive(me(), x);
+  const prefix = s.landingFall ? s.landingFall + ' · ' : '';
+  log(prefix + who() + ' moves from ' + loc(old) + ' to ' + loc(x) + '.');
+  if (x < 0 && slot(x)) s.phase = 'discover';
   else finishLanding();
 }
 function finishLanding(msg) {
@@ -556,10 +609,9 @@ function transfers(shepherd = false) {
   const a = [];
   if (!canGiveNow() || active(Sky.Isolation)) return a;
   if (shepherd && !permit(Guide.Shepherd)) return a;
-  const anywhere = shepherd || active(Sky.Communion);
   const offered = shepherd ? hand().filter((g) => g !== Guide.Shepherd) : hand();
   s.p.forEach((p, i) => {
-    if (i === s.a || (!anywhere && p.x !== here()) || !recipient(i)) return;
+    if (i === s.a || (!shepherd && p.x !== here()) || !recipient(i)) return;
     for (const g of offered) a.push([i, g]);
   });
   return a;
@@ -585,7 +637,7 @@ function beaconTargets() {
 function beacon(i) {
   if (!beaconTargets().includes(i)) return;
   const from = s.p[i].x;
-  s.p[i].x = here();
+  arrive(s.p[i], here());
   s.beaconUsed = true;
   const message = who() + ' calls ' + who(i) + ' from ' + loc(from) + ' to Beacon Hill at ' + loc(here()) + '.';
   log(message);
@@ -595,6 +647,7 @@ function bonuses(d, outcome) {
   const forced = [],
     optional = [];
   if (outcome === 'Dark') {
+    if (hardFall()) forced.push('Hard Fall');
     if (path() === Path.GlassRidge) forced.push(pathName(Path.GlassRidge));
     if (active(Sky.Undertow)) forced.push(skyname(Sky.Undertow));
   } else if (d === 1) {
@@ -603,7 +656,6 @@ function bonuses(d, outcome) {
   }
   if (outcome === 'Light') {
     if (s.dice[0] === 6) optional.push('Light 6');
-    if (active(Sky.Duality)) optional.push(skyname(Sky.Duality));
     if (permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
   }
   return { forced, optional };
@@ -677,28 +729,18 @@ function stayReason(options = routes()) {
     : '';
 }
 function stay() {
+  if (skyOpportunity() && s.revealed.length === s.spread.length &&
+      !['Light', 'Dark'].includes(result())) {
+    done('All twelve Celestials are revealed. Stay here.');
+    return;
+  }
   const reason = stayReason();
   if (!reason) return;
   done(who() + ' stays at ' + loc(here()) + '.');
 }
-function advanceForcedDark() {
-  if (s.phase !== 'after' || s.test || result() !== 'Dark') return;
-  // Even a traveler without a reroll in hand can borrow or swap in a Guide.
-  if (diceActions().length || canPickUp() || canReplaceWatcher() || canLeave() ||
-      canUse(Guide.Architect) || beaconTargets().length) return;
-  const options = routes();
-  if (options.length !== 1 || canStayAtRampart()) return;
-  const route = options[0];
-  move(route.x, route.w, route.steps);
-}
 function canReplaceWatcher() {
-  return (
-    canManageGuides() &&
-    here() !== 0 &&
-    slot(here()) &&
-    hand().length > 0 &&
-    allowsReceiving(s.a)
-  );
+  // A swap leaves a watcher in place and does not count as a gift.
+  return canManageGuides() && here() !== 0 && slot(here()) && hand().length > 0;
 }
 function replaceWatcher(g) {
   const x = here(),

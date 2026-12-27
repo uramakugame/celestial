@@ -41,6 +41,18 @@ test('Each board deals exactly nine unique Guides and the correct distinct Paths
   }
 });
 
+test('Loading an older journey preserves explored spaces without revealing adjacent Paths', () => {
+  const engine = game.runInNewContext();
+  const saved = JSON.parse(engine.deal('9/9'));
+  saved.schema = 2;
+  saved.p[0].x = saved.origin = -5;
+  saved.seen = { '-9': true, '-5': true, 0: true, 9: true };
+  saved.known = { '-5': true };
+  const { seen, known } = JSON.parse(engine.decode(JSON.stringify(saved)));
+  assert.deepEqual(seen, saved.seen);
+  assert.deepEqual(known, saved.known);
+});
+
 test('Default old saves to the short board and validate the full extent of long journeys', () => {
   const engine = game.runInNewContext();
   const legacy = JSON.parse(engine.deal());

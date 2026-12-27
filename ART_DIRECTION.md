@@ -22,14 +22,14 @@ For an artist’s first study, try painting **the Rampart** from inside the wall
 
 | Place | Human experience | A detail to paint | A question the image leaves open | What the card offers |
 | --- | --- | --- | --- | --- |
-| Beacon Hill | Uncertainty and hope | A beam catches just one bend of the road in the fog. | How much of the way do I need to see before I set out? | Add 1 to Light. |
+| Beacon Hill | Uncertainty and hope | A beam catches just one bend of the road in the fog. | Who else might see my light? | Call a willing traveler here from Darkness, even from the Precipice. |
 | Echo Cave | Grief and acceptance | Rings of light from a single drop fade across a still pool. | Would I stay to hear a familiar voice again? | You may reroll Dark once. |
 | Sunrise Pass | Exhaustion and renewal | A hollow in the hillside still holds the shape of someone who rested there. First light reaches the trail. | When will I feel ready to walk again? | A Light win lets you take an extra step toward Light. |
-| Mercy’s Well | Shame and self-forgiveness | In the water, the bare branches overhead are still in bloom. | Can I forgive the person I was? | A tie counts as Light when you are Lost. |
+| Mercy’s Well | Shame and self-forgiveness | In the water, the bare branches overhead are still in bloom. | Can I forgive the person I was? | Balance counts as a Light win. |
 | Hallowed Grove | Suffering and compassion | Rain streams from the edge of a canopy. Beneath it lies a dry blanket folded by someone who has gone. | What would it feel like to put my burdens down here? | Dark Celestials fall quiet for the turn. |
 | The Rampart | Fear and resilience | A low fire burns by the open gate. | When does shelter become a place to hide? | On a Dark win with a 6, you may stay. |
-| The Ledge | Vulnerability and trust | A weathered rope is knotted to a pine. Whoever tied it has passed out of sight. | Can I trust what someone else left for me? | A Dark fall can stop after one step. |
-| The Crossroads | Regret and second chances | One road is bright with lanterns. In the earth, a line of footprints doubles back to the fork. | Would I choose the same way again? | A Lost player may reroll both dice once. |
+| The Ledge | Vulnerability and trust | A weathered rope is knotted to a pine. Whoever tied it has passed out of sight. | Can I trust what someone else left for me? | After the required fall steps, you may stop on an empty Dark space. |
+| The Weeping Willow | Grief and renewal | Each willow branch touches the water. One catches the first light of dawn. | Where will I see the light first? | Add 1 to Light when the dice show different faces. |
 
 ### Light
 
@@ -37,14 +37,14 @@ Give each place a spiritual practice the player can experience through the rule.
 
 | Place | Practice | A detail to paint | How the player experiences it |
 | --- | --- | --- | --- |
-| Vale of Doubt | Faith | One cairn stands above the mist. The trail beyond it is hidden. | Dark gains 1. You go on with less certainty. |
-| The Narrow Gate | Letting go | A fine traveling cloak hangs beside the passage. | You must surrender a Light 6 and roll it again once. |
+| Temple of Return | Gratitude | At the end of a long, straight walk, someone has left a lamp in a familiar doorway. | On a Light win from Origin or Light, you can return directly to the revealed Temple if a Guide watches it. |
+| The Observatory | Attention | Two stars shine through a gap in the dome. A brass instrument points toward one. | While someone stands here, every traveler can look at two hidden Celestials and awaken one. |
 | Glass Ridge | Mindfulness | A single line of careful footprints crosses the ice. One print trails into a long slide. | A Dark win carries you an extra step. |
-| The Fault Line | Discernment | A crack divides a stair down the middle. Each half looks equally inviting. | A tie turns toward Dark, even with a Guide. |
-| The Hermitage | Renunciation | An empty receiving bowl lies upside down by a small door. | You cannot receive Guides here. |
-| Shrine of Vows | Devotion | One bright thread is freshly tied among a hundred faded ones. | Commit to a Guide before you know the roll. |
+| The Fault Line | Discernment | A crack divides a stair down the middle. Each half looks equally inviting. | Balance counts as a Dark win. |
+| The Hermitage | Renunciation | An empty receiving bowl lies upside down by a small door. | You cannot accept gifts here. You may swap with the watching Guide. The Martyr can still watch over the Path. |
+| Shrine of Vows | Devotion | One bright thread is freshly tied among a hundred faded ones. | The first faces you roll must stand. Even Celestials cannot change them. |
 | Sunless Court | Prayer | A hollow worn by knees faces a wall that catches no sunlight. | You continue without help from Light Celestials. |
-| Temple of Silence | Meditation | A bell hangs perfectly still, its cord coiled on the floor. | Your Guides can accompany you while their abilities fall silent. |
+| Temple of Silence | Meditation | A bell hangs perfectly still, its cord coiled on the floor. | You cannot invoke a Guide, even through Transcendence. The Fool’s passive protection still works. |
 
 ### The three fixed places
 

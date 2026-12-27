@@ -106,21 +106,10 @@ function peopleList() {
       join(online.players.map(p => '<option value="' + p.id + '"' +
         (online.seats[0] === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>')) + '</select></label>' : '');
 }
-function journeyLabel(journey) {
-  const [dark, light] = journey.split('/');
-  return dark + ' Dark · ' + light + ' Light';
-}
-function journeyHint(journey) {
-  return 'Counts include thresholds. ' + (journey === '9/9'
-    ? 'Everyone starts Lost. All nine Guides wait in Darkness.'
-    : 'Each traveler starts with one Guide.');
-}
 function journeyField(id, journey, editable = true) {
-  const choices = journeys.map((key) => [key, journeyLabel(key)]);
-  return (editable
-    ? '<label>Journey length ' + select(id, choices, journey) + '</label>'
-    : '<small>Journey length</small>' + journeyLabel(journey)) +
-    '<p id="' + id + 'Hint" class="journeyHint muted" aria-live="polite">' + journeyHint(journey) + '</p>';
+  if (!editable)
+    return '<small>Journey</small><strong id="roomJourneyName">' + esc(journeyNames[journey]) + '</strong>';
+  return '<label>Choose your journey ' + select(id, Object.entries(journeyNames), journey) + '</label>';
 }
 function lobbyPanel() {
   const host = online.you === online.host;
@@ -185,7 +174,7 @@ function signalAction({name, args}) {
   const cast = castFor(name, args);
   if (cast !== null) stage.dataset.casting = cast;
   const target = name === 'move' ? document.querySelector('.tile[data-x="' + args[0] + '"]')
-    : name === 'reveal' ? document.querySelector('.spread').children[args[0]]
+    : ['reveal', 'quiet'].includes(name) ? document.querySelector('.spread').children[args[0]]
     : document.activeElement;
   if (target?.matches('#table button')) target.classList.add('submitted');
   return () => {
@@ -238,8 +227,7 @@ function receiveRoom(next) {
   showTable();
   const takeover = old && old.players.length !== next.players.length;
   render(takeover || !prev ? null : next.match.castIndex);
-  if (prev && s.turn === prev.turn + 1 && s.lastFallDice) travel(prev.p[prev.a].x, prev.a);
-  else if (wasMoving) {
+  if (wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.
     const moved = prev.p.findIndex((p, i) => p.x !== s.p[i].x);
     if (moved >= 0) travel(prev.p[moved].x, moved);
@@ -346,8 +334,8 @@ async function enterLobby(joining) {
   const name = $('displayName').value.trim();
   const code = $('roomCode').value.trim().toUpperCase();
   const error = $('entryError');
-  if (!name || (joining && code.length !== 6)) {
-    error.textContent = !name ? 'Enter a name to play online.' : 'Enter the six-character lobby code.';
+  if (!name || (joining && code.length !== $('roomCode').maxLength)) {
+    error.textContent = !name ? 'Enter a name to play online.' : 'Enter the four-character lobby code.';
     $(!name ? 'displayName' : 'roomCode').focus();
     return;
   }
@@ -379,13 +367,15 @@ function bootTable() {
       enterLobby(e.target.id === 'roomCode' || !!$('roomCode').value);
   };
   try { $('displayName').value = localStorage.getItem('celestial-name') || ''; } catch {}
-  const invite = offlineFile ? '' : new URL(location.href).searchParams.get('room') || '';
-  $('roomCode').value = invite.slice(0, 6).toUpperCase();
+  const invite = offlineFile ? '' : (new URL(location.href).searchParams.get('room') || '').trim().toUpperCase();
+  // Never shorten an old invitation into a different room's code.
+  const invalidInvite = invite && invite.length !== $('roomCode').maxLength;
+  $('roomCode').value = invalidInvite ? '' : invite;
   entryMode();
   const saved = readTab();
   if (saved?.token && !offlineFile && (!invite || invite === saved.code)) {
     feedback('Rejoining your room…');
     connectRoom(saved);
   } else if (!invite && saved?.local) playLocal();
-  else showHome();
+  else showHome(invalidInvite ? 'This invitation is invalid. Ask the host for a new link.' : '');
 }

@@ -54,7 +54,7 @@ def delayed_actions(browser, url):
     expect(host.locator("#networkMessage")).to_be_hidden()
     host.evaluate("releaseRoll()")
     for tab in (host, guest):
-        tab.wait_for_function("s.rolled || s.turn === 2")
+        tab.wait_for_function("s.rolled && s.phase === 'after'")
         expect(tab.locator(".stage[aria-busy], .submitted")).to_have_count(0)
     assert host.evaluate("s") == guest.evaluate("s")
     context.close()
@@ -70,8 +70,10 @@ def journey_lengths(browser, url):
         tab.goto(url)
     host.locator("#localPlay").click()
     host.locator("#setup").click()
+    journeys = ["Departure", "Awakening", "Transcendence"]
+    expect(host.locator("#localJourney option")).to_have_text(journeys)
     expect(host.locator("#localJourney")).to_have_value("5/5")
-    host.locator("#localJourney").select_option("5/9")
+    host.locator("#localJourney").select_option(label="Awakening")
     host.get_by_role("button", name="Start journey", exact=True).click()
     host.keyboard.press("Escape")
     expect(host.locator(".board .tile")).to_have_count(15)
@@ -85,7 +87,9 @@ def journey_lengths(browser, url):
     guest.locator("#roomCode").fill(host.locator("#inviteCode").inner_text())
     guest.locator("#joinRoom").click()
     expect(host.locator("#lobby .member")).to_have_count(2)
+    expect(host.locator("#roomJourney option")).to_have_text(journeys)
     expect(guest.locator("#roomJourney")).to_have_count(0)
+    expect(guest.locator("#roomJourneyName")).to_have_text("Departure")
     # Confirm the setting via the room stream, even if the direct reply is slow.
     host.evaluate("""() => {
       const send = requestRoom;
@@ -95,13 +99,14 @@ def journey_lengths(browser, url):
         return result;
       };
     }""")
-    host.locator("#roomJourney").select_option("9/9")
-    expect(guest.locator("#roomJourneyHint")).to_contain_text("Everyone starts Lost")
+    host.locator("#roomJourney").select_option(label="Transcendence")
+    expect(guest.locator("#roomJourneyName")).to_have_text("Transcendence")
     host.locator("#startRoom").click()
     for tab in (host, guest):
         expect(tab.locator(".board .tile")).to_have_count(19)
         assert tab.evaluate("s.journey === '9/9' && s.p.every(p => !p.h.length)")
         assert tab.evaluate("Object.values(s.slot).length === 9")
+        assert tab.evaluate("Object.keys(s.map).length === 0 && s.slot[-1] === -1")
     host.wait_for_function("!!window.releaseLength")
     host.evaluate("releaseLength()")
     assert not errors, errors
@@ -128,7 +133,7 @@ def exercise(browser, url):
         host.locator("#displayName").fill("Ada")
         host.locator("#createRoom").click()
         code = host.locator("#inviteCode")
-        expect(code).to_have_text(re.compile(r"[A-Z0-9]{6}"))
+        expect(code).to_have_text(re.compile(r"^[A-HJ-NP-Z2-9]{4}$"))
         return code.inner_text().strip()
 
     def join():
@@ -163,6 +168,14 @@ def exercise(browser, url):
     link = urlsplit(invite)
     assert link.netloc == urlsplit(url).netloc
     assert parse_qs(link.query) == {"room": [code]} and not link.fragment
+    # An expired six-character invitation must not select a different room.
+    guest.goto(invite + "AB")
+    expect(guest.locator("#roomCode")).to_have_value("")
+    expect(guest.locator("#entryError")).to_contain_text("invalid")
+    guest.locator("#displayName").fill("Kai")
+    guest.locator("#roomCode").fill(code[:3])
+    guest.locator("#joinRoom").click()
+    expect(guest.locator("#entryError")).to_contain_text("four-character")
     guest.goto(invite)
     expect(guest.locator("#roomCode")).to_have_value(code)
     join()
@@ -176,6 +189,7 @@ def exercise(browser, url):
         expect(page.locator(".seat")).to_have_count(4)
         expect(page.locator(".seat.mine")).to_have_count(2)
         assert page.evaluate("s.p.every(p => p.x === 0 && p.h.length === 1)")
+        assert page.evaluate("Object.keys(s.map).length === 0 && s.slot[-1] === -1")
     synchronized()
 
     # Only the host owns the opening traveler. Both see the same revealed sky.
@@ -199,25 +213,27 @@ def exercise(browser, url):
         synchronized()
         assert guest.evaluate("s.p") == before
     host.get_by_role("button", name="Roll dice", exact=True).click()
-    host.wait_for_function("s.rolled && s.dice.length === 2 || s.turn === 2")
+    host.wait_for_function("s.rolled && s.dice.length === 2 && s.phase === 'after'")
     synchronized()
 
     # A fresh table always has a Guide at every Dark landing. Head that way
     # on either win, unless the dice sent us back to the Celestial spread.
-    if host.evaluate("s.phase === 'after'"):
-        if host.evaluate("pickingSky()"):
-            host.locator(".spread .back:enabled").first.click()
-        elif host.evaluate("result() === 'Quiet'"):
-            host.get_by_role("button", name="Clear the sky").click()
-        else:
-            host.locator('.tile.reachable[data-x^="-"]').first.click()
-    host.wait_for_function("['discover', 'done'].includes(s.phase) || s.turn === 2")
-    if host.evaluate("s.turn === 2"):
-        assert host.evaluate("s.lastFallDice[1] === 6 && s.p[0].x < 0 && s.known[s.p[0].x]")
+    if host.evaluate("pickingSky()"):
+        host.locator(".spread .back:enabled").first.click()
+    elif host.evaluate("result() === 'Quiet'"):
+        host.get_by_role("button", name="Clear the sky").click()
     else:
-        if host.evaluate("s.phase === 'discover'"):
-            host.get_by_role("button", name="Leave here", exact=True).click()
-        host.get_by_role("button", name="End turn →", exact=True).click()
+        if host.evaluate("result() === 'Dark'"):
+            expect(host.locator(".tile.reachable")).to_have_count(1)
+        host.locator('.tile.reachable[data-x^="-"]').first.click()
+    host.wait_for_function("['discover', 'done'].includes(s.phase)")
+    assert host.evaluate("s.turn === 1 && s.a === 0")
+    if host.evaluate("s.phase === 'discover'"):
+        assert host.evaluate("""s.known[here()] && s.seen[here()] && !s.seen[here()-1] &&
+            !s.known[here()-1] && Object.keys(s.map).length === 1 && at(here()) < 8""")
+        host.get_by_role("button", name="Leave here", exact=True).click()
+        host.wait_for_function("s.phase === 'done'")
+    host.get_by_role("button", name="End turn →", exact=True).click()
     host.wait_for_function("s.a === 1 && s.turn === 2")
     synchronized()
 
