@@ -38,6 +38,12 @@ Choose a face-down Celestial, then roll. When you have a choice, **select a high
 
 Gold buttons advance the turn. Teal outlines identify available moves, dice changes, Guide abilities and Celestial choices. Dark is on the left and Light is on the right. Finish any landing choices before pressing **End turn**.
 
+## Sound
+
+Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. The score plays during journeys and the tutorial. Audio pauses when you hide the tab. On a restored table, interact once to start audio.
+
+Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
+
 See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
 
 ## Run locally

@@ -7,22 +7,38 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
+# Observe actual cue dispatch without replacing playback or relying on audio hardware.
+TRACK_CUES = """document.addEventListener('DOMContentLoaded', () => {
+    window.heardCues = [];
+    const play = journeyAudio.play.bind(journeyAudio);
+    journeyAudio.play = cues => {
+        heardCues.push(...cues);
+        return play(cues);
+    };
+});"""
+
+
 def resolve_opening_roll(host, guest):
     # Random opening skies can require the active player to reroll a Light six.
     for tab in (host, guest):
         tab.wait_for_function("s.rolled && ['oppression', 'after'].includes(s.phase)")
+    expected = ["awaken", "roll"]
     if host.evaluate("s.phase === 'oppression'"):
         assert host.evaluate("s.dice[0] === 6 && active(Sky.Oppression)")
         assert guest.evaluate("s.phase === 'oppression'")
         expect(guest.locator(".stage button:enabled")).to_have_count(0)
         host.get_by_role("button", name="Reroll Light", exact=True).click()
+        expected.append("reroll")
     for tab in (host, guest):
         tab.wait_for_function("s.phase === 'after' && s.dice.length === 2")
+        assert tab.evaluate("heardCues") == expected
+    return expected
 
 
 def delayed_actions(browser, url):
     """The room stream can update both tabs before the active tab gets its reply."""
     context = browser.new_context()
+    context.add_init_script(TRACK_CUES)
     host, guest = context.new_page(), context.new_page()
     for tab, name in [(host, "Ana"), (guest, "Leo")]:
         tab.set_default_timeout(15000)
@@ -64,12 +80,18 @@ def delayed_actions(browser, url):
     host.evaluate("releaseReveal()")
     roll.click()
     assert host.evaluate("sent.join() === 'reveal,roll' && !s.rolled")
+    for tab in (host, guest):
+        assert tab.evaluate("heardCues") == ["awaken"]
     expect(host.locator("#networkMessage")).to_be_hidden()
     host.evaluate("releaseRoll()")
     resolve_opening_roll(host, guest)
     for tab in (host, guest):
         expect(tab.locator(".stage[aria-busy], .submitted")).to_have_count(0)
     assert host.evaluate("s") == guest.evaluate("s")
+    # The last cast is still in the server snapshot. Rejoining must not replay it.
+    guest.reload()
+    guest.wait_for_function("online?.match && s.phase === 'after'")
+    assert guest.evaluate("heardCues") == []
     context.close()
 
 
@@ -134,6 +156,7 @@ def exercise(browser, url):
     for page in (host, guest):
         page.set_default_timeout(15000)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
+        page.add_init_script(TRACK_CUES)
         page.goto(url)
         page.locator("#createRoom").wait_for()
 
@@ -225,21 +248,30 @@ def exercise(browser, url):
         host.wait_for_function("!online.match.prompt")
         synchronized()
         assert guest.evaluate("s.p") == before
+        for page in (host, guest):
+            assert page.evaluate("heardCues") == ["awaken"]
     host.get_by_role("button", name="Roll dice", exact=True).click()
-    resolve_opening_roll(host, guest)
+    opening_cues = resolve_opening_roll(host, guest)
     synchronized()
 
     # A fresh table always has a Guide at every Dark landing. Head that way
     # on either win, unless the dice sent us back to the Celestial spread.
     if host.evaluate("pickingSky()"):
+        cue = "awaken"
         host.locator(".spread .back:enabled").first.click()
     elif host.evaluate("result() === 'Quiet'"):
+        cue = "clear"
         host.get_by_role("button", name="Clear the sky").click()
     else:
+        cue = "move"
         if host.evaluate("result() === 'Dark'"):
+            cue = "hardFall" if host.evaluate("hardFall()") else "fall"
             expect(host.locator(".tile.reachable")).to_have_count(1)
         host.locator('.tile.reachable[data-x^="-"]').first.click()
     host.wait_for_function("['discover', 'done'].includes(s.phase)")
+    synchronized()
+    for page in (host, guest):
+        assert page.evaluate("heardCues") == opening_cues + [cue]
     assert host.evaluate("s.turn === 1 && s.a === 0")
     if host.evaluate("s.phase === 'discover'"):
         assert host.evaluate("""s.known[here()] && s.seen[here()] && !s.seen[here()-1] &&

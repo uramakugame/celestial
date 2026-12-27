@@ -448,19 +448,21 @@ function choose(t, desc, items) {
 function play(name, ...args) {
   if (online) return roomAction(name, args);
   const summonFrom = name === 'beacon' ? s.p[args[0]].x : null;
-  changeState(() => commands[name](...args), castFor(name, args));
+  changeState(() => commands[name](...args), castFor(name, args), true);
   if (summonFrom !== null && summonFrom !== s.p[args[0]].x) travel(summonFrom, args[0]);
 }
-function changeState(fn, castIndex = null) {
+function changeState(fn, castIndex = null, appliedAction = false) {
   if (online) return;
   closeDialog();
   const from = here(),
     player = s.a,
     turn = s.turn;
-  if (!lesson) historyStack.push(JSON.stringify(s));
+  const before = JSON.stringify(s);
+  if (!lesson) historyStack.push(before);
   if (historyStack.length > 70) historyStack.shift();
   fn();
   if (lesson) tutorialChanged();
+  if (appliedAction && !lesson?.retry) journeyAudio.play(journeyCues(JSON.parse(before), s, castIndex));
   render(castIndex);
   focusDecision();
   if (turn === s.turn && player === s.a && from !== here() &&
@@ -1165,6 +1167,7 @@ function render(castIndex = null, selection = null) {
   table.querySelector('footer button').hidden = !!(online || lesson);
   tableNavigation();
   $('saved').textContent = saveGame();
+  journeyAudio.setJourney(!mainTable.hidden && s.phase !== 'end');
   if (lesson) tutorialPaint();
   centerPaths();
 }

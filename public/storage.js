@@ -243,7 +243,8 @@ function enterPractice() {
 }
 function practiceAction(fn, castIndex = null) {
   enterPractice();
-  changeState(fn, castIndex);
+  // A selected test roll still casts dice. Editing a preset is silent.
+  changeState(fn, castIndex, castIndex !== null);
 }
 function returnToJourney() {
   if (!practice) return;

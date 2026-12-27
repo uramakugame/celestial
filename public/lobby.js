@@ -37,6 +37,7 @@ function showTable() {
 }
 function showHome(message = '') {
   if (online || lesson) return;
+  journeyAudio.setJourney(false);
   closeDialog();
   mainTable.hidden = true;
   $('foyer').hidden = $('home').hidden = false;
@@ -203,6 +204,7 @@ function receiveRoom(next) {
   const old = online;
   online = next;
   if (!next.match) {
+    journeyAudio.setJourney(false);
     if (old?.match) {
       closeDialog();
       m.replaceChildren();
@@ -229,6 +231,10 @@ function receiveRoom(next) {
   s = next.match.game;
   showTable();
   const takeover = old && old.players.length !== next.players.length;
+  // Watch and POST may deliver the same action. Only play new consecutive
+  // revisions, never an old cast on reconnect or a partial catch-up.
+  if (prev && !takeover && next.revision === old.revision + 1)
+    journeyAudio.play(journeyCues(prev, s, next.match.castIndex));
   render(takeover || !prev ? null : next.match.castIndex);
   if (wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.

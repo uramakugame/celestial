@@ -7,10 +7,12 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="lobby.css" />
     <link rel="stylesheet" href="tutorial.css" />
+    <link rel="stylesheet" href="sound.css" />
   </head>
   <body>
     <canvas aria-hidden="true"></canvas>
     <section id="foyer" hidden>
+      <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
       <div class="front">
         <div class="skyline" aria-hidden="true"></div>
         <div class="frontTitle">
@@ -54,6 +56,7 @@
           </svg>
           <h1>CELESTIAL</h1>
           <span class="version">V0.11.0</span>
+          <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
         </div>
         <nav>
           <button id="roomButton" hidden onclick="roomDetails()">Lobby</button>
@@ -67,6 +70,18 @@
       </header>
       <div id="table"></div>
     </main>
+    <section id="soundPanel" popover aria-labelledby="soundHeading">
+      <div class="between">
+        <h2 id="soundHeading">Sound</h2>
+        <button id="muteSound" aria-pressed="false">Mute all</button>
+        <button aria-label="Close sound settings" popovertarget="soundPanel" popovertargetaction="hide">×</button>
+      </div>
+      <label for="musicVolume">Music <output for="musicVolume"></output></label>
+      <input id="musicVolume" type="range" min="0" max="100" />
+      <label for="effectsVolume">Effects <output for="effectsVolume"></output></label>
+      <input id="effectsVolume" type="range" min="0" max="100" />
+      <p id="soundNotice" role="status" hidden></p>
+    </section>
     <dialog id="modal" aria-labelledby="modalHeading"></dialog>
     <dialog id="opening" aria-labelledby="openingLine" onclick="this.close()">
       <svg aria-hidden="true" viewBox="0 0 50 50"><use href="#compass" /></svg>
@@ -75,6 +90,8 @@
     <script src="cards.js"></script>
     <script src="engine.js"></script>
     <script src="actions.js"></script>
+    <script src="cues.js"></script>
+    <script src="sound.js"></script>
     <script src="seats.js"></script>
     <script src="table.js"></script>
     <script src="storage.js"></script>

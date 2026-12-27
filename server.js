@@ -58,7 +58,7 @@ function roomRequest(rooms, command, req, res) {
 function createApp({ localPlay = false, ...options } = {}) {
   // Only these flat, bundled assets are served. No repository files are public.
   const root = path.join(__dirname, 'public');
-  const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+  const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mp3': 'audio/mpeg' };
   const resources = new Map();
   for (const name of readdirSync(root)) {
     const type = mime[path.extname(name)];
@@ -84,7 +84,7 @@ function createApp({ localPlay = false, ...options } = {}) {
       return;
     }
     res.writeHead(200, {
-      'Content-Type': entry.type + '; charset=utf-8',
+      'Content-Type': entry.type.startsWith('audio/') ? entry.type : entry.type + '; charset=utf-8',
       'Content-Length': entry.data.length,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',

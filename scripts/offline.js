@@ -3,7 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { version } = require('../package.json');
 const read = (file) => fs.readFileSync(path.resolve(__dirname, '..', 'public', file), 'utf8');
+const audio = ['journey', 'effects'].map(name => {
+  const encoded = fs.readFileSync(path.resolve(__dirname, '..', 'public', name + '.mp3'), 'base64');
+  return '<script type="audio/mpeg" id="embedded-' + name + '">' + encoded + '</script>';
+}).join('\n');
 const bundle = read('index.html')
+  .replace('<script src="sound.js">', audio + '\n    <script src="sound.js">')
   .replace(
     /<link rel="stylesheet" href="([\w.-]+)"\s*\/?>/g,
     (_, file) => '<style>\n' + read(file) + '\n</style>',
