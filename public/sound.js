@@ -35,6 +35,7 @@ const journeyAudio = (() => {
   const offsets = new Map();
   const voices = new Set();
   const level = name => prefs.muted ? 0 : prefs[name] / 100;
+  const theme = () => score ?? 'journey';
   function unavailable() {
     const notice = byId('soundNotice');
     notice.textContent = 'Some audio is unavailable. Play can continue.';
@@ -67,27 +68,24 @@ const journeyAudio = (() => {
   function release(seconds) {
     if (!music) return;
     const { name, source, gain, started } = music;
-    offsets.set(name, (context.currentTime - started) % source.buffer.duration);
+    if (score) offsets.set(name, (context.currentTime - started) % source.buffer.duration);
     fade(gain, 0, seconds / 6);
     source.stop(context.currentTime + seconds);
     music = null;
   }
-  async function mix() {
+  async function mix(transition = .03) {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
-    fade(musicGain, level('music'), .03);
-    if (!score) {
-      release(.95);
-      offsets.clear();
-      return;
-    }
-    if (level('effects')) buffer('effects');
-    const name = score;
+    // Home, the lobby and the opening share the board's Origin loop. Lift
+    // the music in place so the first phrase continues across the reveal.
+    fade(musicGain, level('music') * (score ? 1 : .6), transition);
+    if (score && level('effects')) buffer('effects');
+    const name = theme();
     if (!level('music') || music?.name === name) return;
     // Keep the old theme audible while loading. A newer move can supersede
     // this request before the decoder finishes.
     const track = await buffer(name);
-    if (!track || score !== name || music?.name === name || !level('music')) return;
+    if (!track || theme() !== name || music?.name === name || !level('music')) return;
     const source = context.createBufferSource(), gain = context.createGain();
     source.buffer = track;
     source.loop = true;
@@ -103,8 +101,10 @@ const journeyAudio = (() => {
   }
   function setJourney(name) {
     if (name === score) return;
+    const changingScene = !name || !score;
     score = name;
-    mix();
+    if (!score) offsets.clear();
+    mix(changingScene ? .38 : .03);
   }
   // An invitation can open before the first gesture. Unlock in the gesture
   // itself, including keyboard play, never by waiting for a room reply.
@@ -154,9 +154,10 @@ const journeyAudio = (() => {
       voice.start(now + delay, start + .055, duration - .055);
     }
   }
+  document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', unlock, true);
   document.addEventListener('keydown', e => {
-    if (e.key === 'Enter' || e.key === ' ') unlock();
+    if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) unlock();
   }, true);
   document.addEventListener('visibilitychange', () => {
     if (!context) return;

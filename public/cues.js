@@ -65,17 +65,22 @@ function journeyCues(before, after, castIndex = null) {
   return ['swap'];
 }
 
-// Every traveler can change the music, even while someone else is rolling.
-// Each side uses its own midpoint because Awakening is asymmetric.
+// Rows follow Light progress. Columns follow Dark progress.
+const journeyThemes = [
+  // Near Origin  Dark midpoint  Precipice
+  ['journey',     'dark',        'precipice'],  // Near Origin
+  ['light',       'balance',     'undertone'],  // Light midpoint
+  ['summit',      'tension',     'thresholds'], // Summit
+];
+
+// Use the farthest traveler on each side, even while someone else is
+// rolling. Awakening has different midpoints for Light and Dark.
 function scoreFor(game) {
   if (game.phase === 'end')
     return game.p[game.a].x > 0 ? 'enlightenment' : 'abyss';
   const positions = game.p.map(p => p.x);
-  const light = Math.max(...positions), dark = -Math.min(...positions);
-  const summit = lightLimit(game), precipice = darkLimit(game);
-  if (dark >= precipice) return 'precipice';
-  const deep = dark * 2 >= precipice;
-  if (light >= summit) return deep ? 'tension' : 'summit';
-  if (deep) return 'dark';
-  return light * 2 >= summit ? 'light' : 'journey';
+  const stage = (distance, limit) => distance >= limit ? 2 : distance * 2 >= limit ? 1 : 0;
+  const light = stage(Math.max(...positions), lightLimit(game));
+  const dark = stage(-Math.min(...positions), darkLimit(game));
+  return journeyThemes[light][dark];
 }

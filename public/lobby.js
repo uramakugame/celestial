@@ -238,6 +238,7 @@ function receiveRoom(next) {
     const handoff = turnCues(prev, s, seats);
     journeyAudio.play(handoff.length ? handoff : journeyCues(prev, s, next.match.castIndex));
   }
+  if (!prev && old && !old.match && s.phase === 'spread') showOpening();
   render(takeover || !prev ? null : next.match.castIndex);
   if (wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.
@@ -245,8 +246,7 @@ function receiveRoom(next) {
     if (moved >= 0) travel(prev.p[moved].x, moved);
   }
   if (takeover) feedback('Control has changed. Open Room to see who leads each traveler.');
-  if (!prev && old && !old.match && s.phase === 'spread') showOpening();
-  else if (!m.open && !$('opening').open) focusDecision();
+  if (!m.open && !$('opening').open) focusDecision();
 }
 function clearRoom(message = '') {
   const last = session;

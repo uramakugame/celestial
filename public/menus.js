@@ -347,6 +347,9 @@ function newJourney() {
   fresh(travelerNames(players, travelerSeats(players.map((p) => p.id), extra)), $('localJourney').value);
   s.localPlayers = names;
   s.localExtra = extra;
+  // Focus the first Celestial before opening the dialog so dismissal
+  // restores keyboard control without bringing up the music early.
+  if (!practice) openingPending = true;
   render();
   journeyAudio.play(turnCues(null, s));
   focusDecision();

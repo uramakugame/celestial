@@ -771,12 +771,33 @@ function pickingSky() {
   return skyOpportunity() && (s.revealed.length < s.spread.length || canQuiet());
 }
 let openingPending = false;
+let openingVisible = false;
+function syncScore() {
+  const waitingToReveal = !online && !lesson && !practice && openingPending;
+  journeyAudio.setJourney(mainTable.hidden || openingVisible || waitingToReveal ? null : scoreFor(s));
+}
 function showOpening() {
-  openingPending = false;
+  if (!online) openingPending = false;
+  openingVisible = true;
   const opening = $('opening');
   opening.showModal();
-  const timer = setTimeout(() => opening.close(), 4200);
-  opening.onclose = () => clearTimeout(timer);
+  let automatic = false;
+  const timer = setTimeout(() => {
+    automatic = true;
+    opening.close();
+  }, 4200);
+  opening.onclose = async () => {
+    clearTimeout(timer);
+    // A click skips the wait. For an unattended opening, follow the actual
+    // fade, including reduced motion and browsers without dialog transitions.
+    if (automatic) {
+      const fade = opening.getAnimations?.().find(a => a.transitionProperty === 'opacity');
+      if (fade) await fade.finished.catch(() => {});
+    }
+    if (opening.open) return;
+    openingVisible = false;
+    syncScore();
+  };
 }
 function drawSky(i) {
   if (!pickingSky() || s.revealed.includes(s.spread[i])) return;
@@ -1171,7 +1192,7 @@ function render(castIndex = null, selection = null) {
   table.querySelector('footer button').hidden = !!(online || lesson);
   tableNavigation();
   $('saved').textContent = saveGame();
-  journeyAudio.setJourney(mainTable.hidden ? null : scoreFor(s));
+  syncScore();
   if (lesson) tutorialPaint();
   centerPaths();
 }

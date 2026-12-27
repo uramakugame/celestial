@@ -40,23 +40,23 @@ Gold buttons advance the turn. Teal outlines identify available moves, dice chan
 
 ## Sound
 
-Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. The score plays during journeys and the tutorial. Audio pauses when you hide the tab. On a restored table, interact once to start audio.
+Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. Audio starts with your first interaction and pauses when you hide the tab.
+
+Origin plays softly on the home screen, in the lobby and through the opening message. The same music swells to your chosen volume when you dismiss the message or when it finishes fading away on its own.
 
 Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 
 Listen for a wood tap when you finish a turn, a bell when your next traveler begins, and a soft brush when the turn passes between other players. Solo play and the tutorial use only the soft brush between turns. The local table follows the solo setting until you choose multiple players in setup.
 
-The music follows the entire group. Each side reaches its midpoint at III on a five-space side or V on a nine-space side. The first matching row determines the theme.
+The music follows the farthest traveler on each side. The midpoint is III on a five-space side or V on a nine-space side. The midpoint theme lasts until someone reaches that side’s threshold or everyone moves closer to Origin.
 
-| Board | Music |
-| --- | --- |
-| The journey is over | Enlightenment or the Abyss, continuing through the result and log |
-| Someone is at the Precipice | Precipice |
-| Someone is at the Summit and someone else has reached the Dark midpoint or gone deeper | Summit and Dark together |
-| Someone is at the Summit | Summit |
-| Anyone is at or beyond the Dark midpoint | Dark |
-| Anyone is at or beyond the Light midpoint | Light |
-| Everyone is near Origin | Original journey theme |
+| Light progress | Before Dark midpoint | Dark midpoint | Precipice |
+| --- | --- | --- | --- |
+| Before Light midpoint | Origin | Darkness | Precipice |
+| Light midpoint | Light | Balance | Undertone |
+| Summit | Summit | Tension | Thresholds |
+
+Enlightenment and the Abyss each have their own music that continues through the result and journey log. Returning home brings back quiet Origin.
 
 See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
 

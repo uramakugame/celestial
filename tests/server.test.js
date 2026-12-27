@@ -14,7 +14,9 @@ test('Railway health, home and linked assets work without serving private source
     'sound.js', 'cues.js', 'sound.css'])
     assert.ok(files.includes(name));
   for (let file of files) assert.equal((await get(file)).status, 200);
-  for (const name of ['journey.mp3', 'effects.mp3']) {
+  for (const name of ['journey.mp3', 'effects.mp3', 'light.mp3', 'dark.mp3', 'balance.mp3',
+    'tension.mp3', 'undertone.mp3', 'thresholds.mp3', 'summit.mp3', 'precipice.mp3',
+    'enlightenment.mp3', 'abyss.mp3']) {
     const response = await get(name);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('content-type'), 'audio/mpeg');

@@ -24,26 +24,42 @@ test('All travelers influence the score, using the midpoint of each side indepen
     assert.equal(theme(0, 0), 'journey');
     assert.equal(theme(low + 1, high - 1), 'journey');
     assert.equal(theme(low + 1, high), 'light');
-    assert.equal(theme(low, high), 'dark');
-    assert.equal(theme(low, light - 1, 2), 'dark');
+    assert.equal(theme(low, high - 1), 'dark');
+    assert.equal(theme(-dark, high - 1), 'precipice');
+    assert.equal(theme(low, high), 'balance');
+    assert.equal(theme(low, light - 1, 2), 'balance');
     assert.equal(theme(low, light), 'tension');
-    assert.equal(theme(-dark, light, 2), 'precipice');
+    assert.equal(theme(-dark, high), 'undertone');
+    assert.equal(theme(-dark, light - 1, 2), 'undertone');
+    assert.equal(theme(-dark, light, 2), 'thresholds');
     assert.equal(theme(-dark + 1, light), 'tension');
-    assert.equal(theme(-dark + 1, light - 1), 'dark');
+    assert.equal(theme(-dark + 1, light - 1), 'balance');
     assert.equal(theme(low + 1, light), 'summit');
     assert.equal(theme(-dark, light, 2, 'end'), 'enlightenment');
     assert.equal(theme(-dark, light, 1, 'end'), 'abyss');
   }
 });
 
+test('A retreat only changes the score if the last traveler leaves that threshold', () => {
+  const game = { journey: '5/9', phase: 'before', p: [-5, 9, 9, -5].map(x => ({x})), a: 0 };
+  for (const [i, x, expected] of [
+    [0, -4, 'thresholds'], [1, 8, 'thresholds'], [2, 8, 'undertone'],
+    [3, -4, 'balance'], [1, 9, 'tension'], [0, 0, 'tension'], [3, 0, 'summit'],
+  ]) {
+    game.a = i;
+    game.p[i].x = x;
+    assert.equal(scoreFor(game), expected);
+  }
+});
+
 test('Departure turns 35–43 keep the danger audible until the final roll', () => {
   const game = { journey: '5/5', phase: 'done', p: [1, -4, 4, 1].map(x => ({x})), a: 1 };
-  assert.equal(scoreFor(game), 'dark');
+  assert.equal(scoreFor(game), 'balance');
   for (const [turn, x] of [[36, 0], [37, 0], [38, -4], [39, 5], [40, 0], [41, 0], [42, -4], [43, 5]]) {
     game.a = (turn - 1) % 4;
     game.p[game.a].x = x;
     if (turn === 43) game.phase = 'end';
-    assert.equal(scoreFor(game), turn < 39 ? 'dark' : turn === 43 ? 'enlightenment' : 'tension');
+    assert.equal(scoreFor(game), turn < 39 ? 'balance' : turn === 43 ? 'enlightenment' : 'tension');
   }
 });
 
