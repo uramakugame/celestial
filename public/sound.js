@@ -165,14 +165,22 @@ const journeyAudio = (() => {
       '<path class="off" d="m16 9 6 6m-6 0 6-6"/></svg>';
   }
   function positionPanel() {
+    if (!panel.matches(':popover-open')) return;
     const trigger = [...controls].find(b => b.getClientRects().length);
     if (!trigger) return;
     const { right, bottom } = trigger.getBoundingClientRect();
     panel.style.left = Math.max(12, Math.min(right, innerWidth - 12) - panel.offsetWidth) + 'px';
     panel.style.top = Math.max(8, Math.min(bottom + 6, innerHeight - panel.offsetHeight - 8)) + 'px';
   }
-  panel.addEventListener('toggle', positionPanel);
-  window.addEventListener('resize', () => { if (panel.offsetWidth) positionPanel(); });
+  panel.addEventListener('beforetoggle', event => {
+    // Hidden popovers measure zero. Start inside the viewport, then anchor
+    // to the visible speaker before the first paint with real dimensions.
+    if (event.newState === 'open') {
+      panel.style.left = panel.style.top = '';
+      requestAnimationFrame(positionPanel);
+    }
+  });
+  window.addEventListener('resize', positionPanel);
   refresh();
   return { play, setJourney };
 })();

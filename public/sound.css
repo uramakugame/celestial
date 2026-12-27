@@ -21,7 +21,7 @@
 .silent .soundControl .off { display: initial; }
 #soundPanel {
   position: fixed;
-  inset: 3.5rem auto auto 1rem;
+  inset: 8px auto auto 12px;
   margin: 0;
   width: min(19rem, calc(100vw - 24px));
   max-height: calc(100dvh - 5rem);

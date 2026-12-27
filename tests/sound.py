@@ -22,14 +22,23 @@ def exercise(page, url):
     mute = page.locator("#muteSound")
 
     def settings():
-        page.get_by_role("button", name="Sound settings", exact=True).click()
+        button = page.get_by_role("button", name="Sound settings", exact=True)
         panel = page.locator("#soundPanel")
+        # Sample the first layout synchronously, before an async toggle event
+        # could correct coordinates left behind by a previously hidden panel.
+        bounds_js = """() => {
+            const p = document.getElementById('soundPanel');
+            const {left, right, top, bottom} = p.getBoundingClientRect();
+            return {left, right, top, bottom, width: innerWidth, height: innerHeight,
+                content: p.scrollWidth, available: p.clientWidth, page: document.documentElement.scrollWidth};
+        }"""
+        first = button.evaluate("button => { button.click(); return (" + bounds_js + ")(); }")
         expect(panel).to_be_visible()
-        assert panel.evaluate("""p => {
-            const r = p.getBoundingClientRect();
-            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight
-                && p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= innerWidth;
-        }""")
+        page.wait_for_function("document.querySelector('#soundPanel').style.left !== ''")
+        for bounds in [first, page.evaluate(bounds_js)]:
+            assert 0 <= bounds["left"] < bounds["right"] <= bounds["width"], bounds
+            assert 0 <= bounds["top"] < bounds["bottom"] <= bounds["height"], bounds
+            assert bounds["content"] <= bounds["available"] and bounds["page"] <= bounds["width"], bounds
 
     settings()
     for slider, level in [(music, 30), (effects, 70)]:

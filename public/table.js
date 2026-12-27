@@ -521,11 +521,11 @@ function dieLabel({ source, index }) {
       ' · Dark ' + dark + ' → ' + oppositeFace(dark);
   }
   if (index === BOTH_DICE)
-    return (typeof source === 'number' ? gname(source) : source) + ' · reroll both';
+    return (typeof source === 'number' ? gname(source) : source) + ' · Reroll both';
   const n = s.dice[index], name = ['Light', 'Dark'][index];
   if (source === Guide.Alchemist) return 'Flip ' + name + ' · ' + n + ' → ' + oppositeFace(n);
   if (source === Guide.Weaver) return 'Reroll ' + name + ' · ' + n;
-  return source + ' · reroll ' + name;
+  return source + ' · Reroll ' + name;
 }
 function chooseDie(options) {
   return options.map((a) => [

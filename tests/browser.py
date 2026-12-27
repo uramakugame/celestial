@@ -204,7 +204,7 @@ def exercise(page):
     check_cast("Light")
     state("!diceActions().some(a => a.source === 'Providence')")
     click("Change Dark die, showing 5")
-    page.locator("dialog").get_by_role("button", name="Echo Cave · reroll Dark").click()
+    page.locator("dialog").get_by_role("button", name="Echo Cave · Reroll Dark").click()
     state("result() === 'Quiet' && canUse(2)")
     check_cast("Dark")
     use("Weaver")
@@ -786,8 +786,8 @@ def exercise(page):
         assert page.locator("dialog .choice").filter(has_text="Flip").all_text_contents() == [
             "Flip both · Light 1 → 6 · Dark 5 → 2",
         ]
-        assert page.locator("dialog .choice").filter(has_text="reroll").all_text_contents() == [
-            "Weaver · reroll both", "Echo Cave · reroll both", "Providence · reroll both",
+        assert page.locator("dialog .choice").filter(has_text="Reroll").all_text_contents() == [
+            "Weaver · Reroll both", "Echo Cave · Reroll both", "Providence · Reroll both",
         ]
         click("Close")
     use("Alchemist")
@@ -796,15 +796,15 @@ def exercise(page):
     state("s.dice.join()==='6,2' && !canUse(Guide.Alchemist) && !providenceReady()")
     click("↶ Undo")
     page.locator(".sky.ready").click()
-    click("Providence · reroll both")
+    click("Providence · Reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='1,4' && !diceActions().some(a => a.source === 'Providence')")
     page.locator(".tile.here").click()
-    click("Echo Cave · reroll both")
+    click("Echo Cave · Reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='3,2'")
     use("Weaver")
-    click("Weaver · reroll both")
+    click("Weaver · Reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
     preset("Duality · double sixes")
