@@ -5,16 +5,86 @@ const { join } = require('node:path');
 const vm = require('node:vm');
 const { createMatch } = require('../match');
 
-const { Guide, Path, Sky, journeyCues, initial } = vm.runInNewContext(
+const { Guide, Path, Sky, journeyCues, turnCues, scoreFor, initial } = vm.runInNewContext(
   ['cards.js', 'engine.js', 'cues.js'].map(file =>
     readFileSync(join(__dirname, '../public', file), 'utf8')).join('\n') + `
-  ({ Guide, Path, Sky, journeyCues, initial(names, x) {
+  ({ Guide, Path, Sky, journeyCues, turnCues, scoreFor, initial(names, x) {
     fresh(names);
     arrive(me(), x);
     begin();
     return s;
   } })`,
 );
+
+test('All travelers influence the score, using the midpoint of each side independently', () => {
+  for (const [journey, dark, light] of [['5/5', 5, 5], ['5/9', 5, 9], ['9/9', 9, 9]]) {
+    const low = -Math.ceil(dark / 2), high = Math.ceil(light / 2);
+    const theme = (x, y, a = 0, phase = 'before') =>
+      scoreFor({ journey, p: [0, x, y, 0].map(x => ({x})), a, phase });
+    assert.equal(theme(0, 0), 'journey');
+    assert.equal(theme(low + 1, high - 1), 'journey');
+    assert.equal(theme(low + 1, high), 'light');
+    assert.equal(theme(low, high), 'dark');
+    assert.equal(theme(low, light - 1, 2), 'dark');
+    assert.equal(theme(low, light), 'tension');
+    assert.equal(theme(-dark, light, 2), 'precipice');
+    assert.equal(theme(-dark + 1, light), 'tension');
+    assert.equal(theme(-dark + 1, light - 1), 'dark');
+    assert.equal(theme(low + 1, light), 'summit');
+    assert.equal(theme(-dark, light, 2, 'end'), 'enlightenment');
+    assert.equal(theme(-dark, light, 1, 'end'), 'abyss');
+  }
+});
+
+test('Departure turns 35–43 keep the danger audible until the final roll', () => {
+  const game = { journey: '5/5', phase: 'done', p: [1, -4, 4, 1].map(x => ({x})), a: 1 };
+  assert.equal(scoreFor(game), 'dark');
+  for (const [turn, x] of [[36, 0], [37, 0], [38, -4], [39, 5], [40, 0], [41, 0], [42, -4], [43, 5]]) {
+    game.a = (turn - 1) % 4;
+    game.p[game.a].x = x;
+    if (turn === 43) game.phase = 'end';
+    assert.equal(scoreFor(game), turn < 39 ? 'dark' : turn === 43 ? 'enlightenment' : 'tension');
+  }
+});
+
+test('Only the first traveler hears a fresh start. Restoring a roll is silent', () => {
+  const match = createMatch(['Ari', 'Sol', 'Kai', 'Luz']);
+  const fresh = match.view().game;
+  assert.deepEqual([...turnCues(null, fresh, [0, 2])], ['turnStart']);
+  assert.deepEqual([...turnCues(null, fresh, [1, 3])], []);
+  assert.deepEqual([...turnCues(null, fresh, null)], []);
+  assert.deepEqual([...turnCues(null, fresh, [0, 1, 2, 3])], []);
+  assert.deepEqual([...turnCues(null, { ...fresh, localPlayers: ['Ari', 'Kai'] })], ['turnStart']);
+  match.act([0], { name: 'reveal', args: [0] });
+  const ready = match.view().game;
+  assert.deepEqual([...turnCues(fresh, ready, [0])], []);
+  assert.deepEqual([...turnCues(null, ready, [0])], []);
+  assert.deepEqual([...turnCues(null, { ...fresh, rolled: true }, [0])], []);
+});
+
+test('Ending, starting and watching a turn pass are distinct, including a shared device', () => {
+  const names = ['Ari', 'Sol', 'Kai', 'Luz'];
+  const game = initial(names, 0);
+  Object.assign(game, { a: 3, turn: 4, phase: 'done' });
+  const match = createMatch(names, game);
+  const before = match.view().game;
+  match.act([3], { name: 'nextTurn', args: [] });
+  const after = match.view().game;
+  assert.deepEqual([...turnCues(before, after, [1, 3])], ['turnEnd']);
+  assert.deepEqual([...turnCues(before, after, [0, 2])], ['turnStart']);
+  assert.deepEqual([...turnCues(before, after, [2])], ['turnPass']);
+  assert.deepEqual([...turnCues(before, after, [0, 3])], ['turnEnd', 'turnStart']);
+  assert.deepEqual([...turnCues(before, { ...after, localPlayers: names })], ['turnEnd', 'turnStart']);
+  assert.deepEqual([...turnCues(before, after, [0, 1, 2, 3])], ['turnPass']);
+  assert.deepEqual([...turnCues(before, { ...after, localPlayers: ['Ari'] })], ['turnPass']);
+  assert.deepEqual([...turnCues(before, after)], ['turnPass']);
+  assert.deepEqual([...turnCues(after, after, [0])], []);
+  assert.deepEqual([...turnCues(null, after, [0])], []);
+  assert.deepEqual([...turnCues(after, before, null)], []);
+  const skip = { ...after, turn: 29 };
+  assert.deepEqual([...turnCues(before, skip, [0])], []);
+  assert.deepEqual([...turnCues(before, skip, null)], ['turnPass']);
+});
 
 // Use real, redacted room updates. Give each traveler their own controller
 // so offers and replies arrive in separate revisions.
@@ -39,6 +109,8 @@ function table({ x = 0, tile, hand = [Guide.Seer], ally = [], dice, sky = [], sl
     match.act([before.decision], { name, args });
     current = match.view();
     assert.deepEqual([...journeyCues(before.game, current.game, current.castIndex)], expected, name);
+    if (name !== 'nextTurn')
+      assert.deepEqual([...turnCues(before.game, current.game, [0])], [], name);
   };
 }
 

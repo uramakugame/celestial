@@ -1,7 +1,7 @@
 // Audio belongs to this browser. Never delay a roll for a download, or attach
 // playback state to a saved journey or a room message.
 const journeyAudio = (() => {
-  // Seconds into effects.mp3 and length, including short silent handles.
+  // Start and duration in effects.mp3, plus optional playback rate and level.
   const clips = {
     roll: [0, .718], reroll: [.8, .99], flip: [1.9, .711],
     move: [2.7, .619], fall: [3.4, .991], hardFall: [4.5, 1.43],
@@ -10,6 +10,10 @@ const journeyAudio = (() => {
     leave: [16.9, .799], architect: [17.8, 1.064], beacon: [18.9, 2.413],
     awaken: [21.4, 2.28], quiet: [23.8, 2.17], clear: [26, 2.843],
     enlightenment: [28.9, 4.63], abyss: [33.6, 4.59],
+    // The handoff uses the table's wood tap, paper brush and bell, respectively.
+    turnEnd: [2.7, .619, .74, .74],
+    turnPass: [16.9, .799, 1.27, .5],
+    turnStart: [9.25, 1.075, .94, .64],
   };
   const byId = id => document.getElementById(id);
   const controls = document.querySelectorAll('.soundControl');
@@ -26,8 +30,9 @@ const journeyAudio = (() => {
     prefs.muted = saved?.muted === true;
   } catch { /* Settings still work without storage. */ }
 
-  let context, musicGain, effectsGain, music, onBoard = false;
+  let context, musicGain, effectsGain, music, score = null;
   const buffers = new Map();
+  const offsets = new Map();
   const voices = new Set();
   const level = name => prefs.muted ? 0 : prefs[name] / 100;
   function unavailable() {
@@ -47,38 +52,58 @@ const journeyAudio = (() => {
     }
   }
   function buffer(name) {
-    if (!buffers.has(name)) buffers.set(name, decode(name));
-    return buffers.get(name);
+    const next = buffers.get(name) ?? decode(name);
+    // A full-length decoded cue is much larger than its MP3. Keep the two
+    // most recent themes for quick returns, plus the short effects.
+    buffers.delete(name);
+    buffers.set(name, next);
+    const themes = [...buffers.keys()].filter(key => key !== 'effects');
+    if (themes.length > 2) buffers.delete(themes[0]);
+    return next;
   }
   function fade(node, value, seconds) {
     node.gain.setTargetAtTime(value, context.currentTime, seconds);
   }
+  function release(seconds) {
+    if (!music) return;
+    const { name, source, gain, started } = music;
+    offsets.set(name, (context.currentTime - started) % source.buffer.duration);
+    fade(gain, 0, seconds / 6);
+    source.stop(context.currentTime + seconds);
+    music = null;
+  }
   async function mix() {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
-    if (onBoard && level('effects')) buffer('effects');
-    if (!onBoard || !level('music')) {
-      fade(musicGain, 0, onBoard ? .025 : .16);
-      if (music && !onBoard) {
-        music.stop(context.currentTime + .95);
-        music = null;
-      }
+    fade(musicGain, level('music'), .03);
+    if (!score) {
+      release(.95);
+      offsets.clear();
       return;
     }
-    if (!music) {
-      const track = await buffer('journey');
-      if (!track || music || !onBoard || !level('music')) return;
-      music = context.createBufferSource();
-      music.buffer = track;
-      music.loop = true;
-      music.connect(musicGain);
-      music.start();
-      fade(musicGain, level('music'), .48);
-    } else fade(musicGain, level('music'), .03);
+    if (level('effects')) buffer('effects');
+    const name = score;
+    if (!level('music') || music?.name === name) return;
+    // Keep the old theme audible while loading. A newer move can supersede
+    // this request before the decoder finishes.
+    const track = await buffer(name);
+    if (!track || score !== name || music?.name === name || !level('music')) return;
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = track;
+    source.loop = true;
+    gain.gain.value = 0;
+    source.connect(gain).connect(musicGain);
+    source.onended = () => gain.disconnect();
+    release(1.9);
+    const offset = offsets.get(name) ?? 0;
+    const now = context.currentTime;
+    source.start(now, offset);
+    fade(gain, 1, .42);
+    music = { name, source, gain, started: now - offset };
   }
-  function setJourney(active) {
-    if (active === onBoard) return;
-    onBoard = active;
+  function setJourney(name) {
+    if (name === score) return;
+    score = name;
     mix();
   }
   // An invitation can open before the first gesture. Unlock in the gesture
@@ -108,14 +133,24 @@ const journeyAudio = (() => {
     const now = context.currentTime;
     for (const [i, key] of cues.entries()) {
       if (!clips[key]) continue;
-      const [start, duration] = clips[key];
+      const [start, duration, rate = 1, volume = 1] = clips[key];
       const voice = context.createBufferSource();
       voice.buffer = fx;
-      voice.connect(effectsGain);
+      voice.playbackRate.value = rate;
+      const gain = context.createGain();
+      gain.gain.value = volume;
+      voice.connect(gain).connect(effectsGain);
       voices.add(voice);
-      voice.onended = () => voices.delete(voice);
+      voice.onended = () => {
+        voices.delete(voice);
+        gain.disconnect();
+      };
       // Let a step or a fall land before the offering or rescue rings out.
-      const delay = i === 0 ? 0 : key === 'guardian' ? .38 : .19;
+      const delay = i === 0 ? 0 : key === 'guardian' || key === 'turnStart' ? .38 : .19;
+      if (key === 'turnStart') {
+        gain.gain.setValueAtTime(0, now + delay);
+        gain.gain.linearRampToValueAtTime(volume, now + delay + .023);
+      }
       voice.start(now + delay, start + .055, duration - .055);
     }
   }

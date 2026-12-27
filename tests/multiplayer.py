@@ -18,6 +18,11 @@ TRACK_CUES = """document.addEventListener('DOMContentLoaded', () => {
 });"""
 
 
+def check_first_turn(host, guest, common):
+    assert host.evaluate("heardCues") == ["turnStart"] + common
+    assert guest.evaluate("heardCues") == common
+
+
 def resolve_opening_roll(host, guest):
     # Random opening skies can require the active player to reroll a Light six.
     for tab in (host, guest):
@@ -31,8 +36,27 @@ def resolve_opening_roll(host, guest):
         expected.append("reroll")
     for tab in (host, guest):
         tab.wait_for_function("s.phase === 'after' && s.dice.length === 2")
-        assert tab.evaluate("heardCues") == expected
+    check_first_turn(host, guest, expected)
     return expected
+
+
+def play_opening_result(host):
+    # A fresh table always has a Guide at every Dark landing. Head that way
+    # on either win, unless the dice sent us back to the Celestial spread.
+    if host.evaluate("pickingSky()"):
+        cue = "awaken"
+        host.locator(".spread .back:enabled").first.click()
+    elif host.evaluate("result() === 'Quiet'"):
+        cue = "clear"
+        host.get_by_role("button", name="Clear the sky").click()
+    else:
+        cue = "move"
+        if host.evaluate("result() === 'Dark'"):
+            cue = "hardFall" if host.evaluate("hardFall()") else "fall"
+            expect(host.locator(".tile.reachable")).to_have_count(1)
+        host.locator('.tile.reachable[data-x^="-"]').first.click()
+    host.wait_for_function("['discover', 'done'].includes(s.phase)")
+    return cue
 
 
 def delayed_actions(browser, url):
@@ -80,8 +104,7 @@ def delayed_actions(browser, url):
     host.evaluate("releaseReveal()")
     roll.click()
     assert host.evaluate("sent.join() === 'reveal,roll' && !s.rolled")
-    for tab in (host, guest):
-        assert tab.evaluate("heardCues") == ["awaken"]
+    check_first_turn(host, guest, ["awaken"])
     expect(host.locator("#networkMessage")).to_be_hidden()
     host.evaluate("releaseRoll()")
     resolve_opening_roll(host, guest)
@@ -227,6 +250,7 @@ def exercise(browser, url):
         assert page.evaluate("s.p.every(p => p.x === 0 && p.h.length === 1)")
         assert page.evaluate("Object.keys(s.map).length === 0 && s.slot[-1] === -1")
     synchronized()
+    check_first_turn(host, guest, [])
 
     # Only the host owns the opening traveler. Both see the same revealed sky.
     assert not guest.locator(".spread .back:enabled").count()
@@ -248,30 +272,14 @@ def exercise(browser, url):
         host.wait_for_function("!online.match.prompt")
         synchronized()
         assert guest.evaluate("s.p") == before
-        for page in (host, guest):
-            assert page.evaluate("heardCues") == ["awaken"]
+        check_first_turn(host, guest, ["awaken"])
     host.get_by_role("button", name="Roll dice", exact=True).click()
     opening_cues = resolve_opening_roll(host, guest)
     synchronized()
 
-    # A fresh table always has a Guide at every Dark landing. Head that way
-    # on either win, unless the dice sent us back to the Celestial spread.
-    if host.evaluate("pickingSky()"):
-        cue = "awaken"
-        host.locator(".spread .back:enabled").first.click()
-    elif host.evaluate("result() === 'Quiet'"):
-        cue = "clear"
-        host.get_by_role("button", name="Clear the sky").click()
-    else:
-        cue = "move"
-        if host.evaluate("result() === 'Dark'"):
-            cue = "hardFall" if host.evaluate("hardFall()") else "fall"
-            expect(host.locator(".tile.reachable")).to_have_count(1)
-        host.locator('.tile.reachable[data-x^="-"]').first.click()
-    host.wait_for_function("['discover', 'done'].includes(s.phase)")
+    cue = play_opening_result(host)
     synchronized()
-    for page in (host, guest):
-        assert page.evaluate("heardCues") == opening_cues + [cue]
+    check_first_turn(host, guest, opening_cues + [cue])
     assert host.evaluate("s.turn === 1 && s.a === 0")
     if host.evaluate("s.phase === 'discover'"):
         assert host.evaluate("""s.known[here()] && s.seen[here()] && !s.seen[here()-1] &&
@@ -281,12 +289,15 @@ def exercise(browser, url):
     host.get_by_role("button", name="End turn →", exact=True).click()
     host.wait_for_function("s.a === 1 && s.turn === 2")
     synchronized()
+    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + [cue, "turnEnd"]
+    assert guest.evaluate("heardCues") == opening_cues + [cue, "turnStart"]
 
     # Reload during the guest's turn. Their original seat and controls return.
     guest.reload()
     guest.wait_for_function("online?.match && s.a === 1")
     assert guest.evaluate("online.you") == second
     synchronized()
+    assert guest.evaluate("heardCues") == []
     expect(guest.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
     assert not host.locator(".stage button:enabled").filter(has_text="Roll dice").count()
     guest.locator("#roomButton").click()
@@ -295,6 +306,7 @@ def exercise(browser, url):
     expect(host.locator(".seat.mine")).to_have_count(4)
     expect(host.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
     assert host.evaluate("s.turn === 2 && s.a === 1")
+    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + [cue, "turnEnd"]
     assert guest.evaluate("localStorage.getItem(saveKey)") == local
     host.locator("#roomButton").click()
     leave(host)
@@ -305,9 +317,23 @@ def exercise(browser, url):
     join()
     leave(guest)
     expect(host.locator("#lobby .member")).to_have_count(1)
+    host.evaluate("heardCues.length = 0")
     host.locator("#startRoom").click()
     expect(host.locator(".seat.mine")).to_have_count(4)
+    assert host.evaluate("heardCues") == []
     host.keyboard.press("Escape")
+    host.locator(".spread .back:enabled").first.click()
+    host.get_by_role("button", name="Roll dice", exact=True).click()
+    host.wait_for_function("s.rolled")
+    if host.evaluate("s.phase === 'oppression'"):
+        host.get_by_role("button", name="Reroll Light", exact=True).click()
+        host.wait_for_function("s.phase === 'after'")
+    play_opening_result(host)
+    if host.evaluate("s.phase === 'discover'"):
+        host.get_by_role("button", name="Leave here", exact=True).click()
+    host.get_by_role("button", name="End turn →", exact=True).click()
+    host.wait_for_function("s.turn === 2")
+    assert host.evaluate("heardCues.filter(cue => cue.startsWith('turn'))") == ["turnPass"]
     host.locator("#roomButton").click()
     leave(host)
     guest.locator("#localPlay").click()

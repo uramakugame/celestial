@@ -462,7 +462,11 @@ function changeState(fn, castIndex = null, appliedAction = false) {
   if (historyStack.length > 70) historyStack.shift();
   fn();
   if (lesson) tutorialChanged();
-  if (appliedAction && !lesson?.retry) journeyAudio.play(journeyCues(JSON.parse(before), s, castIndex));
+  if (appliedAction && !lesson?.retry) {
+    const previous = JSON.parse(before);
+    const handoff = turnCues(previous, s);
+    journeyAudio.play(handoff.length ? handoff : journeyCues(previous, s, castIndex));
+  }
   render(castIndex);
   focusDecision();
   if (turn === s.turn && player === s.a && from !== here() &&
@@ -1167,7 +1171,7 @@ function render(castIndex = null, selection = null) {
   table.querySelector('footer button').hidden = !!(online || lesson);
   tableNavigation();
   $('saved').textContent = saveGame();
-  journeyAudio.setJourney(!mainTable.hidden && s.phase !== 'end');
+  journeyAudio.setJourney(mainTable.hidden ? null : scoreFor(s));
   if (lesson) tutorialPaint();
   centerPaths();
 }

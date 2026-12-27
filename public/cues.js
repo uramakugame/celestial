@@ -1,3 +1,27 @@
+// Pass null for local control. A decision about a gift or rescue temporarily
+// changes who can act, but only a new traveler's turn changes these sounds.
+function turnCues(before, after, controlledSeats = null) {
+  if (!after) return [];
+  const owns = seat => controlledSeats === null || controlledSeats.includes(seat);
+  // Recompute ownership after a takeover. The tutorial and quick local
+  // table have no player list and use the quieter one-person handoff.
+  const solo = controlledSeats === null
+    ? (after.localPlayers?.length ?? 1) === 1
+    : controlledSeats.length === after.p.length;
+  if (!before) {
+    return !solo && after.turn === 1 && after.phase === 'spread' && !after.rolled && owns(after.a)
+      ? ['turnStart'] : [];
+  }
+  if (before.phase !== 'done' || after.phase !== 'before' || after.turn <= before.turn) return [];
+  // Only the tutorial skips intervening turns to reach the final climb.
+  if (controlledSeats !== null && after.turn !== before.turn + 1) return [];
+  if (solo) return ['turnPass'];
+  const cues = [];
+  if (owns(before.a)) cues.push('turnEnd');
+  if (owns(after.a)) cues.push('turnStart');
+  return cues.length ? cues : ['turnPass'];
+}
+
 // One applied action, whether played here or confirmed by the room. A pending
 // offer, an Observatory preview or a canceled move hasn't changed the board.
 function journeyCues(before, after, castIndex = null) {
@@ -39,4 +63,19 @@ function journeyCues(before, after, castIndex = null) {
   if (old == null) return ['leave'];
   if (next == null) return ['take'];
   return ['swap'];
+}
+
+// Every traveler can change the music, even while someone else is rolling.
+// Each side uses its own midpoint because Awakening is asymmetric.
+function scoreFor(game) {
+  if (game.phase === 'end')
+    return game.p[game.a].x > 0 ? 'enlightenment' : 'abyss';
+  const positions = game.p.map(p => p.x);
+  const light = Math.max(...positions), dark = -Math.min(...positions);
+  const summit = lightLimit(game), precipice = darkLimit(game);
+  if (dark >= precipice) return 'precipice';
+  const deep = dark * 2 >= precipice;
+  if (light >= summit) return deep ? 'tension' : 'summit';
+  if (deep) return 'dark';
+  return light * 2 >= summit ? 'light' : 'journey';
 }

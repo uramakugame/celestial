@@ -44,6 +44,20 @@ Use the speaker on the home screen or at the table to adjust **Music** and **Eff
 
 Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 
+Listen for a wood tap when you finish a turn, a bell when your next traveler begins, and a soft brush when the turn passes between other players. Solo play and the tutorial use only the soft brush between turns. The local table follows the solo setting until you choose multiple players in setup.
+
+The music follows the entire group. Each side reaches its midpoint at III on a five-space side or V on a nine-space side. The first matching row determines the theme.
+
+| Board | Music |
+| --- | --- |
+| The journey is over | Enlightenment or the Abyss, continuing through the result and log |
+| Someone is at the Precipice | Precipice |
+| Someone is at the Summit and someone else has reached the Dark midpoint or gone deeper | Summit and Dark together |
+| Someone is at the Summit | Summit |
+| Anyone is at or beyond the Dark midpoint | Dark |
+| Anyone is at or beyond the Light midpoint | Light |
+| Everyone is near Origin | Original journey theme |
+
 See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
 
 ## Run locally

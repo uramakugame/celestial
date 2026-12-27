@@ -37,7 +37,7 @@ function showTable() {
 }
 function showHome(message = '') {
   if (online || lesson) return;
-  journeyAudio.setJourney(false);
+  journeyAudio.setJourney(null);
   closeDialog();
   mainTable.hidden = true;
   $('foyer').hidden = $('home').hidden = false;
@@ -204,7 +204,7 @@ function receiveRoom(next) {
   const old = online;
   online = next;
   if (!next.match) {
-    journeyAudio.setJourney(false);
+    journeyAudio.setJourney(null);
     if (old?.match) {
       closeDialog();
       m.replaceChildren();
@@ -233,8 +233,11 @@ function receiveRoom(next) {
   const takeover = old && old.players.length !== next.players.length;
   // Watch and POST may deliver the same action. Only play new consecutive
   // revisions, never an old cast on reconnect or a partial catch-up.
-  if (prev && !takeover && next.revision === old.revision + 1)
-    journeyAudio.play(journeyCues(prev, s, next.match.castIndex));
+  if (old && !takeover && (!prev || next.revision === old.revision + 1)) {
+    const seats = next.seats.flatMap((id, i) => id === next.you ? [i] : []);
+    const handoff = turnCues(prev, s, seats);
+    journeyAudio.play(handoff.length ? handoff : journeyCues(prev, s, next.match.castIndex));
+  }
   render(takeover || !prev ? null : next.match.castIndex);
   if (wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.

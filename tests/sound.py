@@ -1,4 +1,4 @@
-"""Check sound settings and actual Web Audio playback on the tutorial table."""
+"""Check sound settings, Web Audio playback and board-driven music."""
 import os
 import sys
 
@@ -76,6 +76,76 @@ def exercise(page, url):
     assert not errors, errors
 
 
+def adaptive_music(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(15000)
+    page.goto(url)
+    page.evaluate("""() => {
+        const setJourney = journeyAudio.setJourney;
+        const start = AudioBufferSourceNode.prototype.start;
+        window.score = { starts: [], playing: new Set() };
+        journeyAudio.setJourney = name => {
+            score.requested = name;
+            return setJourney(name);
+        };
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            start.apply(this, args);
+            if (!this.loop) return;
+            score.starts.push(score.requested);
+            score.playing.add(this);
+            this.addEventListener('ended', () => score.playing.delete(this));
+        };
+    }""")
+    expected = []
+
+    def check(track):
+        expected.append(track)
+        page.wait_for_function("count => score.starts.length >= count", arg=len(expected))
+        assert page.evaluate("score.starts") == expected
+
+    page.locator("#localPlay").click()
+    check("journey")
+    # Lead with two companions while the active traveler stays at Origin.
+    page.evaluate("""() => {
+        for (let i = 1; i <= 5; i++) {
+            s.slot[i] = s.slot[-i];
+            delete s.slot[-i];
+        }
+        begin();
+    }""")
+    for light, dark, track in [(3, 0, "light"), (3, -3, "dark"), (5, -3, "tension"),
+                               (5, -5, "precipice"), (5, 0, "summit")]:
+        page.evaluate("""([light, dark]) => {
+            arrive(s.p[1], light);
+            arrive(s.p[2], dark);
+            render();
+            render();
+        }""", [light, dark])
+        check(track)
+
+    for side, track in [("Light", "enlightenment"), ("Dark", "abyss")]:
+        page.evaluate("""light => {
+            delete s.end;
+            s.a = light ? 1 : 2;
+            arrive(me(), light ? 5 : -5);
+            begin();
+            roll(light ? [6, 1] : [1, 6]);
+            render();
+        }""", side == "Light")
+        if side == "Dark":
+            check("precipice")
+        page.get_by_role("button", name="Confirm " + side, exact=True).click()
+        check(track)
+        page.wait_for_function("score.playing.size === 1")
+        assert page.evaluate("s.phase === 'end' && document.getElementById('soundNotice').hidden")
+
+    page.locator("#goHome").click()
+    page.wait_for_function("score.playing.size === 0")
+    assert page.evaluate("score.starts") == expected
+    assert not errors, errors
+
+
 def without_audio(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -99,6 +169,7 @@ if __name__ == "__main__":
             page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
             exercise(page, url)
             page.close()
+        adaptive_music(browser.new_page(reduced_motion="reduce"), url)
         without_audio(browser.new_page(reduced_motion="reduce"), url)
         browser.close()
     print("Sound checks passed")

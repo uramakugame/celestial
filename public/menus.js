@@ -348,6 +348,7 @@ function newJourney() {
   s.localPlayers = names;
   s.localExtra = extra;
   render();
+  journeyAudio.play(turnCues(null, s));
   focusDecision();
   if (!practice) showOpening();
 }
