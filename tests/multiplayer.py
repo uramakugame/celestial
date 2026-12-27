@@ -7,6 +7,19 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
+def resolve_opening_roll(host, guest):
+    # Random opening skies can require the active player to reroll a Light six.
+    for tab in (host, guest):
+        tab.wait_for_function("s.rolled && ['oppression', 'after'].includes(s.phase)")
+    if host.evaluate("s.phase === 'oppression'"):
+        assert host.evaluate("s.dice[0] === 6 && active(Sky.Oppression)")
+        assert guest.evaluate("s.phase === 'oppression'")
+        expect(guest.locator(".stage button:enabled")).to_have_count(0)
+        host.get_by_role("button", name="Reroll Light", exact=True).click()
+    for tab in (host, guest):
+        tab.wait_for_function("s.phase === 'after' && s.dice.length === 2")
+
+
 def delayed_actions(browser, url):
     """The room stream can update both tabs before the active tab gets its reply."""
     context = browser.new_context()
@@ -53,8 +66,8 @@ def delayed_actions(browser, url):
     assert host.evaluate("sent.join() === 'reveal,roll' && !s.rolled")
     expect(host.locator("#networkMessage")).to_be_hidden()
     host.evaluate("releaseRoll()")
+    resolve_opening_roll(host, guest)
     for tab in (host, guest):
-        tab.wait_for_function("s.rolled && s.phase === 'after'")
         expect(tab.locator(".stage[aria-busy], .submitted")).to_have_count(0)
     assert host.evaluate("s") == guest.evaluate("s")
     context.close()
@@ -213,7 +226,7 @@ def exercise(browser, url):
         synchronized()
         assert guest.evaluate("s.p") == before
     host.get_by_role("button", name="Roll dice", exact=True).click()
-    host.wait_for_function("s.rolled && s.dice.length === 2 && s.phase === 'after'")
+    resolve_opening_roll(host, guest)
     synchronized()
 
     # A fresh table always has a Guide at every Dark landing. Head that way

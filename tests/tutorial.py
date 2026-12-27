@@ -36,7 +36,7 @@ def exercise(page):
         click("Reveal Celestial 6")
         check("active(Sky.Communion) && !document.querySelector('#opening').open")
         step("Roll dice")
-        check("s.dice.join()==='2,5' && !canGiveNow() && canUse(Guide.Seer)")
+        check("s.dice.join()==='2,5' && canGiveNow() && canUse(Guide.Seer)")
         step("Seer")
         check("s.dice.join()==='5,2' && !canUse(Guide.Seer)")
         assert page.locator(".tile.lessonTarget").count() == 2
@@ -70,7 +70,7 @@ def exercise(page):
         check("s.a===3 && hand().length===2 && canUse(Guide.Shepherd)")
         step("Roll dice")
         check("s.dice.join()==='2,3' && scores().join()==='3,3' && result()==='Balance' && !pickingSky()")
-        check("!canUse(Guide.Shepherd)")
+        check("canUse(Guide.Shepherd) && document.querySelector('.seat.active .gCard.use').disabled")
         step("Stay here")
         check("s.phase==='done' && here()===0 && s.revealed.length===1 && canUse(Guide.Shepherd)")
         if light:

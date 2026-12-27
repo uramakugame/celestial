@@ -41,7 +41,7 @@ Give each place a spiritual practice the player can experience through the rule.
 | The Observatory | Attention | Two stars shine through a gap in the dome. A brass instrument points toward one. | While someone stands here, every traveler can look at two hidden Celestials and awaken one. |
 | Glass Ridge | Mindfulness | A single line of careful footprints crosses the ice. One print trails into a long slide. | A Dark win carries you an extra step. |
 | The Fault Line | Discernment | A crack divides a stair down the middle. Each half looks equally inviting. | Balance counts as a Dark win. |
-| The Hermitage | Renunciation | An empty receiving bowl lies upside down by a small door. | You cannot accept gifts here. You may swap with the watching Guide. The Martyr can still watch over the Path. |
+| The Hidden Valley | Renunciation | Mist closes over the only pass into a sunlit valley. An empty bowl lies upside down beside the trail. | You cannot receive Guides here. You may swap with the watching Guide. The Martyr can still watch over the Path. |
 | Shrine of Vows | Devotion | One bright thread is freshly tied among a hundred faded ones. | The first faces you roll must stand. Even Celestials cannot change them. |
 | Sunless Court | Prayer | A hollow worn by knees faces a wall that catches no sunlight. | You continue without help from Light Celestials. |
 | Temple of Silence | Meditation | A bell hangs perfectly still, its cord coiled on the floor. | You cannot invoke a Guide, even through Transcendence. The Fool’s passive protection still works. |

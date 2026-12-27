@@ -23,7 +23,7 @@ const Path = Object.freeze({
   Observatory: 9,
   GlassRidge: 10,
   FaultLine: 11,
-  Hermitage: 12,
+  HiddenValley: 12,
   ShrineOfVows: 13,
   SunlessCourt: 14,
   TempleOfSilence: 15,
@@ -53,7 +53,7 @@ const guides = [
   ],
   [
     'Shepherd',
-    'When giving is allowed',
+    'On your turn',
     'Once per turn, send another Guide you carry to any player.',
   ],
   ['Martyr', 'On another turn', 'Take the place of another player’s offering on the Light Path.'],
@@ -79,8 +79,8 @@ const paths = [
   ['Glass Ridge', 'Add 1 required step to a Fall or Hard Fall.', 'Dark win'],
   ['The Fault Line', 'Equal totals from different faces count as a Dark win.', 'Balance'],
   [
-    'The Hermitage',
-    'You cannot receive gifts here. You may swap with the watching Guide.',
+    'The Hidden Valley',
+    'You cannot receive Guides here. You may swap with the watching Guide.',
     'While here',
   ],
   [
@@ -89,18 +89,18 @@ const paths = [
     'During the roll',
   ],
   ['Sunless Court', 'Ignore all Light Celestials this turn.', 'Throughout turn'],
-  ['Temple of Silence', 'You cannot invoke Guides this turn, even through Transcendence.', 'Throughout turn'],
+  ['Temple of Silence', 'You cannot invoke Guides here, even through Transcendence.', 'While here'],
 ];
 const pathName = (k) => paths[k][0];
 const skies = [
   ['Radiance', 'On a Light win, you may add 1 step toward Light.'],
   ['Harmony', 'On Balance, you may change the sky as on a pair of 2–6. Keep any Path win.'],
-  ['Benevolence', 'If you carry a Guide, you may ignore your Light Path before rolling.'],
+  ['Benevolence', 'Before rolling, you may ignore your Light Path.'],
   ['Providence', 'You may reroll a Light 1 once.'],
   ['Undertow', 'Add 1 required step to a Fall or Hard Fall.'],
   ['Eclipse', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
   ['Isolation', 'Players cannot give Guides to each other or offer the Martyr.'],
-  ['Oppression', 'Reroll a Light 6 once.'],
+  ['Oppression', 'If your initial Light die shows 6, you must reroll it once.'],
   ['Duality', 'Rerolls and flips affect both dice. The Alchemist can flip doubles.'],
   ['Reversal', 'The lower total wins. Pairs and Balance resolve as usual.'],
   [

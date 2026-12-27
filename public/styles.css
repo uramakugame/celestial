@@ -303,9 +303,10 @@ nav button:last-child {
 .tile.here {
   border-color: var(--active);
 }
-.tile:hover {
+.tile:enabled:hover {
   transform: translateY(-2px);
 }
+.tile.architect-option,
 .tile.reachable,
 .tile.pending {
   border-color: var(--action);
@@ -316,12 +317,19 @@ nav button:last-child {
 .choosing .tile:not(.here, .reachable):not(:hover) .art {
   opacity: 0.62;
 }
-.tile.reachable:enabled:hover,
-.tile.reachable:focus-visible {
+.tile:is(.reachable, .architect-option):enabled:hover,
+.tile:is(.reachable, .architect-option):focus-visible {
   border-color: white;
   box-shadow:
     0 0 0 2px var(--action),
     0 0 1.3em #65dcc17a;
+}
+.tile.architect-first {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold), 0 0 1em #ffda9655;
+}
+.tile.architect-first .distance {
+  background: var(--gold);
 }
 .tile.reachable .position {
   left: 0.75em;

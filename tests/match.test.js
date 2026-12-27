@@ -25,6 +25,29 @@ function deny(match, ...args) {
   assert.throws(() => command(match, ...args));
   assert.deepEqual(match.view(), previous);
 }
+test('Only the active traveler can confirm Oppression online and the server chooses the faces', () => {
+  for (const duality of [false, true]) {
+    const g = fixture({ phase: 'oppression', rolled: true, dice: [6, 6], sky: 7,
+      revealed: duality ? [8, 7] : [7] });
+    const match = createMatch(names, g);
+    assert.equal(match.view().decision, 0);
+    deny(match, [1], 'rerollOppression');
+    deny(match, [0], 'rerollOppression', 3);
+    deny(match, [0], 'change', 2, duality ? 2 : 0);
+    deny(match, [0], 'give', 1, 2, false);
+    deny(match, [0], 'reveal', 1);
+    deny(match, [0], 'settleTie');
+    deny(match, [0], 'roll');
+    const { game, decision, castIndex } = command(match, [0], 'rerollOppression');
+    assert.equal(decision, 0);
+    assert.equal(game.phase, 'after');
+    assert.equal(castIndex, duality ? 2 : 0);
+    assert.equal(game.rollNotes.length, 1);
+    assert.ok(game.dice.every(n => Number.isInteger(n) && n >= 1 && n <= 6));
+    if (!duality) assert.equal(game.dice[1], 6);
+    deny(match, [0], 'rerollOppression');
+  }
+});
 test('A Guide passes between people only with consent, including a Shepherd gift', () => {
   const game = fixture();
   game.p[2].x = -1;
@@ -46,6 +69,57 @@ test('A Guide passes between people only with consent, including a Shepherd gift
   assert.deepEqual(accepted.game.p.map(p => p.h), [[4],[3],[2],[5]]);
   assert.equal(accepted.decision, 0);
   deny(match, [2], 'respond', true);
+});
+test('Mid-roll gifts wait for consent before changing the result of an Attuned Willow roll', () => {
+  for (const shepherd of [false, true]) {
+    const g = fixture({origin:-1, phase:'after', rolled:true, dice:[4,6]});
+    g.map[-1] = 7; // The Weeping Willow
+    g.seen[-1] = g.known[-1] = true;
+    g.p[0].x = -1;
+    g.p[0].h.push(g.p[2].h.pop());
+    if (!shepherd) g.p[1].x = -1;
+    const match = createMatch(names, g);
+    deny(match, [0], 'move', -3); // Attuned + Willow produces Balance.
+    deny(match, [1], 'give', 0, 3, false);
+    const pending = command(match, [0], 'give', 1, 2, shepherd);
+    assert.equal(pending.decision, 1);
+    assert.deepEqual(pending.game.p, g.p);
+    deny(match, [0], 'settleTie');
+    deny(match, [1], 'change', 2, 0);
+    const declined = command(match, [1], 'respond', false);
+    assert.deepEqual(declined.game.p, g.p);
+    assert.equal(declined.game.phase, 'after');
+    command(match, [0], 'give', 1, 2, shepherd);
+    const accepted = command(match, [1], 'respond', true);
+    assert.equal(accepted.decision, 0);
+    assert.equal(accepted.game.phase, 'after');
+    assert.deepEqual(accepted.game.dice, [4,6]);
+    assert.deepEqual(accepted.game.p.map(p => p.h), [[4],[3,2],[],[5]]);
+    deny(match, [0], 'settleTie');
+    deny(match, [0], 'change', 2, 0);
+    const landing = command(match, [0], 'move', -3).game;
+    assert.equal(landing.landingFall, 'Hard Fall');
+    assert.equal(landing.p[0].x, -3);
+  }
+});
+test('The Shepherd can request a distant gift from Origin immediately after leaving the Temple', () => {
+  const g = fixture({ origin: 1, phase: 'after', rolled: true, dice: [2, 5] });
+  g.map[1] = 15; // Temple of Silence
+  g.seen[1] = true;
+  g.p[0].x = g.p[1].x = 1;
+  g.p[0].h.push(g.p[2].h.pop()); // Weaver and Shepherd
+  g.slot[1] = g.p[3].h.pop();
+  const match = createMatch(names, g);
+  deny(match, [0], 'give', 1, 2, true);
+  const landed = command(match, [0], 'move', 0);
+  assert.equal(landed.game.phase, 'done');
+  deny(match, [0], 'give', 1, 2, false);
+  const request = command(match, [0], 'give', 1, 2, true);
+  assert.equal(request.decision, 1);
+  const accepted = command(match, [1], 'respond', true);
+  assert.deepEqual(accepted.game.p[1].h, [3, 2]);
+  assert.deepEqual(accepted.game.usedGuides, [4]);
+  assert.equal(accepted.decision, 0);
 });
 test('The Martyr’s controller decides, including a single person leading both travelers', () => {
   for (const together of [true, false]) {
@@ -413,6 +487,7 @@ test('Online Observatory shows only two candidates and only the chosen one stays
     deny(match,[0],'reveal',2);
     deny(match,[0],'quiet',11);
     deny(match,[0],'change',2,0);
+    deny(match,[0],'give',2,2,false);
     deny(match,[1],'reveal',9);
     const second = command(match,[0],'reveal',9);
     assert.equal(second.game.phase,'spread');

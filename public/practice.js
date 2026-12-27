@@ -50,7 +50,7 @@ function lab() {
           'Meet on Light I',
           'Undertow + Duality · fall',
           'Summit · Transcendence',
-          'Shepherd · one gift',
+          'Shepherd · send once',
           'Fool + Reversal',
           'Seer · catch a fall',
           'Duality · optional rerolls',
@@ -66,7 +66,7 @@ function lab() {
           'Light 6 · extra step',
           'Return across a gap',
           'Temple of Silence + Transcendence',
-          'The Hermitage · Martyr',
+          pathName(Path.HiddenValley) + ' · Martyr',
           'The Observatory · Mercy’s Well',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
@@ -367,7 +367,7 @@ function preset(i) {
       overrideSky(Sky.Transcendence);
     }
     if (i === 38) {
-      s.map[1] = Path.Hermitage;
+      s.map[1] = Path.HiddenValley;
       giveTo(0, Guide.Weaver);
       giveTo(1, Guide.Martyr, Guide.Shepherd);
       s.p[1].x = -1;

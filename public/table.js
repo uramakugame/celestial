@@ -201,9 +201,25 @@ function token(i) {
     '</span>'
   );
 }
+// Only the completed swap is a game action. The first pick stays on this tab.
+let architectPick = null;
+function chooseArchitectPaths(first = null) {
+  if (!mayPlay() || !canUse(Guide.Architect)) return;
+  const pairs = swaps().filter((pair) => first === null || pair.includes(first));
+  const targets = new Set(pairs.flat());
+  targets.delete(first);
+  if (!targets.size) return;
+  render(null, { first, targets });
+  const focus = first ?? [...targets].sort((a, b) => Math.abs(a - here()) - Math.abs(b - here()))[0];
+  document.querySelector('.tile[data-x="' + focus + '"]').focus();
+}
+function cancelArchitect() {
+  render();
+  focusDecision();
+}
 // Each highlighted destination resolves to one move or fall.
 function pathChoices() {
-  if (!mayPlay()) return [];
+  if (architectPick || !mayPlay()) return [];
   const all = routes(),
     open = all.filter((r) => !r.block),
     reason = stayReason(all);
@@ -231,6 +247,13 @@ function routeDescription(r) {
     .join(' · ');
 }
 function selectPath(x) {
+  if (architectPick) {
+    const { first, targets } = architectPick;
+    if (x === first) return chooseArchitectPaths();
+    if (!targets.has(x)) return;
+    if (first === null) return chooseArchitectPaths(x);
+    return play('swap', Math.min(first, x), Math.max(first, x));
+  }
   const route = pathChoices().find((r) => r.x === x);
   if (!route) return inspect(x);
   if (route.stay) play('stay');
@@ -250,7 +273,7 @@ function tile(x, options) {
         ? 'The Summit'
         : 'The Precipice';
   // Give longer names natural line breaks on the longer journeys.
-  const caption = n.replace(/(Cross|Hermi|Preci|Ram|Hallow|Obser)/, '$1<wbr>');
+  const caption = n.replace(/(Cross|Preci|Ram|Hallow|Obser)/, '$1<wbr>');
   const key = darkLimit() + '/' + x + '/' + (found ? at(x) : 'hidden');
   // Keep the scenery as one cached image per Path. Highlighting a move or
   // changing a token should not rebuild dozens of SVG elements on every tab.
@@ -278,11 +301,18 @@ function tile(x, options) {
           ? '✧'
           : watcher;
   const info = (isPath(x) && found ? n + ' · ' : '') + status;
-  const label = (route ? routeDescription(route) : 'Inspect ' + loc(x)) + ' · ' + info;
+  const first = architectPick?.first === x;
+  const target = architectPick?.targets.has(x);
+  const action = first ? 'Deselect ' + loc(x)
+    : target ? (architectPick.first === null ? 'Select ' : 'Swap with ') + loc(x)
+    : route ? routeDescription(route) : 'Inspect ' + loc(x);
+  const label = action + ' · ' + info;
   const classes = [
     'tile',
     !x ? 'zero' : x > 0 ? 'light' : 'dark',
     x === here() && 'here',
+    target && 'architect-option',
+    first && 'architect-first',
     route && 'reachable',
     route?.w && 'wanderer',
     (s.phase === 'offer' || s.phase === 'catch') && s.to === x && 'pending',
@@ -297,11 +327,13 @@ function tile(x, options) {
         : (route.w ? '✦ ' : '') +
           (x < here() ? (result() === 'Dark' ? '↙ ' : '← ') + distance : distance + ' →'));
   return `<button class="${classes.filter(Boolean).join(' ')}" data-x="${x}" onclick="selectPath(${x})"
+    ${architectPick ? first ? 'aria-pressed="true"' : target ? 'aria-pressed="false"' : 'disabled' : ''}
     title="${label}" aria-label="${label}">
     <span class="scene"><img class="art" alt="" draggable="false" src="${landscape.get(key)}">
       <span class="position">${!x ? 0 : (x < 0 ? '−' : '+') + Math.abs(x)}</span>
       <span class="trail">${join(s.p.map((p, i) => (p.x === x ? token(i) : '')))}</span>
       ${route ? '<span class="distance">' + badge + '</span>' : ''}
+      ${first || target ? '<span class="distance">' + (first ? '✓' : '↔') + '</span>' : ''}
       <span class="caption ${found ? '' : 'hide'}"><span class="full">${caption}</span>
         <span class="short">${x === 0 ? n : (x > 0 ? '+' : '−') + Math.abs(x)}</span></span>
     </span>
@@ -312,7 +344,7 @@ function cube(i, castIndex) {
   let n = s.dice?.[i],
     color = i ? '#f2defe' : '#593613',
     spots = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const clickable = mayPlay() && diceActions().some((a) => a.index === i || a.index === BOTH_DICE);
+  const clickable = !architectPick && mayPlay() && diceActions().some((a) => a.index === i || a.index === BOTH_DICE);
   const bonus = n && s.phase === 'after' ? scores()[i] - n : 0;
   const tag = clickable ? 'button' : 'div';
   const attrs = clickable
@@ -468,7 +500,7 @@ function use(k, owner = s.a) {
   if (k === Guide.Alchemist || k === Guide.Weaver)
     choose('The ' + gname(k), guideEffect(k, owner), chooseDie(diceActions().filter((a) => a.source === k)));
   if (k === 4) share(true);
-  if (k === Guide.Architect) architectMenu();
+  if (k === Guide.Architect) chooseArchitectPaths();
   if (k === 7) {
     const paths = document.querySelectorAll('.tile.wanderer');
     paths[0]?.focus();
@@ -479,29 +511,6 @@ function use(k, owner = s.a) {
           330,
         );
   }
-}
-function architectMenu(first = null) {
-  const pairs = swaps();
-  const label = (x) => loc(x) + ' · ' + pathName(at(x));
-  // The longest board can have 56 legal pairs. Narrow the list by first Path.
-  if (pairs.length > 12 && first === null) {
-    const eligible = new Set(pairs.flat());
-    return choose(
-      'The Architect',
-      'Choose the first Path. Travelers and Guides stay in place.',
-      boardNums().filter((x) => eligible.has(x)).map((x) => [label(x), () => architectMenu(x)]),
-    );
-  }
-  const choices = pairs.filter((pair) => first === null || pair.includes(first)).map(([x, y]) => [
-    first === null ? label(x) + ' ↔ ' + label(y) : label(x === first ? y : x),
-    () => play('swap', x, y),
-  ]);
-  if (first !== null) choices.push(['Choose another first Path', () => architectMenu()]);
-  choose(
-    'The Architect',
-    first === null ? 'Positions and watching Guides stay in place.' : 'Exchange ' + label(first) + ' with…',
-    choices,
-  );
 }
 function dieLabel({ source, index }) {
   if (source === Guide.Alchemist && index === BOTH_DICE) {
@@ -534,7 +543,7 @@ function dieMenu(index) {
   );
 }
 function spreadRow() {
-  const pick = mayPlay() && pickingSky();
+  const pick = !architectPick && mayPlay() && pickingSky();
   const closing = pick && !lesson && canQuiet();
   const preview = s.preview ?? [];
   return (
@@ -575,10 +584,6 @@ function spreadRow() {
     '</section>'
   );
 }
-function giftStatus() {
-  if (canGiveNow()) return '';
-  return 'Finish resolving the roll before giving Guides.';
-}
 function skyStatus(k = s.sky) {
   if (k < 0 || s.phase === 'end') return '';
   if (protectedByFool()) return 'The Fool silences the sky.';
@@ -603,10 +608,11 @@ function skyStatus(k = s.sky) {
     if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
     return active(Sky.Duality) ? 'Ready · Reroll both with Duality' : 'Ready · Reroll Light';
   }
-  if (s.phase === 'after' && k === 7)
-    return s.rollNotes.some((t) => t.includes('Oppression'))
-      ? 'Automatic reroll applied.'
-      : 'No automatic reroll needed.';
+  if (k === Sky.Oppression) {
+    if (s.phase === 'oppression') return 'Required before any other action.';
+    if (s.phase === 'after' && s.rollNotes.some((t) => t.startsWith(skyname(k))))
+      return 'Reroll complete.';
+  }
   return '';
 }
 function pathStatus(x) {
@@ -627,6 +633,7 @@ function pathStatus(x) {
 }
 function guideReason(k, owner) {
   if (s.phase === 'end') return 'The journey is over.';
+  if (s.phase === 'oppression') return 'Resolve Oppression before using Guides.';
   if (online && !mayPlay() && canUse(k, owner))
     return esc(controllerName(online.match.decision)) + ' is deciding.';
   if (k === 6) return 'Always in effect while the Fool accompanies you.';
@@ -640,8 +647,8 @@ function guideReason(k, owner) {
   if (owner !== s.a) return 'Available only on ' + esc(who(owner)) + '’s turn.';
   if (usedGuide(k)) return gname(k) + ' already used this turn.';
   if (!canAct()) return 'Finish the current decision first.';
-  if (path() === Path.TempleOfSilence)
-    return 'The Temple of Silence blocks carried and watching Guides.';
+  if (locationBlocks(Path.TempleOfSilence))
+    return 'The Temple of Silence blocks carried and watching Guides while you’re here.';
   if (path() === Path.ShrineOfVows && [Guide.Seer, Guide.Weaver, Guide.Alchemist].includes(k))
     return 'The Shrine of Vows prevents rerolls and flips.';
   if (s.phase === 'after' && s.balanceWin && [Guide.Alchemist, Guide.Weaver, Guide.Seer].includes(k))
@@ -650,7 +657,7 @@ function guideReason(k, owner) {
     return 'The dice match. The Alchemist leaves them in balance.';
   if (k === Guide.Shepherd) {
     if (active(Sky.Isolation)) return 'Isolation prevents sharing.';
-    if (!canGiveNow()) return giftStatus();
+    if (!canGiveNow()) return 'Complete the move before giving Guides.';
     if (!hand().some((g) => g !== Guide.Shepherd)) return 'The Shepherd needs another Guide to send.';
     return 'No one else has room or permission to receive a Guide.';
   }
@@ -698,7 +705,7 @@ function beaconMenu() {
 function seat(p, i) {
   let active = i === s.a;
   return (
-    '<section class="seat panel i' +
+    '<section ' + (architectPick ? 'inert ' : '') + 'class="seat panel i' +
     i +
     (active ? ' active' : '') +
     (online && controls(i) ? ' mine' : '') +
@@ -719,7 +726,7 @@ function seat(p, i) {
     '">' +
     (join(
       p.h.map((k) => {
-        let usable = mayPlay() && canUse(k, i);
+        const usable = !architectPick && mayPlay() && canUse(k, i);
         return button(
           sigil(k) +
             '<div><div class="name">' +
@@ -783,7 +790,14 @@ function stage(castIndex, options) {
     note = '';
   const player = token(s.a) + '<b>' + esc(who()) + '</b> · ' + loc(here());
   const skyBeforeMove = harmonyReady() && result() !== 'Balance' && pickingSky();
-  if (pickingSky() && !skyBeforeMove) {
+  if (architectPick) {
+    const { first } = architectPick;
+    title = 'The Architect';
+    desc = first === null ? 'Select a revealed Path on the board.'
+      : 'Choose a Path to exchange with ' + pathName(at(first)) + '.';
+    main.push(button('Cancel', cancelArchitect));
+    note = 'Travelers and Guides stay in place.';
+  } else if (pickingSky() && !skyBeforeMove) {
     const harmony = harmonyReady();
     const full = s.revealed.length === s.spread.length;
     title = harmony ? 'Balance · Harmony' : 'Choose a Celestial';
@@ -821,6 +835,12 @@ function stage(castIndex, options) {
     if (s.turn === 1 && s.p.length === 2 && s.p.every((p) => p.h.length === 2))
       note = 'Both hands are full. Giving needs a free slot.';
     if (canIgnorePath()) extra.push(act('Ignore Path', 'ignorePath'));
+  } else if (phase === 'oppression') {
+    const both = oppressionAction().index === BOTH_DICE;
+    title = both ? 'Oppression + Duality' : 'Oppression';
+    desc = both ? 'Light shows 6. Both dice must be rerolled once.'
+      : 'Light shows 6. You must reroll the Light die once.';
+    main.push(act(both ? 'Reroll both dice' : 'Reroll Light', 'rerollOppression', 'primary'));
   } else if (phase === 'after') {
     const r = result();
     const [light, dark] = scores();
@@ -835,7 +855,7 @@ function stage(castIndex, options) {
       title = r === 'Quiet' ? 'Quiet Skies' : 'Matching dice';
       desc =
         r === 'Quiet'
-          ? 'Double ones · Shuffle all twelve face down.'
+          ? 'Double ones · Turn all Celestials face down in place.'
           : 'All twelve Celestials are revealed.';
       main.push(act(r === 'Quiet' ? 'Clear the sky' : 'Stay here', 'settleTie', 'primary'));
     } else if (s.test) {
@@ -927,14 +947,16 @@ function stage(castIndex, options) {
     main.push(button('Journey log', historyView));
   }
 
-  if (beaconTargets().length) extra.push(button(pathName(Path.BeaconHill), beaconMenu));
-  if (transfers().length) extra.push(button('Give Guide', () => share()));
-  if (canPickUp()) extra.push(act('Take ' + gname(s.slot[here()]), 'pickUp'));
-  if (canReplaceWatcher()) extra.push(button('Swap with ' + gname(s.slot[here()]), watcherMenu));
-  if (canLeave()) extra.push(button('Leave Guide', leavePrompt));
-  if (active(Sky.Transcendence) && slot(here()) && canUse(s.slot[here()])) {
-    const k = s.slot[here()];
-    extra.push(button('Use ' + gname(k), () => use(k)));
+  if (!architectPick) {
+    if (beaconTargets().length) extra.push(button(pathName(Path.BeaconHill), beaconMenu));
+    if (transfers().length) extra.push(button('Give Guide', () => share()));
+    if (canPickUp()) extra.push(act('Take ' + gname(s.slot[here()]), 'pickUp'));
+    if (canReplaceWatcher()) extra.push(button('Swap with ' + gname(s.slot[here()]), watcherMenu));
+    if (canLeave()) extra.push(button('Leave Guide', leavePrompt));
+    if (active(Sky.Transcendence) && slot(here()) && canUse(s.slot[here()])) {
+      const k = s.slot[here()];
+      extra.push(button('Use ' + gname(k), () => use(k)));
+    }
   }
   if (online && phase !== 'end' && !mayPlay()) {
     const request = online.match.prompt;
@@ -953,6 +975,8 @@ function stage(castIndex, options) {
         act('Decline', 'respond', '', false));
     } else {
       if (pickingSky()) title = 'Choosing a Celestial';
+      else if (phase === 'oppression') desc = 'Light shows 6. ' + esc(who()) +
+        ' must reroll ' + (oppressionAction().index === BOTH_DICE ? 'both dice.' : 'the Light die.');
       else if (phase === 'before') title = s.test ? testName() : 'Preparing to roll';
       else if (phase === 'after' && !s.test) title = 'Resolving the roll';
       else if (phase === 'catch') title = 'Guardian’s choice';
@@ -965,7 +989,7 @@ function stage(castIndex, options) {
       note = 'Waiting for ' + esc(controllerName(deciding));
     }
   }
-  const rolls = phase === 'after' || castIndex !== null ? s.rollNotes : [];
+  const rolls = !architectPick && (phase === 'after' || castIndex !== null) ? s.rollNotes : [];
   return `<small class="turn">${player}</small>
     <h2 tabindex="-1">${title}</h2>
     <div class="dice ${castIndex === BOTH_DICE ? 'cast' : ''}">
@@ -980,7 +1004,7 @@ function stage(castIndex, options) {
 
 function band() {
   const ready = providenceReady(),
-    k = ready ? 3 : s.sky;
+    k = s.phase === 'oppression' ? Sky.Oppression : ready ? Sky.Providence : s.sky;
   const status = skyStatus(k);
   const tone = { Clear: '#b8c6de', Light: '#f6d498', Dark: '#d5b4ff', Neutral: '#9fe4df' }[alignment(k)];
   const count = s.revealed.filter(active).length;
@@ -1025,7 +1049,7 @@ function travel(from, player = s.a) {
 }
 function centerPaths() {
   const board = document.querySelector('.board');
-  if (!board || board.clientWidth >= board.scrollWidth) return;
+  if (!board || architectPick || board.clientWidth >= board.scrollWidth) return;
   const targets = board.querySelectorAll('.here,.reachable,.pending');
   if (!targets.length) return;
   const left = targets[0].parentElement.offsetLeft;
@@ -1053,7 +1077,7 @@ function focusDecision() {
   // Don't let a repeated Enter press make an offering, accept a loss or restart.
   const confirm =
     online?.match?.prompt ||
-    ['offer', 'catch', 'discover', 'end'].includes(s.phase) ||
+    ['oppression', 'offer', 'catch', 'discover', 'end'].includes(s.phase) ||
     (s.phase === 'after' && s.test && !pickingSky());
   // Retracing may reach all the way to the Precipice. Keep initial keyboard
   // focus near the traveler even when the leftmost destination is offscreen.
@@ -1071,7 +1095,7 @@ function focusDecision() {
 }
 function moveFocus(e) {
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-  const destinations = [...document.querySelectorAll('.tile.reachable')];
+  const destinations = [...document.querySelectorAll('.tile.reachable, .tile.architect-option, .tile.architect-first')];
   const i = destinations.indexOf(e.target);
   if (i < 0) return;
   e.preventDefault();
@@ -1085,7 +1109,8 @@ function paint(node, html) {
     node._html = html;
   }
 }
-function render(castIndex = null) {
+function render(castIndex = null, selection = null) {
+  architectPick = selection;
   actions = [];
   document.documentElement.style.setProperty('--active', colors[s.a]);
   const table = $('table'),
@@ -1098,13 +1123,19 @@ function render(castIndex = null) {
       '<div class="board" role="group" aria-label="Journey Paths"></div>' +
       '<div class="band"></div><div class="table"><section class="stage panel" aria-live="polite" aria-atomic="true"></section></div><footer class="between"></footer>';
     table.querySelector('.board').addEventListener('keydown', moveFocus);
+    table.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && architectPick) cancelArchitect();
+    });
   }
   paint(table.querySelector('.skyRow'), spreadRow());
+  table.querySelector('.skyRow').inert = !!architectPick;
   paint(
     table.querySelector('.route'),
     `<div class="side violet">☾ &nbsp;Dark</div>
-    <div class="progress">${join(lights.map((x) => '<i class="pip ' + (slot(x) ? 'filled' : '') + '"></i>'))}
-    <small>${lights.filter(slot).length} / ${lights.length} Light locations guided</small></div>
+    ${architectPick
+      ? '<small class="aqua">' + (architectPick.first === null ? 'Select first Path' : 'Swap ' + loc(architectPick.first) + ' with…') + '</small>'
+      : '<div class="progress">' + join(lights.map((x) => '<i class="pip ' + (slot(x) ? 'filled' : '') + '"></i>')) +
+        '<small>' + lights.filter(slot).length + ' / ' + lights.length + ' Light locations guided</small></div>'}
     <div class="side gold">Light &nbsp;☀</div>`,
   );
   const board = table.querySelector('.board');
@@ -1121,6 +1152,7 @@ function render(castIndex = null) {
   board.classList.toggle('choosing', !!options.length);
   positions.forEach((x, i) => paint(board.children[i], tile(x, options)));
   paint(table.querySelector('.band'), band());
+  table.querySelector('.band .sky').inert = !!architectPick;
   const players = table.querySelector('.table');
   players.className = 'table n' + s.p.length;
   const turnPanel = players.firstElementChild;

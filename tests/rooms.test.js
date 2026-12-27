@@ -97,7 +97,9 @@ test('Only the assigned player can act and the server rejects duplicate or inval
   assert.equal(after.revision, revision + 2);
   assert.equal(after.match.castIndex, 2);
   assert.equal(after.match.game.turn, 1);
-  assert.equal(after.match.game.phase, 'after');
+  const { dice, revealed, p } = after.match.game;
+  const needsReroll = dice[0] === 6 && revealed.includes(7) && !p[0].h.includes(6);
+  assert.equal(after.match.game.phase, needsReroll ? 'oppression' : 'after');
   assert.equal(after.match.game.p[0].x, 0);
   assert.ok(after.match.game.dice.every((die) => die >= 1 && die <= 6));
 });

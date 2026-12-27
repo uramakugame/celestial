@@ -1,14 +1,20 @@
 # Celestial · Review follow-up
 
+## Design status
+
+The nine Guides and twelve Celestials are mechanically complete for this playtest. Benevolence now lets Lost travelers ignore their Light Path before rolling.
+
+Keep the sixteen Path effects for this playtest. Echo Cave, the Weeping Willow and Mercy’s Well each help travelers recover in Darkness. Watch for which one players seek out when Lost, Guided or Attuned.
+
 ## Neutral Celestials and Paths
 
 - In **Harmony + Communion · Balance**, keep the sky as it is, reveal a Celestial or quiet one in place. With **Stacked skies**, set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
 - With Harmony active, try Light 4 and Dark 5 while Attuned. The totals balance at 5 each. Change the sky and then move with a Light win at Mercy’s Well or follow the fall at the Fault Line. Matching 5s still change the sky without a move.
 - Leave a traveler at **the Observatory**. On another traveler’s pair, choose two face-down cards and awaken one. The other goes back face down. If Communion is active, try quieting a revealed card before looking instead.
-- In **Duality · double sixes**, flip both sixes with the Alchemist for Quiet Skies. In **Duality · optional rerolls**, each reroll affects both dice.
+- In **Duality · double sixes**, remember Duality’s position and flip both sixes with the Alchemist for Quiet Skies. On the next pair of 2–6, pick that spot to awaken Duality again. In **Duality · optional rerolls**, each reroll affects both dice.
 - In **The Weeping Willow · Lost**, both dice gain 1 on unequal faces. An Attuned traveler gains 2 on Light there. Pairs ignore bonuses.
 - At the Temple of Silence, neither carried Guides nor a Guide watching under Transcendence can be invoked. The Fool’s protection is passive and works in either place.
-- At the Hermitage, try a gift and a swap with the watcher. Incoming gifts are blocked, but you can swap. An ally can still offer the Martyr on your way in or out.
+- In the Hidden Valley, check that you cannot receive Guides, even through the Shepherd. You can still swap with the watching Guide. An ally can still offer the Martyr on your way in or out.
 
 ## 0.11.0 · Journeys, Balance and travel
 
@@ -16,12 +22,12 @@
 - Compare **Lost tie** with **Transcendence · Mercy’s Well**. A pair changes the sky for anyone. Equal totals with different faces create Balance. The two Path exceptions are Mercy’s Well and the Fault Line.
 - Try **Light 6 · extra step**, **Return across a gap** and **Temple of Return · shortcut**. Crossing a gap never fills it. Every ordinary Light Path must have a Guide before anyone can reach the Summit.
 - Use **Beacon Hill · rescue** to call a traveler from the Precipice. In a private lobby, the invited traveler accepts or declines.
-- Use **Shepherd · one gift**. Picking up a new companion leaves the Shepherd spent until next turn.
+- Use **Shepherd · send once**. Picking up a new companion leaves the Shepherd spent until next turn.
 
 ## 0.10.0 · Online play and learning
 
 - **Ownership** follows the traveler making a decision. Try offering another person's Martyr. The owner must decide, even on a companion's turn. A person controlling both travelers can decline in place.
-- **Reconnect** retains pending decisions. Refresh on the recipient's device during a gift. Leave the room and confirm that a remaining player controls the same traveler with the same hand.
+- **Reconnect** retains pending decisions. Refresh on the recipient's device before accepting a Guide. Leave the room and confirm that a remaining player controls the same traveler with the same hand.
 - **Shared information** includes all four hands. Undiscovered Paths, waiting Guide identities and face-down Celestials are concealed on the server. A stale or unauthorized action leaves the match unchanged.
 - **Local isolation** keeps online rooms, practice and tutorial moves out of the local save. The tutorial works in the single-file build too.
 - **Hosting limit** applies to active rooms. They live in one process and end when that process restarts. Durable recovery across deployments is a future improvement.
@@ -48,7 +54,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 | 08 · Keyboard | Focus follows the decision. Arrow keys step through available destinations. Enter selects. A sensitive choice receives focus on its heading first. | Try **Meet on Light I** using the keyboard. Escape closes the dialog. |
 | 09 · Resize | The board follows the active token and accounts for legal destinations on narrow screens. | Resize a four-player table with a move pending. |
 | 10 · Phones | Reference rows group each card’s name, timing and full effect vertically. On long moves, narrow tiles use positions with details under **i**. | Check all four tabs at 320 px. |
-| 11 · Names | A colored seat marker identifies each gift recipient. Duplicate names include seat numbers in prompts and the log. | Name two travelers Sam and give to the second one. |
+| 11 · Names | A colored seat marker identifies each recipient. Duplicate names include seat numbers in prompts and the log. | Name two travelers Sam and give to the second one. |
 | 12 · Guardian timing | The explanation describes another traveler’s fall even outside the owner’s turn. | Inspect the Guardian before moving in **Guardian · rescue**. |
 | 13 · Small windows | Guide timing has an 11 px minimum. Short windows reduce decoration. The separate movement list is gone. | Compare **Stack up to four steps** with a normal roll at 1001 × 600. |
 | 14 · Tabs | Selected tabs retain their foreground and background on hover. | Hover the selected tab and navigate with arrow keys. |
@@ -57,10 +63,11 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 
 ## Rule decisions
 
-- Give before rolling or after resolving the roll. Both falls, rescues and returns from either threshold allow gifts. Try **Meet on Light I** for a local gift and **Shepherd · one gift** for a distant one.
+- Give before rolling, during an open roll or after landing. Try **Shepherd · send once** mid-roll and check that losing Attuned updates the totals. You may still give Guides after a fall, rescue or return from a threshold.
+- In **Architect · swap**, select a highlighted Path. Only other revealed Paths on its side should remain available for exchange. Try Escape, then swap in either order. Check that the Guides stay in place.
 - **Fall** starts at one step. **Hard Fall** starts at two when Dark wins outright with a final 6 on the Dark die. Compare **Guardian · rescue** and **Guardian · Hard Fall**. Both allow an immediate pickup. Double sixes and threshold tests are exempt.
 - Use eligible abilities and manage local Guides before selecting the highlighted destination on either win. A Dark win still forces the distance. The Rampart, the Ledge and the Guardian retain their usual effects.
-- The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hermitage on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
+- The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hidden Valley on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
 - The Alchemist normally flips only the higher visible face. With Duality, flip both dice together, even on doubles. At a threshold, a pair can change the sky even while Lost.
 
 ## Implementation and limits

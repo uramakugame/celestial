@@ -13,6 +13,7 @@ const commands = Object.freeze({
   reveal: (index) => selectCelestial(index, false),
   quiet: (index) => selectCelestial(index, true),
   roll: () => roll(),
+  rerollOppression,
   beacon,
   ignorePath,
   change,
@@ -38,5 +39,6 @@ const commands = Object.freeze({
   nextTurn,
 });
 function castFor(name, args) {
+  if (name === 'rerollOppression') return oppressionAction().index;
   return name === 'roll' ? BOTH_DICE : name === 'change' ? args[1] : null;
 }

@@ -117,7 +117,8 @@ function begin(test = isThreshold(here())) {
   }
 }
 function resetSpread(k = -1) {
-  s.spread = mix(arr(12, (i) => i));
+  // Only fresh() deals the sky. A traveler can remember a card's position.
+  s.preview = [];
   s.revealed = k < 0 ? [] : [k];
   s.sky = k;
 }
@@ -181,18 +182,23 @@ function companions() {
   return active(Sky.Transcendence) && g != null ? [...hand(), g] : hand();
 }
 const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
-// Discovery has its own Take / Swap / Leave controls. Managing a local
-// Guide is still possible while resolving the dice, even when gifts are closed.
+// Discovery has its own Take / Swap / Leave controls.
 const canManageGuides = () => ['before', 'after', 'done'].includes(s.phase);
 const canAct = () => canManageGuides() || s.phase === 'discover';
 function canGiveNow() {
-  return ['before', 'discover', 'done'].includes(s.phase);
+  // Gifts can change the totals until a Harmony Path win has been committed.
+  return canAct() && !(s.phase === 'after' && s.balanceWin);
+}
+// The Temple of Silence and the Hidden Valley only restrict travelers standing there.
+// Benevolence covers the starting space, even if the traveler stays put.
+function locationBlocks(k, i = s.a) {
+  const x = s.p[i].x;
+  return at(x) === k && !protectedByFool(i) && !(i === s.a && x === s.origin && s.ignored);
 }
 function permit(k) {
   if (!companions().includes(k) || usedGuide(k)) return false;
-  const current = path();
-  return current !== Path.TempleOfSilence &&
-    !(current === Path.ShrineOfVows && [Guide.Seer, Guide.Alchemist, Guide.Weaver].includes(k));
+  return !locationBlocks(Path.TempleOfSilence) &&
+    !(path() === Path.ShrineOfVows && [Guide.Seer, Guide.Alchemist, Guide.Weaver].includes(k));
 }
 function usedGuide(k) {
   return (s.usedGuides ?? [s.used]).includes(k);
@@ -204,7 +210,7 @@ function spend(k) {
   log(who() + ' calls on the ' + gname(k) + '.');
 }
 function canIgnorePath() {
-  return s.phase === 'before' && path() >= 8 && active(Sky.Benevolence) && hand().length > 0;
+  return s.phase === 'before' && path() >= 8 && active(Sky.Benevolence);
 }
 function ignorePath() {
   if (!canIgnorePath()) return;
@@ -247,17 +253,6 @@ function applyDiceAction({ source, index, duality }, old, nextFace = die) {
   return faces;
 }
 
-// Playtest replacement faces are consumed in Light, then Dark order.
-function pair(dice) {
-  const [light, dark, ...rerolls] = dice ?? [die(), die()];
-  let faces = [light, dark];
-  function rerollSix(source) {
-    if (faces[0] !== 6) return;
-    faces = applyDiceAction(diceAction(source, 0), faces, () => rerolls.shift() ?? die());
-  }
-  if (path() !== Path.ShrineOfVows && active(Sky.Oppression)) rerollSix(skyname(Sky.Oppression));
-  return faces;
-}
 function recordRoll(t) {
   s.rollNotes.push(t);
   log(t);
@@ -271,9 +266,14 @@ function roll(forced = null) {
       !forced.every((v) => Number.isInteger(v) && v >= 1 && v <= 6))
   )
     return;
-  s.rolled = true;
   s.rollNotes = [];
-  keep(pair(forced));
+  keep(forced ? forced.slice(0, 2) : [die(), die()]);
+  // Only the opening faces trigger Oppression. Even a pair of sixes waits.
+  if (s.dice[0] === 6 && path() !== Path.ShrineOfVows && active(Sky.Oppression)) {
+    s.phase = 'oppression';
+    // Only scripted practice rolls supply future faces. Real dice wait for the click.
+    if (forced?.length > 2) s.practiceReroll = forced.slice(2, 4);
+  }
 }
 function keep(d) {
   s.rolled = true;
@@ -281,6 +281,15 @@ function keep(d) {
 
   s.phase = 'after';
   log(who() + ' rolled Light ' + d[0] + ' and Dark ' + d[1] + '.');
+}
+function oppressionAction() {
+  return diceAction(skyname(Sky.Oppression), 0);
+}
+function rerollOppression() {
+  if (s.phase !== 'oppression') return;
+  s.dice = applyDiceAction(oppressionAction(), s.dice, () => s.practiceReroll?.shift() ?? die());
+  delete s.practiceReroll;
+  s.phase = 'after';
 }
 
 // One list supplies the central controls, each die, Guide cards and the
@@ -411,7 +420,7 @@ function settleTie(useHarmony = false) {
     done('Balance. ' + who() + ' stays at ' + loc(here()) + '.');
   } else if (outcome === 'Quiet') {
     resetSpread();
-    done('Quiet Skies. All twelve Celestials are shuffled face down.');
+    done('Quiet Skies. All twelve Celestials are face down in their original positions.');
   } else if (outcome === 'Celestial' || useHarmony) {
     const full = s.revealed.length === s.spread.length && !canQuiet();
     if (useHarmony) {
@@ -581,11 +590,7 @@ function discover(i, leaving = null) {
   finishLanding(t);
 }
 function allowsReceiving(i) {
-  return (
-    at(s.p[i].x) !== Path.Hermitage ||
-    protectedByFool(i) ||
-    (i === s.a && here() === s.origin && s.ignored)
-  );
+  return !locationBlocks(Path.HiddenValley, i);
 }
 function recipient(i) {
   return s.p[i].h.length < 2 && allowsReceiving(i);

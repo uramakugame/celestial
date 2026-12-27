@@ -163,7 +163,7 @@ const lessonPlan = [
     },
     {
       title: 'Kai is now Lost',
-      text: 'Give before rolling or after resolving the roll. In between, you can still swap or use eligible Guides. Roll for Kai.',
+      text: 'You can also give a Guide while deciding a roll. Giving away your last Guide makes you Lost and adds 1 to Dark. Roll for Kai.',
       target: lessonPrimary, dice: [2, 5],
     },
     {
@@ -190,12 +190,12 @@ const lessonPlan = [
   [
     {
       title: 'Luz is Attuned',
-      text: 'Kai’s gift left Luz with two Guides. Roll the dice and watch how the extra point for Light changes the totals.',
+      text: 'Kai gave Luz the Wanderer. She now carries two Guides. Roll the dice and watch how the extra point for Light changes the totals.',
       target: lessonPrimary, dice: [2, 3],
     },
     {
       title: 'Balance keeps you here',
-      text: 'Light 2 plus 1 equals Dark 3. Different faces with equal totals create Balance. Harmony would let you change the sky. Choose Stay here.',
+      text: 'Light 2 plus 1 equals Dark 3. That’s Balance. Giving now would cost Luz her bonus and cause a Fall. Choose Stay here first.',
       target: lessonMain,
     },
     () => {
@@ -227,7 +227,7 @@ const lessonPlan = [
     },
     {
       title: 'Two Celestials now shine',
-      text: 'Radiance offers an extra step toward Light. Communion stays active too. Double ones would clear the entire sky. Skip ahead to the final climb.',
+      text: 'Radiance gives an extra step toward Light. Remember its position. Double ones turn every Celestial face down in place. Skip ahead to the final climb.',
       next: 'Skip to Light III', prepare: lessonFinalClimb,
     },
   ],

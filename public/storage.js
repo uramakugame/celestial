@@ -52,7 +52,7 @@ function decodeSave(raw) {
     ) ||
     !strings(state.rerolled) ||
     !strings(state.rollNotes ?? []) ||
-    !['spread', 'before', 'after', 'offer', 'catch', 'discover', 'done', 'end'].includes(phase)
+    !['spread', 'before', 'oppression', 'after', 'offer', 'catch', 'discover', 'done', 'end'].includes(phase)
   ) {
     throw Error('Incomplete save');
   }
@@ -72,6 +72,11 @@ function decodeSave(raw) {
     (state.landingFall != null && !['Fall', 'Hard Fall'].includes(state.landingFall)) ||
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
+    (phase === 'oppression' && (!state.rolled || dice?.[0] !== 6 ||
+      !revealed.includes(Sky.Oppression) || state.balanceWin)) ||
+    (state.practiceReroll != null && (phase !== 'oppression' ||
+      !Array.isArray(state.practiceReroll) || state.practiceReroll.length > 2 ||
+      !state.practiceReroll.every((v) => Number.isInteger(v) && v >= 1 && v <= 6))) ||
     (state.preview != null && (!ids(state.preview, 12) || state.preview.length > 2 ||
       (state.preview.length && (phase !== 'spread' || !state.rolled || !dice ||
         revealed.length > 10 || state.preview.some((i) => revealed.includes(spread[i])))))) ||
