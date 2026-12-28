@@ -22,7 +22,7 @@ For an artist’s first study, try painting **the Rampart** from inside the wall
 
 | Place | Human experience | A detail to paint | A question the image leaves open | What the card offers |
 | --- | --- | --- | --- | --- |
-| Beacon Hill | Uncertainty and hope | A beam catches just one bend of the road in the fog. | Who else might see my light? | Call a willing traveler here from Darkness, even from the Precipice. |
+| Beacon Hill | Uncertainty and hope | A beam catches just one bend of the road in the fog. | Who else might see my light? | Call a willing traveler here from deeper in Darkness, even from the Precipice. |
 | Echo Cave | Grief and acceptance | Rings of light from a single drop fade across a still pool. | Would I stay to hear a familiar voice again? | You may reroll Dark once. |
 | Sunrise Pass | Exhaustion and renewal | A hollow in the hillside still holds the shape of someone who rested there. First light reaches the trail. | When will I feel ready to walk again? | A Light win lets you take an extra step toward Light. |
 | Mercy’s Well | Shame and self-forgiveness | In the water, the bare branches overhead are still in bloom. | Can I forgive the person I was? | Balance counts as a Light win. |

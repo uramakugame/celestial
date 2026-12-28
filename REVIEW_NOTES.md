@@ -2,14 +2,14 @@
 
 ## Design status
 
-The nine Guides and twelve Celestials are mechanically complete for this playtest. Benevolence now lets Lost travelers ignore their Light Path before rolling.
+The nine Guides and twelve Celestials are mechanically complete for this playtest. Benevolence applies automatically, including to Lost travelers. Check that the Observatory and Temple of Return still work and Sunless Court still blocks Benevolence.
 
 Keep the sixteen Path effects for this playtest. Echo Cave, the Weeping Willow and Mercy’s Well each help travelers recover in Darkness. Watch for which one players seek out when Lost, Guided or Attuned.
 
 ## Neutral Celestials and Paths
 
-- In **Harmony + Communion · Balance**, keep the sky as it is, reveal a Celestial or quiet one in place. With **Stacked skies**, set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
-- With Harmony active, try Light 4 and Dark 5 while Attuned. The totals balance at 5 each. Change the sky and then move with a Light win at Mercy’s Well or follow the fall at the Fault Line. Matching 5s still change the sky without a move.
+- In **Harmony + Communion · Balance**, Light 4 and Dark 5 while Attuned give a Light win through Harmony. Check that the sky stays unchanged. Set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
+- In **The Fault Line + Harmony**, the same totals give a Dark win. Check that matching 5s still change the sky without a move.
 - Leave a traveler at **the Observatory**. On another traveler’s pair, choose two face-down cards and awaken one. The other goes back face down. If Communion is active, try quieting a revealed card before looking instead.
 - In **Duality · double sixes**, remember Duality’s position and flip both sixes with the Alchemist for Quiet Skies. On the next pair of 2–6, pick that spot to awaken Duality again. In **Duality · optional rerolls**, each reroll affects both dice.
 - In **The Weeping Willow · Lost**, both dice gain 1 on unequal faces. An Attuned traveler gains 2 on Light there. Pairs ignore bonuses.
@@ -20,9 +20,11 @@ Keep the sixteen Path effects for this playtest. Echo Cave, the Weeping Willow a
 
 - Select Departure, Awakening or Transcendence locally or as lobby host. In Transcendence, all four travelers start Lost and every Guide waits in Darkness.
 - Compare **Lost tie** with **Transcendence · Mercy’s Well**. A pair changes the sky for anyone. Equal totals with different faces create Balance. The two Path exceptions are Mercy’s Well and the Fault Line.
-- Try **Light 6 · extra step**, **Return across a gap** and **Temple of Return · shortcut**. Crossing a gap never fills it. Every ordinary Light Path must have a Guide before anyone can reach the Summit.
-- Use **Beacon Hill · rescue** to call a traveler from the Precipice. In a private lobby, the invited traveler accepts or declines.
+- Try **Light 6 · extra step** and **Return across a gap**. Crossing a gap never fills it. Every ordinary Light Path must have a Guide before anyone can reach the Summit.
+- Use **Temple of Return · shortcut** to travel from Origin to Light III on a Light win. Check that Light I and II stay hidden, the watching Guide stays in place and only the active traveler moves.
+- Use **Beacon Hill · rescue** to call a traveler from the Precipice. Only travelers deeper in Darkness qualify. Try a call on arrival and one before moving. Check that accepting brings the traveler and their hand, leaves the caller’s move intact and spends the call. Declining leaves the call available.
 - Use **Shepherd · send once**. Picking up a new companion leaves the Shepherd spent until next turn.
+- In **Shepherd · request**, borrow the watching Shepherd while Lost at Light II. Ask Player 2 for a Guide. Decline, then ask again and send the Wanderer. The Shepherd stays on the Path and cannot send or request again this turn.
 
 ## 0.10.0 · Online play and learning
 

@@ -196,7 +196,7 @@ function finishUpdate(request) {
 function previewAction({name, args}) {
   if (online.match.prompt || online.match.decision !== s.a || s.slot[here()] === -1) return null;
   const flip = name === 'change' && args[0] === Guide.Alchemist;
-  if (!flip && !['pickUp', 'leaveGuide', 'replaceWatcher', 'discover', 'swap', 'ignorePath'].includes(name))
+  if (!flip && !['pickUp', 'leaveGuide', 'replaceWatcher', 'discover', 'swap'].includes(name))
     return null;
   const before = s;
   try {
@@ -291,7 +291,7 @@ function receiveRoom(next, resuming = false) {
   if (live && !startedHere && !prev && !old.match && s.phase === 'spread') showOpening();
   render(live && prev ? next.match.castIndex : null, null, !!localCue);
   if (live && wasMoving) {
-    // A Beacon call moves the invited traveler while the caller keeps the turn.
+    // A Path call moves the invited traveler while the caller keeps the turn.
     const moved = prev.p.findIndex((p, i) => p.x !== s.p[i].x);
     if (moved >= 0) travel(prev.p[moved].x, moved);
   }

@@ -2,13 +2,13 @@
 // belongs to this tab and never writes to the saved journey.
 const saveKey = 'celestial-playtest-0.7';
 const practiceKey = saveKey + '-practice';
-const saveSchema = 4;
+const saveSchema = 5;
 let practice = null;
 let recovery = false;
 
 function decodeSave(raw) {
   const state = JSON.parse(raw);
-  if (!state || (state.schema != null && ![1, 2, 3, saveSchema].includes(state.schema)))
+  if (!state || (state.schema != null && ![1, 2, 3, 4, saveSchema].includes(state.schema)))
     throw Error('Unknown save');
   // Saves from the original board have no length. Resolve dimensions from the
   // incoming game, even when resuming practice over a different sized table.
@@ -73,15 +73,13 @@ function decodeSave(raw) {
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
     (phase === 'oppression' && (!state.rolled || dice?.[0] !== 6 ||
-      !revealed.includes(Sky.Oppression) || state.balanceWin)) ||
+      !revealed.includes(Sky.Oppression))) ||
     (state.practiceReroll != null && (phase !== 'oppression' ||
       !Array.isArray(state.practiceReroll) || state.practiceReroll.length > 2 ||
       !state.practiceReroll.every((v) => Number.isInteger(v) && v >= 1 && v <= 6))) ||
     (state.preview != null && (!ids(state.preview, 12) || state.preview.length > 2 ||
       (state.preview.length && (phase !== 'spread' || !state.rolled || !dice ||
         revealed.length > 10 || state.preview.some((i) => revealed.includes(spread[i])))))) ||
-    (state.balanceWin != null && (!['Light', 'Dark'].includes(state.balanceWin) ||
-      !state.rolled || !dice || dice[0] === dice[1] || state.test)) ||
     (phase === 'spread' && revealed.length === 12 && (!state.rolled || !revealed.includes(Sky.Communion))) ||
     (phase === 'offer' && (!nums.includes(state.to) || state.to <= 0 || slot[state.to] != null)) ||
     (phase === 'catch' &&
@@ -94,7 +92,7 @@ function decodeSave(raw) {
   ) {
     throw Error('Invalid game position');
   }
-  if (dice != null || ['after', 'catch', 'offer', 'end'].includes(phase)) {
+  if (dice != null || (phase === 'spread' && state.rolled) || ['after', 'catch', 'offer', 'end'].includes(phase)) {
     if (
       !Array.isArray(dice) ||
       dice.length !== 2 ||
@@ -102,6 +100,16 @@ function decodeSave(raw) {
     )
       throw Error('Invalid roll');
   }
+
+  // Older Harmony turns could pause mid-preview on unequal dice. Return to
+  // the original roll, leaving completed sky changes and true pairs intact.
+  if (phase === 'spread' && state.rolled && dice[0] !== dice[1]) {
+    if (state.schema === saveSchema) throw Error('Invalid sky choice');
+    state.phase = 'after';
+    state.preview = [];
+  }
+  delete state.balanceWin;
+  delete state.ignored; // Benevolence now follows the active sky.
 
   // Update location references in saved messages without renaming travelers.
   const originText = (line) => line
@@ -122,6 +130,7 @@ function decodeSave(raw) {
   state.sky = revealed.at(-1) ?? -1;
   delete state.declared;
   state.beaconUsed ??= false;
+  delete state.templeUsed; // Retired Temple call in local playtest saves.
   state.used ??= null;
   // An older Guardian prompt used a one-step landing for a Dark 6.
   // Keep the original roll and recalculate the rescue before commitment.
@@ -144,7 +153,7 @@ function decodeSave(raw) {
   const changedMove = (phase === 'offer' || phase === 'catch') &&
     ((phase === 'catch' && state.pending?.w) ||
       state.pending?.effects?.includes(skyname(Sky.Duality)) ||
-      (state.schema !== saveSchema && map[state.origin] === Path.WeepingWillow));
+      ((state.schema ?? 1) < 4 && map[state.origin] === Path.WeepingWillow));
   // The new Lost / Attuned modifiers may change an unfinished move. Preserve
   // the dice and let the player confirm any offer or catch against the new result.
   const oldPending = originalBoard && (phase === 'offer' || phase === 'catch');

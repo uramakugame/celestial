@@ -41,6 +41,12 @@ def exercise(page):
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
+    def check_opening_prompt():
+        assert page.locator(".stage h2").inner_text() == "Choose a Celestial"
+        assert page.locator(".stage .sub").inner_text() == "Choose a Celestial to begin your journey."
+        assert not page.get_by_role("button", name="Set up players", exact=True).count()
+        assert page.locator(".spread .back:enabled").count() == 12
+
     def check_cast(*expected):
         # Inspect CSS on the actual faces, independent of how fast Chromium finishes the animation.
         moving = page.locator(".die svg").evaluate_all("""faces => faces
@@ -81,6 +87,7 @@ def exercise(page):
         })()""")
 
     initial_layout = turn_layout()
+    check_opening_prompt()
     state("boardNums().every(x => !!s.seen[x] === !isPath(x)) && !s.known[-1]")
     assert page.locator(".tile .caption.hide").count() == 8
     assert "Waiting" in page.locator('.tile[data-x="-1"] .watch').text_content()
@@ -129,7 +136,12 @@ def exercise(page):
     for card, alignment in [("Transcendence", "Light"), ("Harmony", "Neutral")]:
         row = page.locator("tbody tr").filter(has_text=card)
         assert row.locator("td").first.inner_text() == alignment
+    harmony = page.locator("tbody tr").filter(has_text="Harmony")
+    assert harmony.locator("td").last.inner_text() == "Equal totals from different die faces count as a Light win."
     assert "including Origin" in page.locator("#catalog").inner_text()
+    click("Close")
+    click("How to play")
+    assert "active Paths take precedence over Celestials" in page.locator("#modal").inner_text()
     click("Close")
     assert turn_layout() == initial_layout
     normal = page.evaluate("localStorage.getItem(saveKey)")
@@ -245,6 +257,8 @@ def exercise(page):
     page.evaluate("die = () => 2")
     preset("The Observatory · choose a star")
     state("path() === Path.Observatory && result() === 'Celestial' && pickingSky()")
+    page.evaluate("() => {overrideSky(Sky.Benevolence); render()}")
+    state("active(Sky.Benevolence) && path()===Path.Observatory && pickingSky() && observing()")
     page.locator(".spread .back:enabled").first.click()
     page.locator(".spread .back:enabled").first.click()
     assert page.locator(".spread .preview").count() == 2
@@ -291,6 +305,8 @@ def exercise(page):
     preset("Sunless Court · blocked sky")
     assert "Sunless Court blocks Providence" in page.locator(".sky").inner_text()
     state("!diceActions().some(a => a.source === 'Providence')")
+    page.evaluate("() => {s.revealed.push(Sky.Benevolence); render()}")
+    state("path()===Path.SunlessCourt && !active(Sky.Benevolence) && !active(Sky.Providence)")
     preset("The Weeping Willow · Lost")
     state("scores().join()==='5,6' && !diceActions().length")
     assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
@@ -492,14 +508,21 @@ def exercise(page):
         s.slot[1]===Guide.Fool && s.slot[2]===Guide.Martyr""")
     assert choices() == [-1]
 
-    # On Balance you may stay, awaken, or quiet. Closing the details commits nothing.
+    # Harmony awards a Light win on Balance. A reroll can still create a true pair.
     preset("Harmony + Communion · Balance")
-    state("result()==='Balance' && pickingSky() && canQuiet() && canUse(Guide.Weaver)")
+    state("scores().join()==='5,5' && result()==='Light' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
+    assert "Harmony" in page.locator(".stage .sub").inner_text()
+    assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
+    assert 1 in choices()
+    move(1)
+    state("s.phase==='done' && here()===1 && s.revealed.length===3 && s.stats.draws===0")
+    click("↶ Undo")
+    page.evaluate("die = () => 5")
+    use("Weaver")
+    click("Reroll Light · 4")
+    state("s.dice.join()==='5,5' && result()==='Celestial' && pickingSky() && canQuiet()")
     assert not choices()
     assert page.locator(".spread .canQuiet").count() == 3
-    click("Keep the sky")
-    state("s.phase==='done' && s.revealed.length===3 && active(Sky.Isolation)")
-    click("↶ Undo")
     page.locator(".spread .back").first.click()
     state("s.phase==='done' && s.revealed.length===4 && s.stats.draws===1")
     click("↶ Undo")
@@ -536,11 +559,10 @@ def exercise(page):
     assert stars.nth(position).inner_text() == "Communion"
     state("s.phase==='done' && s.revealed.length===1 && active(Sky.Communion)")
 
-    # A traveler at the Observatory can help someone else change the sky.
-    # Even Eclipse cannot erase a Light win already earned at Mercy's Well.
-    preset("The Observatory · Mercy’s Well")
-    state("path()===Path.MercysWell && result()==='Light' && pickingSky() && canQuiet()")
-    assert 0 in choices()
+    # A traveler at the Observatory can still help with a pair under Harmony.
+    preset("The Observatory · Communion")
+    state("active(Sky.Harmony) && result()==='Celestial' && observing() && pickingSky() && canQuiet()")
+    assert not choices()
     for sky in ["Eclipse", "Reversal"]:
         index = page.evaluate("name => s.spread.indexOf(Sky[name]) + 1", sky)
         page.locator(f".spread .back:nth-child({index})").click()
@@ -553,28 +575,24 @@ def exercise(page):
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     previews.filter(has_text="Eclipse").click()
     state("""s.stats.draws===1 && s.revealed.length===4 && active(Sky.Eclipse) &&
-        !active(Sky.Reversal) && result()==='Light' && !pickingSky() && !diceActions().length""")
+        !active(Sky.Reversal) && s.phase==='done' && !pickingSky() && !diceActions().length""")
     assert page.locator(".spread .back").count() == 8
     page.reload()
-    state("result()==='Light' && !pickingSky() && !canQuiet()")
-    move(0)
-    state("s.phase==='done' && here()===0")
+    state("s.phase==='done' && here()===-1 && !pickingSky() && !canQuiet()")
 
-    # The Fault Line also allows Communion before its compulsory Fall.
-    preset("Harmony + Communion · Balance")
-    page.evaluate("""() => {
-        const x = boardNums().find(x => at(x)===Path.FaultLine);
-        [s.map[1], s.map[x]] = [s.map[x], s.map[1]]
-        arrive(me(),1)
-        begin()
-        roll([4,5])
-        render()
-    }""")
-    state("path()===Path.FaultLine && result()==='Dark' && pickingSky() && canQuiet()")
+    # The Fault Line decides Balance until Benevolence automatically suppresses it.
+    preset("The Fault Line + Harmony")
+    state("path()===Path.FaultLine && result()==='Dark' && !pickingSky() && !canQuiet()")
+    assert "Fault Line" in page.locator(".stage .sub").inner_text()
+    assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     assert choices() == [0]
-    page.locator(".spread .canQuiet").filter(has_text="Harmony").click()
-    click("Quiet Harmony")
-    state("!active(Sky.Harmony) && result()==='Dark' && !pickingSky() && !diceActions().length")
+    page.evaluate("() => changeState(() => s.revealed.push(Sky.Benevolence))")
+    state("active(Sky.Benevolence) && result()==='Light' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
+    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
+    assert "Harmony" in page.locator(".stage .sub").inner_text()
+    assert 2 in choices()
+    click("↶ Undo")
+    state("!active(Sky.Benevolence) && result()==='Dark' && active(Sky.Harmony)")
     assert choices() == [0]
     move(0)
     state("s.phase==='done' && here()===0")
@@ -588,7 +606,7 @@ def exercise(page):
     page.evaluate("() => {[s.slot[1],s.p[1].h[0]]=[s.p[1].h[0],s.slot[1]];render()}")
     state("protectedByFool() && canUse(Guide.Alchemist) && canUse(Guide.Weaver)")
 
-    # Even a Lost traveler can use Benevolence to reach the watching Weaver.
+    # Benevolence lets a Lost traveler reach the watching Weaver without a click.
     preset("Temple of Silence + Transcendence")
     page.evaluate("""() => {
         s.p[2].h.push(...hand().splice(0))
@@ -596,12 +614,34 @@ def exercise(page):
         begin()
         render()
     }""")
-    state("!hand().length && path()===Path.TempleOfSilence")
-    click("Ignore Path")
-    state("s.ignored && s.phase==='before' && !canIgnorePath()")
+    state("!hand().length && at(here())===Path.TempleOfSilence && active(Sky.Benevolence) && s.phase==='before'")
+    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     click("Roll dice")
     state("!hand().length && s.slot[1]===Guide.Weaver && canUse(Guide.Weaver)")
     assert page.get_by_role("button", name="Use Weaver", exact=True).is_visible()
+
+    # At the Shrine, Benevolence makes dice actions available as soon as the dice land.
+    preset("Temple of Silence + Transcendence")
+    page.evaluate("""() => {
+        s.map[1] = Path.ShrineOfVows
+        overrideSky(Sky.Benevolence)
+        begin()
+        const seq = [4, 5, 3, 1]
+        die = () => seq.shift()
+        render()
+    }""")
+    click("Roll dice")
+    state("result()==='Balance' && scores().join()==='5,5' && canUse(Guide.Alchemist) && canUse(Guide.Seer)")
+    assert page.get_by_role("button", name="Stay here", exact=True).is_visible()
+    check_prompt(initial_layout)
+    state("active(Sky.Benevolence) && s.phase==='after' && s.dice.join()==='4,5'")
+    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
+    click("Change Dark die, showing 5")
+    assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2", "Seer · Reroll both"]
+    click("Flip Dark · 5 → 2")
+    state("usedGuide(Guide.Alchemist) && s.dice.join()==='4,2'")
+    use("Seer")
+    state("usedGuide(Guide.Seer) && s.dice.join()==='3,1'")
 
     # The Temple silences the Shepherd only while the traveler is there.
     preset("Shepherd · send once")
@@ -706,17 +746,41 @@ def exercise(page):
     click("End turn →")
     state("s.a===1 && s.turn===2 && !usedGuide(4)")
 
-    # Paths can move another traveler, open a shortcut or keep the dice fixed.
+    # Borrow the watcher, then let the other traveler choose a Guide.
+    preset("Shepherd · request")
+    click("Use Shepherd")
+    click("Ask Player 2 for a Guide")
+    click("Decline")
+    state("!hand().length && canUse(Guide.Shepherd) && s.p[1].h.length===2")
+    click("Use Shepherd")
+    click("Ask Player 2 for a Guide")
+    click("Give Wanderer")
+    state("""s.phase==='before' && hand().join()==='7' && s.p[1].h.join()==='3' &&
+        s.slot[2]===Guide.Shepherd && usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)""")
+    page.reload()
+    state("usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)")
+
+    # The Beacon rescues a willing traveler without spending the caller's roll.
     preset("Beacon Hill · rescue")
     click("Beacon Hill")
     click("Call Player 2 · the Precipice")
+    click("Join traveler")
     state("s.p[1].x===-4 && s.p[1].h[0]===Guide.Alchemist && s.beaconUsed")
     page.reload()
     state("s.beaconUsed && !beaconTargets().length && s.phase==='before'")
+
+    # The Temple is a destination for your own Light win, even under Benevolence.
     preset("Temple of Return · shortcut")
+    state("here()===0 && result()==='Light'")
+    assert choices() == [-1, 1, 3]
+    page.evaluate("() => {overrideSky(Sky.Benevolence); render()}")
     assert choices() == [-1, 1, 3]
     move(3)
-    state("here()===3 && !s.seen[1] && !s.seen[2] && !slot(1) && !slot(2) && hand()[0]===Guide.Seer")
+    state("""here()===3 && !s.seen[1] && !s.seen[2] && !slot(1) && !slot(2) &&
+        s.p[1].x===0 && s.p[1].h.join()==='3,8' && s.slot[3]===Guide.Wanderer && hand()[0]===Guide.Seer""")
+    page.reload()
+    state("active(Sky.Benevolence) && !beaconTargets().length && s.phase==='done' && here()===3")
+    assert not page.get_by_role("button", name="Temple of Return", exact=True).count()
     preset("Shrine of Vows · fixed dice")
     state("active(Sky.Oppression) && s.dice.join()==='6,2' && !diceActions().length && !s.rollNotes.length")
     assert page.locator("button.die").count() == 0
@@ -948,6 +1012,7 @@ def exercise(page):
     assert opening.is_visible()
     opening.wait_for(state="hidden")
     state("s.phase==='spread' && document.activeElement.matches('.picking .back')")
+    check_opening_prompt()
     click("Reveal Celestial 1")
     assert not opening.is_visible()
     state("!recovery && Object.keys(localStorage).some(k=>k.includes('backup') && localStorage.getItem(k)==='{}')")

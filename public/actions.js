@@ -5,7 +5,7 @@ function selectCelestial(index, closing) {
   if (!Number.isInteger(index) || index < 0 || index >= s.spread.length ||
       !skyOpportunity() || s.revealed.includes(s.spread[index]) !== closing ||
       (closing && !canQuiet())) return;
-  if (s.phase === 'after') settleTie(harmonyReady());
+  if (s.phase === 'after') settleTie();
   if (closing) quiet(index);
   else reveal(index);
 }
@@ -15,10 +15,10 @@ const commands = Object.freeze({
   roll: () => roll(),
   rerollOppression,
   beacon,
-  ignorePath,
   change,
   swap,
   give,
+  requestGuide,
   leaveGuide,
   pickUp,
   replaceWatcher,

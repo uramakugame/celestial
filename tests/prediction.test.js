@@ -30,7 +30,7 @@ const client = new Script(['cards', 'engine', 'actions', 'cues', 'lobby'].map(na
     get confirmed() { return online.match.game; },
     get result() { return result(); },
     get paints() { return paints; },
-    Guide, Sky, Path
+    Guide, Sky, Path, canUse
   })`);
 
 const names = ['Ada', 'Kai', 'Mira', 'Ren'];
@@ -142,18 +142,39 @@ test('Mid-roll Fool changes recalculate the result. Random rerolls wait for the 
   assert.deepEqual(busy, []);
 });
 
-test('Benevolence updates immediately. Back from a local offering retains the pending flip', () => {
-  const {ui, confirm} = table(game => {
+test('An Architect swap restores Benevolence and immediately enables the watching Alchemist online', () => {
+  const {ui, sent, confirm, heard} = table(game => {
     game.origin = game.p[0].x = 1;
-    game.map[1] = 13;
-    game.seen[1] = true;
-    game.revealed = [2];
+    game.p[0].h = [0, 8]; // Seer and Architect.
+    game.slot[1] = 1; // Watching Alchemist.
+    game.slot[2] = 2;
+    delete game.slot[-1];
+    delete game.slot[-2];
+    delete game.slot[-3];
+    game.map[1] = 14; // Sunless Court blocks Benevolence and Transcendence.
+    game.map[2] = 13; // Benevolence suppresses the Shrine after the swap.
+    game.seen[1] = game.seen[2] = true;
+    Object.assign(game, {phase: 'after', rolled: true, dice: [4, 5], revealed: [2, 10], sky: 10});
   });
-  ui.play('ignorePath');
-  assert.ok(ui.game.ignored);
-  assert.ok(!ui.confirmed.ignored);
-  confirm();
-  assert.equal(ui.paints, 1);
+  assert.equal(ui.result, 'Balance');
+  assert.equal(ui.canUse(ui.Guide.Alchemist), false);
+  ui.play('swap', 1, 2);
+  assert.equal(ui.game.map[1], ui.Path.ShrineOfVows);
+  assert.equal(ui.confirmed.map[1], ui.Path.SunlessCourt);
+  assert.equal(ui.canUse(ui.Guide.Alchemist), true);
+  assert.deepEqual(ui.game.dice, [4, 5]);
+  ui.play('change', ui.Guide.Alchemist, 1);
+  assert.deepEqual(ui.game.dice, [4, 2]);
+  assert.equal(ui.result, 'Light');
+  assert.equal(sent.length, 1);
+  assert.equal(confirm(), 'swap');
+  assert.deepEqual(ui.confirmed.dice, [4, 5]);
+  assert.equal(confirm(), 'change');
+  assert.deepEqual(ui.game, ui.confirmed);
+  assert.deepEqual(heard, ['architect', 'flip']);
+});
+
+test('Back from a local offering retains the pending flip', () => {
   const offer = table(game => {
     game.origin = game.p[0].x = 0;
     game.p[0].h = [1];
@@ -161,7 +182,7 @@ test('Benevolence updates immediately. Back from a local offering retains the pe
     game.p[3].h = [];
     Object.assign(game, {phase: 'after', rolled: true, dice: [4, 6]});
   });
-  offer.ui.play('change', ui.Guide.Alchemist, 1);
+  offer.ui.play('change', offer.ui.Guide.Alchemist, 1);
   const after = offer.ui.game;
   offer.ui.play('move', 1);
   assert.equal(offer.ui.game.phase, 'offer');
@@ -170,7 +191,7 @@ test('Benevolence updates immediately. Back from a local offering retains the pe
   offer.ui.play('move', 1);
   offer.confirm();
   assert.equal(offer.ui.game.phase, 'offer');
-  offer.ui.play('offer', 0, ui.Guide.Alchemist);
+  offer.ui.play('offer', 0, offer.ui.Guide.Alchemist);
   assert.equal(offer.confirm(), 'moveOffer');
   assert.equal(offer.ui.game.p[0].x, 1);
 });

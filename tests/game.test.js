@@ -24,6 +24,8 @@ function has(source,index){
 function assertNoGifts(){
  const before=JSON.stringify(s)
  assert.ok(!canUse(Guide.Shepherd))
+ assert.deepEqual(shepherdDonors(),[])
+ requestGuide(1,s.p[1].h[0])
  for(const shepherd of [false,true]){
   assert.deepEqual(transfers(shepherd),[])
   for(const g of [...hand()])give(1,g,shepherd)
@@ -43,7 +45,8 @@ test('All 36 rolls across every Path and sky expose exactly the eligible optiona
       for (let celestial = -1; celestial < 12; celestial++) {
         stage({ tile, celestial });
         const paired = celestial === Sky.Duality;
-        const weaver = ![Path.ShrineOfVows, Path.TempleOfSilence].includes(tile);
+        const weaver = celestial === Sky.Benevolence ||
+          ![Path.ShrineOfVows, Path.TempleOfSilence].includes(tile);
         for (let light = 1; light <= 6; light++)
           for (let dark = 1; dark <= 6; dark++) {
             begin();
@@ -443,7 +446,8 @@ test('A gift under the Willow removes only the Attuned bonus and recomputes the 
       if (!shepherd) s.p[1].x = here();
       roll([4, 6]);
       assert.deepEqual(scores(), [6, 6]);
-      assert.ok(harmonyReady() && !hardFall());
+      assert.equal(result(), 'Light');
+      assert.ok(!hardFall() && !skyOpportunity());
       give(1, Guide.Weaver, shepherd);
       assert.deepEqual(hand(), [Guide.Shepherd]);
       assert.equal(usedGuide(Guide.Shepherd), shepherd);
@@ -451,128 +455,134 @@ test('A gift under the Willow removes only the Attuned bonus and recomputes the 
       assert.deepEqual(s.dice, [4, 6]);
       assert.deepEqual(scores(), [5, 6]);
       assert.equal(result(), 'Dark');
-      assert.ok(!harmonyReady() && hardFall());
+      assert.ok(hardFall());
     }
   }));
-test('Picking up a Guide under the Willow can open a Harmony choice and putting it back removes it', () =>
+test('Picking up a Guide under the Willow can earn a Harmony win and putting it back removes it', () =>
   check(() => {
     stage({ tile: Path.WeepingWillow, h: [], celestial: Sky.Harmony });
     s.revealed.push(Sky.Communion, Sky.Isolation);
     s.slot[-1] = Guide.Seer;
     roll([4, 5]);
     assert.deepEqual(scores(), [5, 6]);
-    assert.ok(!skyOpportunity());
+    assert.equal(result(), 'Dark');
     pickUp();
     assert.deepEqual(scores(), [5, 5]);
-    assert.ok(canQuiet());
+    assert.equal(result(), 'Light');
+    assert.ok(canUse(Guide.Seer) && !canQuiet() && !skyOpportunity());
     leaveGuide(Guide.Seer);
-    settleTie(true);
-    assert.equal(s.phase, 'after');
-    assert.ok(!canQuiet());
+    assert.equal(result(), 'Dark');
     pickUp();
-    settleTie(true);
-    quiet(s.spread.indexOf(Sky.Isolation));
+    commands.move(0);
     assert.equal(s.phase, 'done');
-    assert.equal(here(), -1);
+    assert.equal(here(), 0);
     assert.deepEqual(s.dice, [4, 5]);
-    assert.deepEqual(s.revealed, [Sky.Harmony, Sky.Communion]);
+    assert.deepEqual(s.revealed, [Sky.Harmony, Sky.Communion, Sky.Isolation]);
   }));
-test('Harmony is optional on both Balance Paths and never replaces their movement', () =>
+test('Harmony grants normal Light movement while an active Path decides any conflicting Balance win', () =>
   check(() => {
-    for (const [tile, win] of [[Path.MercysWell, 'Light'], [Path.FaultLine, 'Dark']])
-      for (const action of ['move', 'reveal', 'quiet']) {
-        stage({ tile, h: [Guide.Weaver, Guide.Seer], celestial: Sky.Harmony });
-        s.p[1].x = here();
-        s.revealed.push(Sky.Communion, Sky.Reversal);
-        if (tile === Path.FaultLine) s.slot[1] = Guide.Architect;
-        roll([4, 5]);
-        assert.equal(result(), win);
-        assert.ok(skyOpportunity() && canQuiet() && has(Guide.Weaver, 0));
-        assert.ok(routes().some(r => r.x === 0));
-        if (action !== 'move') {
-          // Eclipse switches off Mercy’s Well, and Communion can quiet Harmony
-          // itself. Neither change rewrites the win that unlocked these choices.
-          if (action === 'reveal') commands.reveal(s.spread.indexOf(Sky.Eclipse));
-          else commands.quiet(s.spread.indexOf(Sky.Harmony));
-          assert.equal(s.phase, 'after');
-          assert.equal(s.balanceWin, win);
-          assert.equal(result(), win);
-          assert.equal(s.stats.draws, Number(action === 'reveal'));
-          assert.equal(active(Sky.Harmony), action !== 'quiet');
-          assert.equal(active(Sky.Eclipse), action === 'reveal');
-          assert.ok(!skyOpportunity() && !canQuiet());
-          assert.deepEqual(diceActions(), []);
-          assertNoGifts();
-          const committed = JSON.stringify(s);
-          commands.change(Guide.Weaver, 0);
-          commands.quiet(s.spread.indexOf(Sky.Communion));
-          commands.reveal(s.spread.indexOf(Sky.Isolation));
-          commands.settleTie();
-          assert.equal(JSON.stringify(s), committed);
-        }
-        commands.move(0);
-        assert.equal(here(), 0);
-        assert.equal(s.phase, 'done');
-        assert.ok(canGiveNow());
-        assert.equal(s.landingFall, win === 'Dark' ? 'Fall' : null);
-        assert.equal(s.stats.draws, Number(action === 'reveal'));
-        nextTurn();
-        assert.ok(!s.balanceWin);
-      }
+    for (const [tile, win] of [[-1, 'Light'], [Path.MercysWell, 'Light'], [Path.FaultLine, 'Dark']]) {
+      stage({ tile, h: [Guide.Weaver, Guide.Wanderer], celestial: Sky.Harmony });
+      s.revealed.push(Sky.Communion, Sky.Reversal, Sky.Radiance);
+      s.slot[1] = Guide.Architect;
+      roll([4, 5]);
+      assert.deepEqual(rollDecision(), {
+        outcome: win, rule: tile === -1 ? skyname(Sky.Harmony) : pathName(tile),
+      });
+      assert.ok(!skyOpportunity() && !canQuiet() && has(Guide.Weaver, 0));
+      const before = JSON.stringify(s);
+      commands.reveal(s.spread.indexOf(Sky.Eclipse));
+      commands.quiet(s.spread.indexOf(Sky.Harmony));
+      commands.settleTie();
+      assert.equal(JSON.stringify(s), before);
+      if (win === 'Light') {
+        assert.ok(canUse(Guide.Wanderer));
+        assert.ok(routes().some(r => r.d === 1 && r.steps === 3 && r.w));
+      } else assert.deepEqual(routes().map(r => r.x), [0]);
+      commands.move(tile === -1 ? 1 : 0);
+      assert.equal(s.phase, 'done');
+      assert.equal(s.landingFall, win === 'Dark' ? 'Fall' : null);
+      assert.equal(s.stats.draws, 0);
+    }
   }));
-test('Harmony checks final Balance only, and true doubles still stay on either Balance Path', () =>
+test('Harmony only applies to the final totals and true pairs still resolve normally', () =>
   check(() => {
-    for (const tile of [Path.MercysWell, Path.FaultLine]) {
+    for (const tile of [-1, Path.MercysWell, Path.FaultLine]) {
       stage({ tile, h: [Guide.Weaver, Guide.Seer], celestial: Sky.Harmony, faces: [2, 3, 1] });
       roll([3, 5]);
-      assert.ok(!skyOpportunity());
+      assert.equal(result(), 'Dark');
       change(Guide.Seer, BOTH_DICE);
-      assert.ok(skyOpportunity());
-      change(Guide.Weaver, 1);
+      assert.equal(result(), tile === Path.FaultLine ? 'Dark' : 'Light');
       assert.ok(!skyOpportunity());
-      commands.reveal(s.spread.indexOf(Sky.Isolation));
-      assert.equal(s.phase, 'after');
-      assert.equal(s.stats.draws, 0);
+      change(Guide.Weaver, 1);
+      assert.equal(result(), 'Light');
+      assert.ok(!skyOpportunity());
+      const start = here();
       for (const face of [1, 5]) {
         begin();
+        resetSpread(Sky.Harmony);
         roll([face, face]);
         assert.deepEqual(routes(), []);
         if (face === 1) commands.settleTie();
         else commands.reveal(s.spread.indexOf(Sky.Isolation));
         assert.equal(s.phase, 'done');
-        assert.ok(!s.balanceWin);
-        assert.equal(here(), tile === Path.MercysWell ? -1 : 1);
+        assert.equal(here(), start);
         assert.equal(s.stats.draws, Number(face === 5));
+        assert.deepEqual(s.revealed, face === 1 ? [] : [Sky.Harmony, Sky.Isolation]);
       }
     }
   }));
-test('A full spread cannot turn a Fault Line fall into a stay', () =>
+test('A watching or carried Fool suppresses both the Fault Line and Harmony', () =>
+  check(() => {
+    stage({ tile: Path.FaultLine, h: [], celestial: Sky.Harmony });
+    s.slot[1] = Guide.Fool;
+    roll([4, 3]);
+    assert.equal(result(), 'Dark');
+    s.revealed.push(Sky.Transcendence);
+    assert.equal(result(), 'Balance');
+    stage({ tile: Path.FaultLine, h: [Guide.Fool, Guide.Seer], celestial: Sky.Harmony });
+    roll([3, 4]);
+    assert.equal(result(), 'Balance');
+    assert.deepEqual(routes(), []);
+    assert.ok(!skyOpportunity());
+  }));
+test('Eclipse suppresses Mercy’s Well but leaves neutral Harmony active', () =>
+  check(() => {
+    stage({ tile: Path.MercysWell, h: [], celestial: Sky.Eclipse });
+    roll([5, 4]);
+    assert.equal(result(), 'Balance');
+    s.revealed.push(Sky.Harmony);
+    assert.deepEqual(rollDecision(), { outcome: 'Light', rule: skyname(Sky.Harmony) });
+  }));
+test('A full spread cannot turn a Dark win into a stay', () =>
   check(() => {
     stage({ tile: Path.FaultLine, h: [] });
     s.revealed = Object.values(Sky);
     s.slot = { 1: Guide.Weaver, '-1': Guide.Seer };
-    roll([5, 4]);
+    roll([5, 2]); // Reversal gives Dark the win even with Benevolence active.
     assert.equal(result(), 'Dark');
-    assert.ok(canQuiet());
+    assert.ok(!canQuiet());
     commands.stay();
     commands.settleTie();
     assert.equal(s.phase, 'after');
     assert.equal(routes().length, 1);
     assert.equal(routes()[0].x, -1); // Undertow adds one step before falling.
     commands.quiet(s.spread.indexOf(Sky.Undertow));
+    assert.ok(active(Sky.Undertow));
     assert.equal(result(), 'Dark');
-    assert.equal(routes()[0].x, 0);
-    commands.move(0);
+    assert.equal(routes()[0].x, -1);
+    commands.move(-1);
     assert.equal(s.landingFall, 'Fall');
   }));
-test('Observatory previews survive save and reload without erasing the Harmony movement', () =>
+test('Observatory previews on a true pair survive save and reload without allowing movement', () =>
   check(() => {
     practiceAction = (fn) => fn();
     fresh(['One', 'Two', 'Three', 'Four']);
     preset(39);
-    assert.equal(at(here()), Path.MercysWell);
+    const start = here();
     assert.equal(at(s.p[1].x), Path.Observatory);
-    assert.equal(result(), 'Light');
+    assert.equal(result(), 'Celestial');
+    assert.ok(canQuiet());
     const first = s.spread.indexOf(Sky.Eclipse);
     const second = s.spread.indexOf(Sky.Radiance);
     const restore = () => { s = decodeSave(JSON.stringify({ ...s, schema: saveSchema })); };
@@ -583,57 +593,146 @@ test('Observatory previews survive save and reload without erasing the Harmony m
     restore();
     assert.equal(s.phase, 'spread');
     assert.deepEqual(s.preview, [first, second]);
-    for (const preview of [[first, first], [first, s.spread.indexOf(Sky.Harmony)], [first, second, 12]])
+    for (const preview of [[first, first], [first, s.spread.indexOf(Sky.Communion)], [first, second, 12]])
       assert.throws(() => decodeSave(JSON.stringify({ ...s, preview })));
     assert.ok(!active(Sky.Eclipse) && !active(Sky.Radiance));
     commands.reveal(first);
     restore();
     assert.ok(active(Sky.Eclipse) && !active(Sky.Radiance));
-    assert.equal(result(), 'Light');
     assert.equal(s.stats.draws, 1);
     assert.ok(!skyOpportunity());
     assert.deepEqual(diceActions(), []);
-    commands.move(0);
+    assert.deepEqual(routes(), []);
     assert.equal(s.phase, 'done');
-    assert.equal(here(), 0);
+    assert.equal(here(), start);
   }));
-test('Benevolence lets a Lost traveler ignore the Fault Line before rolling and keeps the Lost bonus', () =>
+test('Old Harmony previews resume at the original dice without changing the sky', () =>
   check(() => {
-    for (const ignore of [false, true]) {
-      stage({ tile: Path.FaultLine, h: [], celestial: Sky.Benevolence });
-      s.slot[1] = Guide.Seer;
-      assert.ok(canIgnorePath());
-      if (ignore) commands.ignorePath();
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(30);
+    s.p[1].x = 2; // Another traveler is watching from the Observatory.
+    const sky = [...s.revealed];
+    const preview = [s.spread.indexOf(Sky.Radiance), s.spread.indexOf(Sky.Eclipse)];
+    for (const balanceWin of [null, 'Dark']) {
+      if (balanceWin) {
+        [s.map[1], s.map[3]] = [Path.FaultLine, Path.TempleOfReturn];
+        s.origin = me().x = 1;
+      }
+      const prior = { ...s, schema: 4, phase: 'spread', balanceWin };
+      assert.throws(() => decodeSave(JSON.stringify({ ...prior, schema: saveSchema })), /Invalid sky choice/);
+      for (const count of [0, 1, 2]) {
+        s = decodeSave(JSON.stringify({ ...prior, preview: preview.slice(0, count) }));
+        assert.equal(s.phase, 'after');
+        assert.ok(!('balanceWin' in s));
+        assert.deepEqual(s.preview, []);
+        assert.deepEqual(s.dice, [4, 5]);
+        assert.deepEqual(s.revealed, sky);
+        assert.equal(s.stats.draws, 0);
+        assert.equal(result(), balanceWin ?? 'Light');
+        assert.ok(!skyOpportunity() && !canQuiet());
+        assert.ok(canUse(Guide.Weaver));
+      }
+    }
+  }));
+test('A completed sky change from an old Harmony turn survives a reload', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    preset(30);
+    const revealed = [...s.revealed, Sky.Radiance];
+    s = decodeSave(JSON.stringify({
+      ...s, schema: 4, phase: 'done', revealed, sky: Sky.Radiance, stats: { ...s.stats, draws: 1 },
+    }));
+    assert.equal(s.phase, 'done');
+    assert.deepEqual(s.revealed, revealed);
+    assert.equal(s.stats.draws, 1);
+    assert.deepEqual(routes(), []);
+  }));
+test('Benevolence suppresses harmful Light Paths automatically and leaves Dark Paths active', () =>
+  check(() => {
+    for (const tile of Object.values(Path)) {
+      stage({ tile, h: [], celestial: Sky.Benevolence });
+      const unchanged = tile < 8 || [Path.TempleOfReturn, Path.Observatory, Path.SunlessCourt].includes(tile);
+      assert.equal(active(Sky.Benevolence), tile !== Path.SunlessCourt);
+      assert.equal(path(), unchanged ? tile : -1);
       roll([4, 3]);
-      assert.ok(!canIgnorePath());
-      commands.ignorePath();
-      assert.equal(s.ignored, ignore);
+      assert.equal(path(), unchanged ? tile : -1);
       assert.deepEqual(hand(), []);
-      assert.deepEqual(scores(), [4, 4]);
-      assert.equal(result(), ignore ? 'Balance' : 'Dark');
+      if (tile === Path.FaultLine) {
+        assert.deepEqual(scores(), [4, 4]);
+        assert.equal(result(), 'Balance');
+      }
+    }
+    assert.ok(!('ignorePath' in commands));
+  }));
+test('Benevolence automatically allows the mandatory Oppression reroll and subsequent dice actions', () =>
+  check(() => {
+    for (const tile of [Path.TempleOfSilence, Path.ShrineOfVows]) {
+      stage({ tile, h: [Guide.Seer], celestial: Sky.Benevolence, faces: [3] });
+      s.revealed.push(Sky.Oppression);
+      roll([6, 3]);
+      assert.equal(s.phase, 'oppression');
+      assert.ok(!canUse(Guide.Seer));
+      commands.rerollOppression();
+      assert.deepEqual(s.dice, [3, 3]);
+      assert.ok(canUse(Guide.Seer) && skyOpportunity());
     }
   }));
-test('Benevolence still needs an active Light Path and a sky that can reach it', () =>
+test('Benevolence lets Harmony decide Balance on the Fault Line, even under Reversal', () =>
   check(() => {
-    for (const x of [-5, -1, 0, 1, 5]) {
-      stage({ x, h: [], celestial: Sky.Benevolence });
-      if (x === 1) s.map[x] = Path.SunlessCourt;
-      assert.ok(!canIgnorePath());
-      commands.ignorePath();
-      assert.ok(!s.ignored);
-    }
+    stage({ tile: Path.FaultLine, h: [], celestial: Sky.Harmony });
+    s.revealed.push(Sky.Benevolence, Sky.Reversal);
+    roll([4, 3]);
+    assert.deepEqual(scores(), [4, 4]);
+    assert.deepEqual(rollDecision(), { outcome: 'Light', rule: skyname(Sky.Harmony) });
+    assert.ok(!skyOpportunity());
   }));
-test('The Observatory can be used by its occupant, unless the Fool or Benevolence suppresses it', () =>
+test('Benevolence removes only the Glass Ridge step from a Hard Fall under Undertow', () =>
   check(() => {
-    for (const suppression of ['none', 'Fool', 'Benevolence']) {
-      stage({ tile: Path.Observatory, h: [suppression === 'Fool' ? Guide.Fool : Guide.Seer],
-        celestial: Sky.Benevolence });
+    stage({ tile: Path.GlassRidge, x: 4, celestial: Sky.Undertow });
+    s.slot = { 1: Guide.Seer, 4: Guide.Wanderer };
+    roll([2, 6]);
+    assert.deepEqual(routes().map(r => r.x), [0]);
+    s.revealed.push(Sky.Benevolence);
+    assert.deepEqual(routes().map(r => r.x), [1]);
+    assert.deepEqual(bonuses(-1, result()).forced, ['Hard Fall', 'Undertow']);
+  }));
+test('Moving the Fault Line away mid-roll restores Harmony on those same dice', () =>
+  check(() => {
+    stage({ tile: Path.FaultLine, h: [Guide.Architect, Guide.Weaver], celestial: Sky.Harmony });
+    s.map[2] = Path.GlassRidge;
+    s.seen[1] = s.seen[2] = true;
+    s.slot = { 1: Guide.Seer, 2: Guide.Guardian };
+    roll([3, 4]);
+    assert.equal(result(), 'Dark');
+    commands.swap(1, 2);
+    assert.deepEqual(s.dice, [3, 4]);
+    assert.equal(result(), 'Light');
+    commands.move(2);
+    assert.equal(here(), 2);
+    assert.equal(s.landingFall, null);
+  }));
+test('Quieting Benevolence immediately restores the Temple of Silence after a pair', () =>
+  check(() => {
+    stage({ tile: Path.TempleOfSilence, h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Benevolence });
+    s.revealed.push(Sky.Communion);
+    roll([4, 4]);
+    assert.ok(canUse(Guide.Shepherd));
+    commands.quiet(s.spread.indexOf(Sky.Benevolence));
+    assert.equal(s.phase, 'done');
+    assert.ok(!canUse(Guide.Shepherd));
+    assert.equal(path(), Path.TempleOfSilence);
+  }));
+test('The Observatory stays available with Benevolence unless the Fool silences it', () =>
+  check(() => {
+    for (const guide of [Guide.Seer, Guide.Fool]) {
+      stage({ tile: Path.Observatory, h: [guide], celestial: Sky.Benevolence });
       s.seen[1] = true;
       s.slot[1] = Guide.Wanderer;
-      if (suppression === 'Benevolence') ignorePath();
       roll([4, 4]);
       commands.reveal(s.spread.indexOf(Sky.Radiance));
-      if (suppression === 'none') {
+      if (guide === Guide.Seer) {
         assert.equal(s.phase, 'spread');
         const second = s.spread.indexOf(Sky.Providence);
         commands.reveal(second);
@@ -642,6 +741,30 @@ test('The Observatory can be used by its occupant, unless the Fool or Benevolenc
       } else assert.deepEqual(s.revealed, [Sky.Benevolence, Sky.Radiance]);
       assert.equal(s.phase, 'done');
       assert.equal(s.stats.draws, 1);
+    }
+  }));
+test('Old manual Benevolence choices cannot suppress the Observatory or the Temple of Return on reload', () =>
+  check(() => {
+    practiceAction = (fn) => fn();
+    fresh(['One', 'Two', 'Three', 'Four']);
+    for (const index of [17, 33]) {
+      preset(index);
+      resetSpread(Sky.Benevolence);
+      const saved = { ...s, schema: 5, ignored: true };
+      s = decodeSave(JSON.stringify(saved));
+      assert.ok(!('ignored' in s));
+      if (index === 17) {
+        assert.equal(path(), Path.Observatory);
+        assert.ok(observing() && skyOpportunity());
+        assert.deepEqual(s.dice, [3, 3]);
+      } else {
+        assert.equal(here(), 0);
+        assert.ok(routes().some(r => r.x === 3 && r.travel === pathName(Path.TempleOfReturn)));
+        commands.move(3);
+        assert.equal(here(), 3);
+        assert.ok(!s.seen[1] && !s.seen[2]);
+        assert.deepEqual(beaconTargets(), []);
+      }
     }
   }));
 test('Shrine of Vows blocks dice changes even with two dice Guides', () =>
@@ -669,7 +792,6 @@ test('Temple of Silence blocks held and watching Guides even after swapping them
       begin();
       blocked();
       s.revealed.push(Sky.Benevolence);
-      ignorePath();
       if (held === Guide.Weaver) roll([2, 3]);
       assert.ok(canUse(held) && canUse(watching));
     }
@@ -695,25 +817,26 @@ test('Leaving the Temple of Silence restores Guide actions immediately, includin
       assert.ok(usedGuide(Guide.Shepherd));
     }
   }));
-test('The Temple silences carried and watching Guides on arrival, even if Benevolence ignored the previous Path', () =>
+test('On arrival, Benevolence protects carried and watching Guides at the Temple unless Sunless Court blocks it', () =>
   check(() => {
-    stage({ tile: Path.GlassRidge, h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Transcendence });
-    s.revealed.push(Sky.Benevolence);
-    s.map[2] = Path.TempleOfSilence;
-    s.slot[1] = Guide.Weaver;
-    s.slot[2] = Guide.Architect;
-    s.seen[1] = true;
-    s.p[1].x = 2;
-    ignorePath();
-    roll([4, 2]);
-    assert.ok(s.ignored && canUse(Guide.Shepherd));
-    move(2);
-    assert.equal(here(), 2);
-    assert.ok(!canUse(Guide.Shepherd) && !canUse(Guide.Architect));
-    assert.deepEqual(transfers(true), []);
-    assert.ok(transfers().length); // A same-space gift invokes no Guide.
-    s.slot[2] = Guide.Fool;
-    assert.ok(canUse(Guide.Shepherd));
+    for (const tile of [Path.GlassRidge, Path.SunlessCourt]) {
+      stage({ tile, h: [Guide.Shepherd, Guide.Seer], celestial: Sky.Transcendence });
+      s.revealed.push(Sky.Benevolence);
+      s.map[2] = Path.TempleOfSilence;
+      s.slot[1] = Guide.Weaver;
+      s.slot[2] = Guide.Architect;
+      s.seen[1] = true;
+      s.p[1].x = 2;
+      roll([4, 2]);
+      assert.ok(canUse(Guide.Shepherd));
+      move(2);
+      assert.equal(here(), 2);
+      assert.equal(canUse(Guide.Shepherd), tile !== Path.SunlessCourt);
+      assert.equal(canUse(Guide.Architect), tile !== Path.SunlessCourt);
+      assert.ok(transfers().length);
+      begin();
+      assert.ok(canUse(Guide.Shepherd) && canUse(Guide.Architect));
+    }
   }));
 test('A watching Fool shields the traveler from Temple of Silence only through Transcendence', () =>
   check(() => {
@@ -799,6 +922,25 @@ test('Both thresholds use the full sky and resolve one test without a movement b
       if (x === 5) assert.equal(here(), 4);
       else assert.equal(s.end, 'the Abyss');
     }
+  }));
+test('Harmony lets Lost and Attuned travelers pass either threshold on Balance', () =>
+  check(() => {
+    for (const x of [-5, 5])
+      for (const h of [[], [Guide.Seer, Guide.Weaver]]) {
+        stage({ x, h, celestial: Sky.Harmony });
+        s.revealed.push(Sky.Reversal, Sky.Communion);
+        roll(h.length ? [3, 4] : [4, 3]);
+        assert.deepEqual(scores(), [4, 4]);
+        assert.equal(result(), 'Light');
+        assert.ok(!skyOpportunity() && !canQuiet());
+        assert.deepEqual(routes(), []);
+        commands.resolveTest();
+        if (x > 0) assert.equal(s.end, 'Enlightenment');
+        else {
+          assert.equal(here(), -4);
+          assert.equal(s.phase, 'done');
+        }
+      }
   }));
 test('Pairs at either threshold clear or open the sky and defer the test regardless of status', () =>
   check(() => {
@@ -985,7 +1127,6 @@ test('Every opening Celestial is active at Origin while Path-only abilities need
       assert.equal(here(), 0);
       assert.ok(active(celestial));
       assert.equal(path(), -1);
-      assert.ok(!canIgnorePath());
       assert.deepEqual(companions(), hand());
       roll([2, 2]);
       assert.equal(result(), 'Celestial');
@@ -1277,13 +1418,13 @@ test('Sunless Court blocks all four Light Celestials, including Benevolence, unt
     s.seen[1] = s.seen[2] = true;
     s.map[2] = Path.GlassRidge;
     assert.ok(!alignments.Light.some(active));
-    assert.ok(!canIgnorePath());
-    ignorePath();
     assert.equal(path(), Path.SunlessCourt);
     swap(1, 2);
-    assert.equal(path(), Path.GlassRidge);
+    assert.equal(at(here()), Path.GlassRidge);
     assert.ok(alignments.Light.every(active));
-    assert.ok(canIgnorePath());
+    assert.equal(path(), -1);
+    roll([2, 4]);
+    assert.deepEqual(bonuses(-1, result()).forced, []);
   }));
 test('Carrying the Fool silences Sunless Court and keeps the sky quiet for that traveler', () =>
   check(() => {
@@ -1766,6 +1907,8 @@ test('A full recipient cannot receive, trade or have a Guide taken in any sharin
     const checkFull = () => {
       assert.ok(!transfers().some(([i]) => i === 1));
       assert.ok(!transfers(true).some(([i]) => i === 1));
+      assert.deepEqual(shepherdDonors(), []);
+      requestGuide(1, Guide.Seer);
       give(1, 1);
       give(1, 1, true);
       give(1, null, 7);
@@ -1787,7 +1930,8 @@ test('Same-space sharing can give the Shepherd but cannot exchange it, even with
     for (const celestial of [-1, 11]) {
       stage({ tile: 1, h: [4], celestial });
       s.p[1].x = here();
-      assert.ok(!canUse(4));
+      assert.deepEqual(transfers(true), []);
+      assert.deepEqual(shepherdDonors(), [1]);
       s.p[1].h = [0];
       give(1, 4, 0);
       assert.deepEqual(hand(), [4]);
@@ -1823,8 +1967,69 @@ test('The Shepherd only sends another carried Guide, including during a roll', (
       assert.equal(hand().join(), '4');
       assert.equal(s.p[1].h.join(), '5,0');
       assert.ok(usedGuide(Guide.Shepherd));
-      assert.ok(!canUse(4)); // Only the Shepherd remains.
+      assert.ok(!canUse(4));
+      requestGuide(1, Guide.Seer);
+      assert.deepEqual(hand(), [Guide.Shepherd]);
     }
+  }));
+test('A Lost traveler may borrow the watching Shepherd and use a donated Guide during the same roll', () =>
+  check(() => {
+    stage({ x: 2, tile: Path.Observatory, h: [], faces: [5, 1] });
+    s.slot[2] = Guide.Shepherd;
+    s.p[1].x = -3;
+    s.p[1].h = [Guide.Guardian, Guide.Seer];
+    roll([4, 3]);
+    assert.deepEqual(shepherdDonors(), []);
+    resetSpread(Sky.Transcendence);
+    assert.ok(canUse(Guide.Shepherd));
+    assert.deepEqual(shepherdDonors(), [1]);
+    assert.equal(result(), 'Balance');
+    const before = JSON.stringify(s);
+    requestGuide(1, Guide.Alchemist);
+    requestGuide(2, Guide.Guardian);
+    requestGuide(s.a, Guide.Shepherd);
+    assert.equal(JSON.stringify(s), before);
+    requestGuide(1, Guide.Seer);
+    assert.deepEqual(hand(), [Guide.Seer]);
+    assert.deepEqual(s.p[1].h, [Guide.Guardian]);
+    assert.equal(s.slot[2], Guide.Shepherd);
+    assert.equal(s.phase, 'after');
+    assert.equal(result(), 'Light');
+    assert.ok(usedGuide(Guide.Shepherd));
+    assert.deepEqual(transfers(true), []);
+    requestGuide(1, Guide.Guardian);
+    give(2, Guide.Seer, true);
+    assert.deepEqual(hand(), [Guide.Seer]);
+    change(Guide.Seer, BOTH_DICE);
+    assert.deepEqual(s.dice, [5, 1]);
+  }));
+test('Requests respect Isolation, the Hidden Valley, the Temple of Silence and required decisions', () =>
+  check(() => {
+    for (const tile of [Path.HiddenValley, Path.TempleOfSilence]) {
+      stage({ tile, h: [Guide.Shepherd] });
+      assertNoGifts();
+      resetSpread(Sky.Benevolence);
+      assert.deepEqual(shepherdDonors(), [1]);
+      requestGuide(1, Guide.Martyr);
+      assert.deepEqual(hand(), [Guide.Shepherd, Guide.Martyr]);
+      assert.deepEqual(s.p[1].h, []);
+    }
+    stage({ h: [Guide.Shepherd], celestial: Sky.Isolation });
+    assertNoGifts();
+    s.map[1] = Path.Observatory;
+    resetSpread(Sky.Oppression);
+    roll([6, 3, 5]);
+    assertNoGifts();
+    rerollOppression();
+    move(1);
+    assert.equal(s.phase, 'offer');
+    assertNoGifts();
+    offer(1, Guide.Martyr);
+    assert.deepEqual(shepherdDonors(), []);
+    s.p[2].h = [Guide.Wanderer];
+    requestGuide(2, Guide.Wanderer);
+    assert.deepEqual(hand(), [Guide.Shepherd, Guide.Wanderer]);
+    assert.equal(s.phase, 'done');
   }));
 test('The Shepherd stays spent through pickups, swaps and a save, without limiting ordinary gifts', () =>
   check(() => {
@@ -1917,6 +2122,32 @@ test('The Hidden Valley prevents receiving Guides, but the Shepherd can still gi
     assert.equal(s.p[2].h.join(), '0');
     assert.equal(transfers(true).length, 0);
   }));
+test('Benevolence protects a recipient at the Hidden Valley independently of the Shepherd’s Path', () =>
+  check(() => {
+    stage({ tile: Path.SunlessCourt, h: [Guide.Shepherd, Guide.Weaver] });
+    s.map[2] = Path.HiddenValley;
+    s.slot = { 1: Guide.Architect, 2: Guide.Seer };
+    s.p[1].x = 2;
+    assert.ok(!recipient(1));
+    resetSpread(Sky.Benevolence);
+    assert.ok(!active(Sky.Benevolence));
+    assert.ok(recipient(1));
+    commands.give(1, Guide.Weaver, true);
+    assert.deepEqual(s.p[1].h, [Guide.Martyr, Guide.Weaver]);
+    assert.ok(usedGuide(Guide.Shepherd));
+  }));
+test('A traveler arriving at the Hidden Valley can receive a Guide when Benevolence is active', () =>
+  check(() => {
+    stage({ h: [Guide.Shepherd], celestial: Sky.Benevolence });
+    s.map[1] = Path.HiddenValley;
+    s.slot[1] = Guide.Weaver;
+    roll([5, 1]);
+    move(1);
+    assert.equal(s.phase, 'done');
+    assert.ok(recipient(s.a));
+    requestGuide(1, Guide.Martyr);
+    assert.deepEqual(hand(), [Guide.Shepherd, Guide.Martyr]);
+  }));
 test('The Martyr can watch over the Hidden Valley on entry or the next Light Path when leaving it', () =>
   check(() => {
     for (const entering of [true, false]) {
@@ -1940,7 +2171,7 @@ test('The passive Fool silences the Temple, harmful skies and helpful skies', ()
     stage({ tile: 15, h: [6, 0], celestial: 2 });
     s.revealed.push(7, 9);
     assert.equal(path(), -1);
-    assert.equal(canIgnorePath(), false);
+    assert.equal(active(Sky.Benevolence), false);
     assert.equal(canUse(6), false);
     roll([6, 3]);
     assert.equal(result(), 'Light');
@@ -2001,7 +2232,7 @@ test('The Fool lets a traveler receive Guides in the Hidden Valley until the tra
   }));
 test('The Shrine stops every dice change while allowing other powers, status, and Benevolence', () =>
   check(() => {
-    stage({ tile: Path.ShrineOfVows, h: [Guide.Shepherd, Guide.Alchemist], celestial: Sky.Benevolence });
+    stage({ tile: Path.ShrineOfVows, h: [Guide.Shepherd, Guide.Alchemist] });
     s.slot[1] = Guide.Weaver;
     s.revealed.push(Sky.Oppression, Sky.Duality, Sky.Providence, Sky.Transcendence);
     roll([6, 3]);
@@ -2014,7 +2245,7 @@ test('The Shrine stops every dice change while allowing other powers, status, an
     roll([1, 4]);
     assert.deepEqual(diceActions(), []);
     begin();
-    ignorePath();
+    s.revealed.push(Sky.Benevolence);
     roll([1, 4]);
     assert.ok(canUse(Guide.Weaver));
     assert.ok(has('Providence', BOTH_DICE));
@@ -2265,7 +2496,10 @@ test('Threshold borrowing preserves Lost ties, respects the Fool and never grant
       me().h = [Guide.Shepherd];
       s.slot[x] = Guide.Wanderer;
       roll([6, 5]);
-      assert.ok(!canUse(Guide.Shepherd) && !canUse(Guide.Wanderer));
+      assert.ok(canUse(Guide.Shepherd) && !canUse(Guide.Wanderer));
+      requestGuide(1, Guide.Martyr);
+      assert.deepEqual(hand(), [Guide.Shepherd, Guide.Martyr]);
+      assert.deepEqual(routes(), []);
     }
   }));
 test('Both threshold returns preserve giving, even after failing the Summit on Dark 6', () =>
@@ -2319,7 +2553,6 @@ test('Out-of-phase moves, claims, offerings and threshold rolls leave all state 
     resolveTest();
     offer(0, 7);
     beacon(1);
-    ignorePath();
     pickUp();
     assert.equal(JSON.stringify(s), old);
     roll([4, 3]);
@@ -2592,11 +2825,16 @@ test('Every practice deal has nine unique Guides and eight unique Paths for all 
     practiceAction = (fn) => fn();
     for (let seats = 2; seats <= 4; seats++) {
       fresh(arr(seats, (i) => 'Player ' + i));
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i <= 41; i++) {
         preset(i);
         const decoded = decodeSave(JSON.stringify(s));
         assert.equal(decoded.p.length, seats);
         assert.equal(new Set(Object.values(decoded.map)).size, 8);
+        if (i === 40) assert.ok(shepherdDonors().length);
+        if (i === 41) {
+          assert.ok(active(Sky.Harmony) && !active(Sky.Benevolence));
+          assert.equal(result(), 'Dark');
+        }
       }
     }
   }));
@@ -2610,7 +2848,7 @@ test('A forced step with no gap is not a long fall, and only actual landings cou
     assert.equal(s.stats.falls, 0);
   }));
 
-test('All 36 rolls at every status preserve Harmony choices alongside Path wins and Reversal', () =>
+test('All 36 rolls at every status respect Path precedence, Harmony and Reversal', () =>
   check(() => {
     for (const tile of [-1, Path.MercysWell, Path.FaultLine, Path.WeepingWillow])
       for (const h of [[], [Guide.Seer], [Guide.Seer, Guide.Weaver]])
@@ -2621,15 +2859,16 @@ test('All 36 rolls at every status preserve Harmony choices alongside Path wins 
               keep([l, d]);
               const delta = l - d + h.length - 1 + Number(tile === Path.WeepingWillow);
               assert.equal(skyOpportunity(), l === d && l !== 1);
+              if (l !== d && delta === 0)
+                assert.equal(result(), tile === Path.MercysWell ? 'Light' : tile === Path.FaultLine ? 'Dark' : 'Balance');
               s.revealed.push(Sky.Harmony);
-              assert.equal(skyOpportunity(), l === d ? l !== 1 : delta === 0);
+              assert.equal(skyOpportunity(), l === d && l !== 1);
               if (l === d) {
                 assert.deepEqual(scores(), [l, d]);
                 assert.equal(result(), l === 1 ? 'Quiet' : 'Celestial');
                 assert.deepEqual(routes(), []);
               } else if (delta === 0) {
-                const expected = tile === Path.MercysWell ? 'Light' : tile === Path.FaultLine ? 'Dark' : 'Balance';
-                assert.equal(result(), expected);
+                assert.equal(result(), tile === Path.FaultLine ? 'Dark' : 'Light');
               } else {
                 assert.equal(result(), (delta > 0) !== (celestial === Sky.Reversal) ? 'Light' : 'Dark');
               }
@@ -2752,9 +2991,10 @@ test('In Departure, retracing from Origin stops at Dark III until someone lands 
     assert.equal(here(), -5);
   }));
 
-test('The Temple stays hidden next door and opens for the group on the first offering', () =>
+test('The Temple stays hidden until the first offering and then opens for other travelers on a Light win', () =>
   check(() => {
     stage();
+    s.map[1] = Path.Observatory;
     s.map[2] = Path.TempleOfReturn;
     s.slot[1] = Guide.Architect;
     roll([4, 1]);
@@ -2767,9 +3007,15 @@ test('The Temple stays hidden next door and opens for the group on the first off
     assert.ok(!s.seen[2]);
     offer(0, Guide.Weaver);
     assert.ok(s.seen[2] && !s.seen[3]);
+    assert.deepEqual(beaconTargets(), []);
+    beacon(1);
+    assert.equal(s.p[1].x, 0);
     nextTurn();
     roll([4, 1]);
     assert.ok(routes().some(r => r.x === 2 && r.travel === pathName(Path.TempleOfReturn)));
+    commands.move(2);
+    assert.equal(here(), 2);
+    assert.equal(s.slot[2], Guide.Weaver);
   }));
 
 test('Retracing follows revealed locations toward Dark, stops at gaps and never triggers a forced fall', () =>
@@ -2796,15 +3042,16 @@ test('A revealed Temple is an exact destination across gaps and follows the Arch
     s.map[3] = Path.TempleOfReturn;
     s.map[4] = Path.Observatory;
     s.slot[3] = Guide.Seer;
-    s.slot[4] = Guide.Weaver;
     roll([5, 2]);
     const destinations = () => routes().filter(r => r.d === 1 && !r.block).map(r => r.x);
     assert.deepEqual(destinations(), [1]);
     s.seen[3] = s.seen[4] = true;
     assert.deepEqual(destinations(), [1, 3]);
     swap(3, 4);
+    assert.equal(s.slot[3], Guide.Seer);
+    assert.deepEqual(destinations(), [1]);
+    s.slot[4] = Guide.Weaver;
     assert.deepEqual(destinations(), [1, 4]);
-    assert.equal(s.slot[4], Guide.Weaver);
     me().h = [Guide.Fool];
     assert.deepEqual(destinations(), [1]);
     me().h = [];
@@ -2818,6 +3065,103 @@ test('A revealed Temple is an exact destination across gaps and follows the Arch
     begin();
     roll([5, 2]);
     assert.ok(!destinations().includes(4));
+  }));
+
+test('A traveler in Light can choose the Temple across a gap with Harmony and Benevolence', () =>
+  check(() => {
+    stage({ tile: Path.Observatory, h: [], celestial: Sky.Benevolence });
+    s.map[4] = Path.TempleOfReturn;
+    s.seen[1] = s.seen[4] = true;
+    s.slot = {1: Guide.Seer, 4: Guide.Alchemist};
+    roll([4, 3]);
+    assert.equal(result(), 'Balance');
+    assert.deepEqual(routes(), []);
+    s.revealed.push(Sky.Harmony);
+    assert.equal(result(), 'Light');
+    assert.ok(routes().some(r => r.x === 4 && r.travel === pathName(Path.TempleOfReturn)));
+    assert.equal(here(), 1);
+    commands.move(4);
+    assert.equal(here(), 4);
+    assert.ok(!s.seen[2] && !s.seen[3]);
+    begin();
+    assert.equal(path(), Path.TempleOfReturn);
+    assert.deepEqual(beaconTargets(), []);
+  }));
+
+test('The Temple cannot bypass a fall and does not spend the Wanderer when both reach it', () =>
+  check(() => {
+    stage({ h: [Guide.Wanderer] });
+    s.map[2] = Path.TempleOfReturn;
+    s.seen[2] = true;
+    s.slot[2] = Guide.Seer;
+    roll([2, 5]);
+    assert.ok(!routes().some(r => r.x === 2));
+    commands.move(2);
+    assert.equal(here(), 0);
+    begin();
+    roll([5, 2]);
+    const options = routes().filter(r => r.x === 2);
+    assert.equal(options.length, 1);
+    assert.equal(options[0].travel, pathName(Path.TempleOfReturn));
+    commands.move(2);
+    assert.equal(here(), 2);
+    assert.ok(!usedGuide(Guide.Wanderer));
+  }));
+
+test('A watching Fool under Transcendence prevents the Temple shortcut even on a Light win', () =>
+  check(() => {
+    stage({ tile: Path.Observatory });
+    s.map[4] = Path.TempleOfReturn;
+    s.seen[1] = s.seen[4] = true;
+    s.slot = {1: Guide.Fool, 4: Guide.Alchemist};
+    roll([5, 2]);
+    assert.ok(routes().some(r => r.x === 4));
+    s.revealed.push(Sky.Transcendence);
+    assert.equal(result(), 'Light');
+    assert.ok(!routes().some(r => r.x === 4));
+    commands.move(4);
+    assert.equal(here(), 1);
+  }));
+
+test('Beacon Hill only rescues travelers deeper in Darkness, including the Precipice', () =>
+  check(() => {
+    stage({ x: -3, tile: Path.BeaconHill });
+    s.seen[-3] = true;
+    s.p[1].x = -5;
+    s.p[2].x = -4;
+    for (const x of [-3, -2, 0, 1]) {
+      s.p[3].x = x;
+      assert.deepEqual(beaconTargets(), [1, 2]);
+      beacon(3);
+      assert.equal(s.p[3].x, x);
+      assert.ok(!s.beaconUsed);
+    }
+    beacon(1);
+    assert.equal(s.p[1].x, -3);
+    assert.ok(s.beaconUsed);
+  }));
+
+test('At Dark VII, only the Fool and Eclipse block calling Dark VIII or the Precipice', () =>
+  check(() => {
+    fresh(['A','B','C','D'], '9/9');
+    s.map[-7] = Path.BeaconHill;
+    [-7, -3, -8, -9].forEach((x, i) => arrive(s.p[i], x));
+    s.slot = {};
+    begin();
+    for (const sky of Object.values(Sky)) {
+      resetSpread(sky);
+      assert.deepEqual(beaconTargets(), sky === Sky.Eclipse ? [] : [2, 3]);
+    }
+    resetSpread(Sky.Transcendence);
+    for (const guide of Object.values(Guide)) {
+      s.slot[-7] = guide;
+      assert.deepEqual(beaconTargets(), guide === Guide.Fool ? [] : [2, 3]);
+    }
+    me().h = [Guide.Fool];
+    assert.deepEqual(beaconTargets(), []);
+    commands.beacon(3);
+    assert.equal(s.p[3].x, -9);
+    assert.ok(!s.beaconUsed);
   }));
 
 test('Beacon Hill works on arrival, on a pending roll and after an Architect swap, once per turn', () =>

@@ -204,7 +204,7 @@ const lessonPlan = [
       const lost = s.p.find(p => p.x === 1);
       return {
         title: 'Send the Wanderer to ' + lost.name,
-        text: 'The Shepherd can send one other Guide any distance once per turn. Tap the Shepherd and send the Wanderer to ' + lost.name + ' at Light I.',
+        text: 'Once per turn, the Shepherd can send or request a Guide at any distance. Tap the Shepherd and send the Wanderer to ' + lost.name + ' at Light I.',
         target: '.seat.active .gCard.use',
         check: () => s.p.find(p => p.x === 1).h.includes(Guide.Wanderer),
       };
@@ -256,7 +256,7 @@ const lessonPlan = [
     },
     {
       title: 'The Enlightenment Roll',
-      text: 'Light wins for everyone. Dark sends Ari back one step. Matching faces still change the sky. Balance keeps Ari here. Roll again.',
+      text: 'Light wins for everyone. Dark sends Ari back one step. Matching faces still change the sky. Without Harmony, Balance keeps Ari here. Roll again.',
       target: lessonPrimary, dice: [5, 2],
     },
     {

@@ -595,9 +595,6 @@ function skyStatus(k = s.sky) {
   if (protectedByFool()) return 'The Fool silences the sky.';
   if (!active(k)) return pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';
   if (k === Sky.Communion && canQuiet()) return 'Choose a face-up Celestial to quiet it.';
-  if (k === Sky.Harmony && harmonyReady())
-    return result() === 'Balance' ? 'Change the sky or keep it as it is.'
-      : 'You may change the sky before moving. Your ' + result() + ' win stands.';
   if (path() === Path.ShrineOfVows && [Sky.Oppression, Sky.Providence, Sky.Duality].includes(k))
     return 'The Shrine of Vows prevents rerolls and flips.';
   if (k === Sky.Transcendence) {
@@ -609,7 +606,6 @@ function skyStatus(k = s.sky) {
     return gname(watcher) + ' · ' + guideReason(watcher, s.a);
   }
   if (s.phase === 'after' && k === Sky.Providence) {
-    if (s.balanceWin) return 'Harmony has resolved the dice.';
     if (alreadyRerolled(skyname(Sky.Providence))) return 'Providence already used this turn.';
     if (s.dice[0] !== 1) return 'Requires a Light face of 1.';
     return active(Sky.Duality) ? 'Ready · Reroll both with Duality' : 'Ready · Reroll Light';
@@ -624,8 +620,7 @@ function skyStatus(k = s.sky) {
 function pathStatus(x) {
   if (x !== s.origin || !isPath(x) || !['before', 'after'].includes(s.phase)) return '';
   if (protectedByFool()) return 'The Fool silences this Path.';
-  if (s.ignored) return 'You are ignoring this Path.';
-  if (at(x) !== path()) return 'Eclipse suppresses this Path.';
+  if (at(x) !== path()) return (x > 0 ? 'Benevolence' : 'Eclipse') + ' suppresses this Path.';
   if (s.phase === 'after') {
     let name = paths[path()][0];
     if (alreadyRerolled(name)) return name + ' already used this turn.';
@@ -657,15 +652,13 @@ function guideReason(k, owner) {
     return 'The Temple of Silence blocks carried and watching Guides while you’re here.';
   if (path() === Path.ShrineOfVows && [Guide.Seer, Guide.Weaver, Guide.Alchemist].includes(k))
     return 'The Shrine of Vows prevents rerolls and flips.';
-  if (s.phase === 'after' && s.balanceWin && [Guide.Alchemist, Guide.Weaver, Guide.Seer].includes(k))
-    return 'Harmony has resolved the dice. Your ' + s.balanceWin + ' win stands.';
   if (k === Guide.Alchemist && s.phase === 'after' && s.dice[0] === s.dice[1] && !active(Sky.Duality))
     return 'The dice match. The Alchemist leaves them in balance.';
   if (k === Guide.Shepherd) {
     if (active(Sky.Isolation)) return 'Isolation prevents sharing.';
-    if (!canGiveNow()) return 'Complete the move before giving Guides.';
-    if (!hand().some((g) => g !== Guide.Shepherd)) return 'The Shepherd needs another Guide to send.';
-    return 'No one else has room or permission to receive a Guide.';
+    if (!allowsReceiving(s.a)) return 'The Hidden Valley prevents receiving a Guide here.';
+    if (hand().length === 2) return 'No one else can receive a Guide and your hand is full.';
+    return 'No other traveler has a Guide to send.';
   }
   if (k === Guide.Architect) return 'Reveal two ordinary Paths on the same side first.';
   if (k === Guide.Wanderer && s.test) return 'There is no movement to extend during a threshold test.';
@@ -676,35 +669,60 @@ function guideReason(k, owner) {
   }
   return 'Available after rolling.';
 }
+function seatMark(i) {
+  return '<span class="giftMark" aria-hidden="true" style="--c:' + colors[i] +
+    '" data-seat="' + (i + 1) + '"></span>';
+}
+function askForGuide(i) {
+  if (!mayPlay() || !shepherdDonors().includes(i)) return;
+  // Only the person leading the donor may choose which companion to send.
+  if (!controls(i)) return play('requestGuide', i);
+  choose(
+    'The Shepherd',
+    esc(who(i)) + ', would you send a Guide to ' + esc(who()) + '?',
+    [
+      ...s.p[i].h.map(g => ['Give ' + gname(g), () => play('requestGuide', i, g)]),
+      ['Decline', closeDialog],
+    ],
+  );
+}
 function share(shepherd = false) {
+  const items = transfers(shepherd).map(([i, g]) => [
+    seatMark(i) + 'Give ' + gname(g) + ' to ' + esc(who(i)),
+    () => play('give', i, g, shepherd),
+  ]);
+  if (shepherd) {
+    for (const i of shepherdDonors()) {
+      items.push([seatMark(i) + 'Ask ' + esc(who(i)) + ' for a Guide', () => askForGuide(i)]);
+    }
+  }
   choose(
     shepherd ? 'The Shepherd' : 'Give Guide',
     '<b>' +
       esc(who()) +
       '</b> · ' +
-      (shepherd ? guides[4][2] : 'Offer one of your Guides. Both players must agree.'),
-    transfers(shepherd).map(([i, g]) => [
-      '<span class="giftMark" aria-hidden="true" style="--c:' +
-        colors[i] +
-        '" data-seat="' +
-        (i + 1) +
-        '"></span>Give ' +
-        gname(g) +
-        ' to ' +
-        esc(who(i)),
-      () => play('give', i, g, shepherd),
-    ]),
+      (shepherd ? guides[Guide.Shepherd][2] : 'Offer one of your Guides. Both players must agree.'),
+    items,
+  );
+}
+function inviteTraveler(i) {
+  if (!mayPlay() || !beaconTargets().includes(i)) return;
+  if (!controls(i)) return play('beacon', i);
+  choose(
+    pathName(at(here())),
+    esc(who(i)) + ', join ' + esc(who()) + ' at ' + loc(here()) + ' with your Guides?',
+    [['Join traveler', () => play('beacon', i)], ['Decline', closeDialog]],
   );
 }
 function beaconMenu() {
   const targets = beaconTargets();
   if (!mayPlay() || !targets.length) return;
   choose(
-    pathName(Path.BeaconHill),
-    'Invite one traveler in Darkness to join you at ' + loc(here()) + '. Their Guides come with them.',
+    pathName(at(here())),
+    'Invite one traveler to join you at ' + loc(here()) + '. Their Guides come with them.',
     targets.map((i) => [
       'Call ' + esc(who(i)) + ' · ' + loc(s.p[i].x),
-      () => play('beacon', i),
+      () => inviteTraveler(i),
     ]),
   );
 }
@@ -823,7 +841,6 @@ function stage(castIndex, options) {
     desc = '',
     note = '';
   const player = token(s.a) + '<b>' + esc(who()) + '</b> · ' + loc(here());
-  const skyBeforeMove = harmonyReady() && result() !== 'Balance' && pickingSky();
   if (architectPick) {
     const { first } = architectPick;
     title = 'The Architect';
@@ -831,13 +848,11 @@ function stage(castIndex, options) {
       : 'Choose a Path to exchange with ' + pathName(at(first)) + '.';
     main.push(button('Cancel', cancelArchitect));
     note = 'Travelers and Guides stay in place.';
-  } else if (pickingSky() && !skyBeforeMove) {
-    const harmony = harmonyReady();
+  } else if (pickingSky()) {
     const full = s.revealed.length === s.spread.length;
-    title = harmony ? 'Balance · Harmony' : 'Choose a Celestial';
+    title = 'Choose a Celestial';
     if (!s.rolled) {
-      desc = 'Guide all ' + lightLimit() + ' Light locations and win the roll at the Summit.';
-      if (!online && !lesson) extra.push(button('Set up players', setup));
+      desc = 'Choose a Celestial to begin your journey.';
     } else {
       if (observing()) {
         const n = s.preview?.length ?? 0;
@@ -845,14 +860,12 @@ function stage(castIndex, options) {
         desc = n === 2 ? 'Choose one highlighted star. The other returns face down.'
           : n === 1 ? 'Select a second face-down star to see both.'
           : 'Select two stars to inspect.' + (canQuiet() ? ' Or quiet a face-up card.' : '');
-        if (s.balanceWin) note = s.balanceWin + ' wins · Move after the sky changes.';
       } else {
         desc = full ? 'All twelve are revealed. Choose a card to quiet it.'
           : canQuiet() && !lesson ? 'Reveal a star or select a face-up card to quiet it.'
           : 'Stay here and reveal one card above the Paths.';
       }
-      if (harmony && phase === 'after') main.push(act('Keep the sky', 'settleTie'));
-      else if (full) main.push(act('Keep the sky', 'stay'));
+      if (full) main.push(act('Keep the sky', 'stay'));
     }
   } else if (phase === 'before') {
     title = s.test ? testName() : 'Your turn';
@@ -868,7 +881,6 @@ function stage(castIndex, options) {
     main.push(act('Roll dice', 'roll', 'primary'));
     if (s.turn === 1 && s.p.length === 2 && s.p.every((p) => p.h.length === 2))
       note = 'Both hands are full. Giving needs a free slot.';
-    if (canIgnorePath()) extra.push(act('Ignore Path', 'ignorePath'));
   } else if (phase === 'oppression') {
     const both = oppressionAction().index === BOTH_DICE;
     title = both ? 'Oppression + Duality' : 'Oppression';
@@ -876,11 +888,7 @@ function stage(castIndex, options) {
       : 'Light shows 6. You must reroll the Light die once.';
     main.push(act(both ? 'Reroll both dice' : 'Reroll Light', 'rerollOppression', 'primary'));
   } else if (phase === 'after') {
-    const r = result();
-    const [light, dark] = scores();
-    const rule = s.balanceWin ? 'Harmony · ' + pathName(r === 'Light' ? Path.MercysWell : Path.FaultLine)
-      : light === dark && ['Light', 'Dark'].includes(r) ? pathName(path())
-      : active(Sky.Reversal) ? 'Reversal' : '';
+    const { outcome: r, rule } = rollDecision();
     if (r === 'Balance') {
       title = 'Balance';
       desc = 'Equal totals · Stay here. The sky remains unchanged.';
@@ -920,12 +928,7 @@ function stage(castIndex, options) {
       ]
         .filter(Boolean)
         .join(' · ');
-      if (skyBeforeMove) {
-        const reveal = observing() ? 'inspect two stars' : 'reveal a star';
-        const action = s.revealed.length === s.spread.length ? 'quiet a card'
-          : reveal + (canQuiet() ? ' or quiet a card' : '');
-        note = 'Harmony · You may ' + action + ' before moving.';
-      } else if (options.some((v) => v.stay)) {
+      if (options.some((v) => v.stay)) {
         note = canStayAtRampart()
           ? 'The Rampart lets you stay.'
           : routes().find((v) => v.block)?.block + ' You may stay.';
@@ -982,8 +985,8 @@ function stage(castIndex, options) {
   }
 
   if (!architectPick) {
-    if (beaconTargets().length) extra.push(button(pathName(Path.BeaconHill), beaconMenu));
     if (transfers().length) extra.push(button('Give Guide', () => share()));
+    if (beaconTargets().length) extra.push(button(pathName(at(here())), beaconMenu));
     if (canPickUp()) extra.push(act('Take ' + gname(s.slot[here()]), 'pickUp'));
     if (canReplaceWatcher()) extra.push(button('Swap with ' + gname(s.slot[here()]), watcherMenu));
     if (canLeave()) extra.push(button('Leave Guide', leavePrompt));
@@ -998,18 +1001,30 @@ function stage(castIndex, options) {
     main.length = extra.length = 0;
     note = '';
     if (request && controls(deciding)) {
-      const martyr = request.kind === 'martyr';
-      const beacon = request.kind === 'beacon';
-      title = martyr ? 'Offer the Martyr?' : beacon ? 'Answer Beacon Hill?' : 'Accept the ' + gname(request.guide) + '?';
-      desc = martyr ? esc(who()) + ' asks you to watch over ' + loc(s.to) + '.'
-        : beacon ? esc(who()) + ' invites ' + esc(who(deciding)) + ' to move from ' +
-          loc(s.p[deciding].x) + ' to ' + loc(here()) + '.'
-        : esc(who()) + ' offers this Guide to ' + esc(who(deciding)) + '.';
-      main.push(act(martyr ? 'Offer Martyr' : beacon ? 'Join traveler' : 'Accept Guide', 'respond', 'primary', true),
-        act('Decline', 'respond', '', false));
+      if (request.kind === 'request') {
+        title = 'The Shepherd';
+        desc = esc(who()) + ' asks ' + esc(who(deciding)) + ' for a Guide.';
+        for (const g of s.p[deciding].h) main.push(act('Give ' + gname(g), 'respond', '', true, g));
+      } else if (request.kind === 'beacon') {
+        title = pathName(at(here()));
+        desc = esc(who()) + ' invites ' + esc(who(deciding)) + ' to move from ' +
+          loc(s.p[deciding].x) + ' to ' + loc(here()) + '.';
+        main.push(act('Join traveler', 'respond', 'primary', true));
+      } else if (request.kind === 'martyr') {
+        title = 'Offer the Martyr?';
+        desc = esc(who()) + ' asks you to watch over ' + loc(s.to) + '.';
+        main.push(act('Offer Martyr', 'respond', 'primary', true));
+      } else {
+        title = 'Accept the ' + gname(request.guide) + '?';
+        desc = esc(who()) + ' offers this Guide to ' + esc(who(deciding)) + '.';
+        main.push(act('Accept Guide', 'respond', 'primary', true));
+      }
+      main.push(act('Decline', 'respond', '', false));
     } else {
-      if (pickingSky()) title = 'Choosing a Celestial';
-      else if (phase === 'oppression') desc = 'Light shows 6. ' + esc(who()) +
+      if (pickingSky()) {
+        title = 'Choosing a Celestial';
+        if (!s.rolled) desc = '';
+      } else if (phase === 'oppression') desc = 'Light shows 6. ' + esc(who()) +
         ' must reroll ' + (oppressionAction().index === BOTH_DICE ? 'both dice.' : 'the Light die.');
       else if (phase === 'before') title = s.test ? testName() : 'Preparing to roll';
       else if (phase === 'after' && !s.test) title = 'Resolving the roll';
@@ -1017,8 +1032,9 @@ function stage(castIndex, options) {
       else if (phase === 'offer') title = 'Choosing a Guide';
       if (request) {
         title = request.kind === 'martyr' ? 'Martyr requested'
-          : request.kind === 'beacon' ? 'Beacon Hill calls' : 'Guide offered';
-        desc = esc(who(deciding)) + ' is considering the offer.';
+          : request.kind === 'beacon' ? pathName(at(here()))
+          : request.kind === 'request' ? 'Guide requested' : 'Guide offered';
+        desc = esc(who(deciding)) + ' is deciding.';
       }
       note = 'Waiting for ' + esc(controllerName(deciding));
     }

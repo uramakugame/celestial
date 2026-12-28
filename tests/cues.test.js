@@ -214,6 +214,19 @@ test('Giving and Beacon Hill wait for agreement, with the same giving cue for th
   const call = table({ x: -1, tile: Path.BeaconHill, setup(game) { game.p[1].x = -5; } });
   call([], 'beacon', 1);
   call(['beacon'], 'respond', true);
+  const request = table({ hand: [Guide.Shepherd], ally: [Guide.Wanderer, Guide.Guardian] });
+  request([], 'requestGuide', 1);
+  request([], 'respond', false);
+  request([], 'requestGuide', 1);
+  request(['give'], 'respond', true, Guide.Guardian);
+});
+
+test('Travel to the Temple of Return plays the movement cue', () => {
+  const move = table({ dice: [4, 3], sky: [Sky.Benevolence], slot: {3: Guide.Weaver}, setup(game) {
+    game.map[3] = Path.TempleOfReturn;
+    game.seen[3] = true;
+  } });
+  move(['move'], 'move', 3);
 });
 
 test('Game endings have a dedicated cue, threshold returns use ordinary movement', () => {

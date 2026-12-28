@@ -1,7 +1,7 @@
 function lab() {
   const r = arr(6, (i) => [i + 1, i + 1]),
     before = s.phase === 'before',
-    after = s.phase === 'after' && !s.balanceWin;
+    after = s.phase === 'after';
   pop(
     'Playtest',
     '<p>Practice saves separately in this tab. Return to your journey at any time.</p>' +
@@ -67,7 +67,9 @@ function lab() {
           'Return across a gap',
           'Temple of Silence + Transcendence',
           pathName(Path.HiddenValley) + ' · Martyr',
-          'The Observatory · Mercy’s Well',
+          'The Observatory · Communion',
+          'Shepherd · request',
+          'The Fault Line + Harmony',
         ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
@@ -383,6 +385,21 @@ function preset(i) {
       s.revealed = [Sky.Isolation, Sky.Harmony, Sky.Communion];
       s.sky = Sky.Communion;
     }
+    if (i === 40) {
+      // The watcher can help a Lost traveler without leaving the Light Path.
+      me().x = 2;
+      s.p[1].x = -2;
+      giveTo(1, Guide.Guardian, Guide.Wanderer);
+      Object.assign(s.slot, { 1: Guide.Weaver, 2: Guide.Shepherd });
+      overrideSky(Sky.Transcendence);
+    }
+    if (i === 41) {
+      me().x = 1;
+      [s.map[1], s.map[3]] = [Path.FaultLine, Path.TempleOfReturn];
+      giveTo(0, Guide.Weaver, Guide.Wanderer);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer });
+      overrideSky(Sky.Harmony);
+    }
     for (const n of boardNums()) {
       const occupied = s.p.some((p) => p.x === n);
       if ((n > 0 && slot(n)) || occupied) s.seen[n] = true;
@@ -395,8 +412,9 @@ function preset(i) {
     for (let p of s.p.slice(1)) while (rest.length && p.h.length < 2) p.h.push(rest.shift());
     begin();
     log('Practice position.');
-    if ([16, 21, 22, 32].includes(i)) return;
-    if (i === 15 || i === 30 || i === 39) return roll([4, 5]);
+    if ([16, 21, 22, 32, 40].includes(i)) return;
+    if (i === 15 || i === 30 || i === 41) return roll([4, 5]);
+    if (i === 39) return roll([4, 4]);
     if (i === 37 || i === 38) return roll([4, 2]);
     if (i === 33 || i === 36) return roll([5, 2]);
     if (i === 34 || i === 35) return roll([6, 2]);

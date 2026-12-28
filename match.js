@@ -10,17 +10,17 @@ const rules = new Script(
     start(names, journey) { fresh(names, journey); },
     get state() { return s; },
     set state(game) { s = game; },
-    commands, castFor, guardianOwner, offers, transfers,
+    commands, castFor, guardianOwner, offers, transfers, shepherdDonors,
     cancelMove, offer, give, beaconTargets, beacon, log, who, gname
   })`,
   { filename: 'celestial-rules.js' },
 );
 
 const signatures = {
-  reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', beacon: 'n', ignorePath: '', change: 'dn', swap: 'nn',
-  give: 'nnb', leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
+  reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', beacon: 'n', change: 'dn', swap: 'nn',
+  give: 'nnb', requestGuide: ['n', 'nn'], leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', moveOffer: 'nnn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
-  resolveTest: '', settleTie: '', nextTurn: '', respond: 'b',
+  resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'],
 };
 function validAction(action) {
   if (!action || typeof action.name !== 'string' || !Array.isArray(action.args) ||
@@ -54,9 +54,16 @@ function createMatch(names, saved = null, journey = '5/5') {
     if (engine.state.phase === 'catch') return engine.guardianOwner();
     return engine.state.a;
   }
-  function respond(yes) {
+  function respond(yes, choice) {
     const {kind, to, guide, shepherd} = prompt;
-    if (kind === 'beacon') {
+    if (choice !== undefined && (!yes || kind !== 'request')) throw Error('Unexpected Guide choice.');
+    if (kind === 'request') {
+      if (yes) {
+        if (!engine.shepherdDonors().includes(to) || !engine.state.p[to].h.includes(choice))
+          throw Error('Choose a Guide you carry.');
+        engine.commands.requestGuide(to, choice);
+      } else engine.log(engine.who(to) + ' declined the Shepherd’s request.');
+    } else if (kind === 'beacon') {
       if (yes) engine.beacon(to);
       else engine.log(engine.who(to) + ' declined the call to Beacon Hill.');
     } else if (kind === 'martyr') {
@@ -93,7 +100,7 @@ function createMatch(names, saved = null, journey = '5/5') {
     if (s.phase === 'end' || !owned.includes(decision())) throw Error('Another traveler must act.');
     if (prompt) {
       if (name !== 'respond') throw Error('Answer the offer first.');
-      respond(args[0]);
+      respond(...args);
       castIndex = null;
       return;
     }
@@ -101,6 +108,19 @@ function createMatch(names, saved = null, journey = '5/5') {
       throw Error('That decision is unavailable.');
     if (name === 'moveOffer') return moveOffer(...args);
     const [to, guide, shepherd] = args;
+    if (name === 'requestGuide') {
+      // A remote donor chooses what to give. Only a person leading both
+      // travelers can send that choice with the request itself.
+      if (!engine.shepherdDonors().includes(to)) throw Error('That request is unavailable.');
+      if (owned.includes(to)) {
+        if (!s.p[to].h.includes(guide)) throw Error('Choose a Guide you carry.');
+      } else {
+        if (guide !== undefined) throw Error('The other traveler must choose a Guide.');
+        prompt = {kind: 'request', to};
+        castIndex = null;
+        return;
+      }
+    }
     if (name === 'cancelMove' && args[0]) {
       // A human controlling both travelers may decline in the local choice dialog.
       const volunteer = engine.offers().find(([i]) => i !== s.a);

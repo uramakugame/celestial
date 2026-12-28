@@ -94,12 +94,10 @@ function begin(test = isThreshold(here())) {
     phase: 'before',
     dice: null,
     preview: [],
-    balanceWin: null,
     landingFall: null,
     shieldedLegacy: false,
     used: null,
     usedGuides: [],
-    ignored: false,
     beaconUsed: false,
     rerolled: [],
     rollNotes: [],
@@ -126,7 +124,7 @@ function resetSpread(k = -1) {
 // while the player rolling the dice decides whether to change the sky.
 function observing() {
   return s.rolled && s.spread.length - s.revealed.length >= 2 && !protectedByFool() &&
-    s.p.some((p, i) => at(p.x) === Path.Observatory && !(i === s.a && s.ignored));
+    s.p.some((p) => at(p.x) === Path.Observatory);
 }
 function reveal(index) {
   const k = s.spread[index];
@@ -145,7 +143,7 @@ function reveal(index) {
   s.sky = k;
   s.stats.draws++;
   const t = skyname(k) + ' · ' + skies[k][1];
-  if (s.rolled) finishSky(t);
+  if (s.rolled) done(t);
   else {
     s.phase = 'before';
     log(t);
@@ -153,9 +151,11 @@ function reveal(index) {
 }
 // Check location and Path restrictions before borrowing a watching Fool.
 // The borrowed Fool then silences the sky, including Transcendence itself.
-function skyReaches(k) {
+function skyReaches(k, i = s.a) {
   if (!s.revealed.includes(k)) return false;
-  const origin = s.test || s.ignored ? null : at(s.origin);
+  // The active traveler carries the starting Path's restrictions for the turn.
+  // Other travelers receive help according to their own location.
+  const origin = i !== s.a ? at(s.p[i].x) : s.test ? null : at(s.origin);
   return !(
     (origin === Path.HallowedGrove && alignment(k) === 'Dark') ||
     (origin === Path.SunlessCourt && alignment(k) === 'Light')
@@ -169,9 +169,14 @@ function protectedByFool(i = s.a) {
     (s.shieldedLegacy || (s.slot[p.x] === Guide.Fool && skyReaches(Sky.Transcendence)))
   );
 }
+function benevolenceCovers(k, i = s.a) {
+  return k >= 8 && k !== Path.Observatory && k !== Path.TempleOfReturn &&
+    skyReaches(Sky.Benevolence, i);
+}
 function path() {
-  if (s.test || s.ignored || protectedByFool()) return -1;
+  if (s.test || protectedByFool()) return -1;
   const k = at(s.origin) ?? -1;
+  if (benevolenceCovers(k)) return -1;
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
 }
 function active(k) {
@@ -186,14 +191,12 @@ const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
 const canManageGuides = () => ['before', 'after', 'done'].includes(s.phase);
 const canAct = () => canManageGuides() || s.phase === 'discover';
 function canGiveNow() {
-  // Gifts can change the totals until a Harmony Path win has been committed.
-  return canAct() && !(s.phase === 'after' && s.balanceWin);
+  return canAct() && !active(Sky.Isolation);
 }
 // The Temple of Silence and the Hidden Valley only restrict travelers standing there.
-// Benevolence covers the starting space, even if the traveler stays put.
 function locationBlocks(k, i = s.a) {
   const x = s.p[i].x;
-  return at(x) === k && !protectedByFool(i) && !(i === s.a && x === s.origin && s.ignored);
+  return at(x) === k && !protectedByFool(i) && !benevolenceCovers(k, i);
 }
 function permit(k) {
   if (!companions().includes(k) || usedGuide(k)) return false;
@@ -208,14 +211,6 @@ function spend(k) {
   if (!usedGuide(k)) s.usedGuides.push(k);
   s.used = k;
   log(who() + ' calls on the ' + gname(k) + '.');
-}
-function canIgnorePath() {
-  return s.phase === 'before' && path() >= 8 && active(Sky.Benevolence);
-}
-function ignorePath() {
-  if (!canIgnorePath()) return;
-  s.ignored = true;
-  log('Benevolence shields ' + who() + '.');
 }
 function nextTurn() {
   if (s.phase !== 'done') return;
@@ -258,7 +253,7 @@ function recordRoll(t) {
   log(t);
 }
 function roll(forced = null) {
-  if (s.phase !== 'before' && !(s.phase === 'after' && forced && !s.balanceWin)) return;
+  if (s.phase !== 'before' && !(s.phase === 'after' && forced)) return;
   if (
     forced &&
     (!Array.isArray(forced) ||
@@ -304,7 +299,7 @@ function alreadyRerolled(name) {
 }
 // Dice actions target Light (0), Dark (1), or both, even if the face stays the same.
 function diceActions() {
-  if (s.phase !== 'after' || !s.dice || s.balanceWin || path() === Path.ShrineOfVows) return [];
+  if (s.phase !== 'after' || !s.dice || path() === Path.ShrineOfVows) return [];
   const a = [];
   // The Alchemist compares the visible faces before bonuses or Reversal.
   const [light, dark] = s.dice;
@@ -349,7 +344,7 @@ function canUse(k, owner = s.a) {
   if (k === Guide.Guardian) return s.phase === 'catch' && owner === guardianOwner();
   if (k === Guide.Martyr) return s.phase === 'offer' && owner === eligibleMartyr();
   if (owner !== s.a || !canAct() || !permit(k)) return false;
-  if (k === Guide.Shepherd) return transfers(true).length > 0;
+  if (k === Guide.Shepherd) return transfers(true).length > 0 || shepherdDonors().length > 0;
   if (k === Guide.Architect) return swaps().length > 0;
   if (k === Guide.Wanderer) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
   return diceActions().some((a) => a.source === k);
@@ -358,21 +353,30 @@ function canUse(k, owner = s.a) {
 function scores() {
   const [l, d] = s.dice;
   if (l === d) return [l, d];
-  // A win at the Well or Fault Line was settled before the sky changed.
-  // Its only modifier is the +1 on the lower face from Lost or Attuned.
-  if (s.balanceWin) return [Math.max(l, d), Math.max(l, d)];
   const lightBonus = Number(hand().length === 2) + Number(path() === Path.WeepingWillow);
   return [l + lightBonus, d + Number(hand().length === 0)];
 }
-function result() {
-  if (s.balanceWin) return s.balanceWin;
+// Return the winning rule with the outcome so the table shows what decided it.
+function rollDecision() {
   const [light, dark] = s.dice;
-  if (light === dark) return light === 1 ? 'Quiet' : 'Celestial';
+  if (light === dark) return { outcome: light === 1 ? 'Quiet' : 'Celestial' };
   const [l, d] = scores();
-  if (l !== d) return (l > d) !== active(Sky.Reversal) ? 'Light' : 'Dark';
-  if (path() === Path.FaultLine) return 'Dark';
-  if (path() === Path.MercysWell) return 'Light';
-  return 'Balance';
+  if (l !== d) {
+    const reversed = active(Sky.Reversal);
+    return {
+      outcome: (l > d) !== reversed ? 'Light' : 'Dark',
+      rule: reversed ? skyname(Sky.Reversal) : '',
+    };
+  }
+  // On Balance an active Path takes precedence over a Celestial.
+  const tile = path();
+  if (tile === Path.FaultLine) return { outcome: 'Dark', rule: pathName(tile) };
+  if (tile === Path.MercysWell) return { outcome: 'Light', rule: pathName(tile) };
+  if (active(Sky.Harmony)) return { outcome: 'Light', rule: skyname(Sky.Harmony) };
+  return { outcome: 'Balance' };
+}
+function result() {
+  return rollDecision().outcome;
 }
 // Use the faces left by the final reroll or flip. A bonus may decide the
 // winner, but cannot supply the six. Ties and threshold tests are separate.
@@ -392,45 +396,23 @@ function done(t) {
   s.done = t;
   log(t);
 }
-// Balance describes the totals, independently of the win a Path may award.
-function harmonyReady() {
-  if (s.phase !== 'after' || s.balanceWin || !s.dice ||
-      s.dice[0] === s.dice[1] || !active(Sky.Harmony)) return false;
-  const [l, d] = scores();
-  return l === d;
-}
 function skyOpportunity() {
-  return s.phase === 'spread' ||
-    (s.phase === 'after' && (result() === 'Celestial' || harmonyReady()));
+  return s.phase === 'spread' || (s.phase === 'after' && result() === 'Celestial');
 }
 function canQuiet() {
   return s.rolled && !s.preview?.length && skyOpportunity() && active(Sky.Communion);
 }
-function finishSky(message) {
-  if (!s.balanceWin) return done(message);
-  // The new sky can change movement, but never the resolved dice or Path win.
-  log(message);
-  s.phase = 'after';
-}
-function settleTie(useHarmony = false) {
+function settleTie() {
   if (s.phase !== 'after') return;
   const outcome = result();
-  if (useHarmony && !harmonyReady()) return;
-  if (outcome === 'Balance' && !useHarmony) {
+  if (outcome === 'Balance') {
     done('Balance. ' + who() + ' stays at ' + loc(here()) + '.');
   } else if (outcome === 'Quiet') {
     resetSpread();
     done('Quiet Skies. All twelve Celestials are face down in their original positions.');
-  } else if (outcome === 'Celestial' || useHarmony) {
+  } else if (outcome === 'Celestial') {
     const full = s.revealed.length === s.spread.length && !canQuiet();
-    if (useHarmony) {
-      if (outcome !== 'Balance') {
-        s.balanceWin = outcome;
-        log(pathName(path()) + ' · Balance gives ' + who() + ' a ' + outcome + ' win.');
-      }
-      log('Harmony · ' + who() + ' uses Balance to change the sky.');
-    }
-    if (full) finishSky('All twelve Celestials are revealed.');
+    if (full) done('All twelve Celestials are revealed.');
     else s.phase = 'spread';
   }
 }
@@ -439,7 +421,7 @@ function quiet(index) {
   if (s.phase !== 'spread' || !canQuiet() || !s.revealed.includes(k)) return;
   s.revealed.splice(s.revealed.indexOf(k), 1);
   s.sky = s.revealed.at(-1) ?? -1;
-  finishSky('Communion · ' + who() + ' quiets ' + skyname(k) + '.');
+  done('Communion · ' + who() + ' quiets ' + skyname(k) + '.');
 }
 function resolveTest() {
   if (!s.test || s.phase !== 'after' || !isThreshold(here())) return;
@@ -612,7 +594,7 @@ function swap(x, y) {
 }
 function transfers(shepherd = false) {
   const a = [];
-  if (!canGiveNow() || active(Sky.Isolation)) return a;
+  if (!canGiveNow()) return a;
   if (shepherd && !permit(Guide.Shepherd)) return a;
   const offered = shepherd ? hand().filter((g) => g !== Guide.Shepherd) : hand();
   s.p.forEach((p, i) => {
@@ -626,18 +608,32 @@ function give(i, g, shepherd = false) {
   if (typeof shepherd !== 'boolean') return;
   if (!transfers(shepherd).some(([player, guide]) => player === i && guide === g)) return;
   if (shepherd) spend(Guide.Shepherd);
-  hand().splice(hand().indexOf(g), 1);
-  s.p[i].h.push(g);
-  const message = who() + ' gives the ' + gname(g) + ' to ' + who(i) + '.';
+  passGuide(s.a, i, g);
+}
+function shepherdDonors() {
+  if (!canGiveNow() || !permit(Guide.Shepherd) || !recipient(s.a)) return [];
+  return s.p.flatMap((p, i) => i !== s.a && p.h.length ? [i] : []);
+}
+// The donor chooses a companion. Only an accepted handoff spends the Shepherd.
+function requestGuide(i, g) {
+  if (!shepherdDonors().includes(i) || !s.p[i].h.includes(g)) return;
+  spend(Guide.Shepherd);
+  passGuide(i, s.a, g);
+}
+function passGuide(from, to, g) {
+  const held = s.p[from].h;
+  held.splice(held.indexOf(g), 1);
+  s.p[to].h.push(g);
+  const message = who(from) + ' gives the ' + gname(g) + ' to ' + who(to) + '.';
   log(message);
   if (s.phase === 'done') s.done = message;
 }
-// Beacon Hill belongs to the location underfoot, including after a landing
-// or Architect swap. Calling a traveler never activates a second landing.
+// Beacon Hill can call a traveler from deeper in Darkness, even on arrival
+// or after an Architect swap. A call leaves the caller's move available.
 function beaconTargets() {
   if (!canAct() || s.beaconUsed || at(here()) !== Path.BeaconHill ||
       protectedByFool() || active(Sky.Eclipse)) return [];
-  return s.p.flatMap((p, i) => i !== s.a && p.x < 0 && p.x !== here() ? [i] : []);
+  return s.p.flatMap((p, i) => p.x < here() ? [i] : []);
 }
 function beacon(i) {
   if (!beaconTargets().includes(i)) return;
@@ -734,8 +730,7 @@ function stayReason(options = routes()) {
     : '';
 }
 function stay() {
-  if (skyOpportunity() && s.revealed.length === s.spread.length &&
-      !['Light', 'Dark'].includes(result())) {
+  if (skyOpportunity() && s.revealed.length === s.spread.length) {
     done('All twelve Celestials are revealed. Stay here.');
     return;
   }

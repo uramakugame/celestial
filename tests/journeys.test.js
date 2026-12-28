@@ -58,10 +58,12 @@ test('Default old saves to the short board and validate the full extent of long 
   const legacy = JSON.parse(engine.deal());
   delete legacy.journey;
   delete legacy.beaconUsed;
+  legacy.templeUsed = true;
   legacy.declared = -1;
   const migrated = JSON.parse(engine.decode(JSON.stringify(legacy)));
   assert.equal(migrated.journey, '5/5');
   assert.equal(migrated.beaconUsed, false);
+  assert.ok(!('templeUsed' in migrated));
   assert.deepEqual(migrated.slot, legacy.slot);
   const long = JSON.parse(engine.deal('5/9'));
   assert.throws(() => engine.decode(JSON.stringify({ ...long, journey: '9/5' })));

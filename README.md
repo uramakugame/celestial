@@ -28,9 +28,9 @@ Choose your journey in local setup or as lobby host.
 
 ## Online decisions and reconnects
 
-The server deals cards, rolls dice, validates actions and sends the same visible board to every participant. It withholds unrevealed cards. Only the person leading the current traveler acts, except when another person's decision is needed. The recipient accepts or declines a Guide or a call from Beacon Hill. The owner of the Martyr or Guardian decides whether to intervene. When someone controls both travelers, that person makes both decisions. Undo and Playtest stay on the local table.
+The server deals cards, rolls dice, validates actions and sends the same visible board to every participant. It withholds unrevealed cards. Only the person leading the current traveler acts, except when another person's decision is needed. A traveler can accept or decline a Guide or a call from Beacon Hill. When the Shepherd asks for help, the traveler chooses which Guide to send or may decline. The owner of the Martyr or Guardian decides whether to intervene. When someone controls both travelers, that person makes both decisions. Undo and Playtest stay on the local table.
 
-Your table immediately shows choices about a visible Guide at your location, the Architect's swap, the Alchemist's flip and Benevolence. You can follow these with another action, including **Roll dice** or **End turn**. The server checks each action in order. Other players see confirmed changes. If a decision is rejected or the connection drops, your table returns to the confirmed board and cancels pending choices.
+Your table immediately shows choices about a visible Guide at your location, the Architect's swap and the Alchemist's flip. You can follow these with another action, including **Roll dice** or **End turn**. The server checks each action in order. Other players see confirmed changes. If a decision is rejected or the connection drops, your table returns to the confirmed board and cancels pending choices.
 
 Refresh in the same tab to recover your place. The invite contains only the lobby code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. A finished group's host can return everyone to the lobby.
 
@@ -106,6 +106,7 @@ Open **Playtest** and choose a scenario. Presets use Departure. Use **Undo** to 
 - **Undertow + Duality · fall** starts at Dark I with an empty Dark III. The Guardian can catch you at Dark III. Decline to fall all the way to the Precipice.
 - **Summit · Transcendence** starts at the Summit with the Alchemist in hand and the Architect watching. Use the Architect before rolling or while deciding the roll. Both Guides can help in the same test.
 - **Shepherd · send once** starts at Dark I with the Shepherd and Weaver. Send the Weaver, then pick up the Seer. The Shepherd has acted this turn. Try leaving the Seer and moving to Dark II to see that a new pickup still uses the same turn.
+- **Shepherd · request** starts Lost at Light II. Use Transcendence to ask Player 2 for help through the watching Shepherd. Player 2 can send the Guardian or Wanderer, or decline.
 - **Fool + Reversal** shows Light 2 and Dark 6. Swap the Fool for the Seer to change the winner without rerolling.
 - **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Origin. The Seer catches the fall.
 - **Duality · optional rerolls** starts on Echo Cave with Light 1 and Dark 5. Tap either die to see the Weaver, Echo Cave and Providence. Each rerolls both dice. The Alchemist can flip the pair to Light 6 and Dark 2.
@@ -114,14 +115,15 @@ Open **Playtest** and choose a scenario. Presets use Departure. Use **Undo** to 
 - **Origin · Undertow** starts Lost with Light 4 and Dark 5. The Lost bonus brings Dark to 6, so this is an ordinary fall. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark IV.
 - **Transcendence · Mercy’s Well** starts Lost with Light 4 and Dark 3. The extra point for Dark creates Balance, which Mercy’s Well turns into Light. Take the Wanderer and Reversal gives Dark the win. Leave the Wanderer watching Dark I to restore Balance and borrow its extra step toward Light I.
 - **Beacon Hill · rescue** invites a traveler back from the Precipice. Their next turn starts on Beacon Hill, safely away from the Abyss Roll.
-- **Temple of Return · shortcut** allows a direct move from Origin to Light III. Light I and II stay hidden, and both still need Guides before anyone can enter the Summit.
+- **Temple of Return · shortcut** allows a direct move from Origin to Light III. Light I and II stay hidden and still need Guides before anyone can enter the Summit.
 - **Shrine of Vows · fixed dice** keeps Light 6 and Dark 2 despite Oppression, the Weaver and the Alchemist. The extra step from the Light 6 is still available.
 - **Light 6 · extra step** gives one or two steps in either direction. Offer the Architect on Light II to leave a gap at Light I.
 - **Return across a gap** starts Lost at Light III. Stay there or go back to the Guide at Light I, crossing an unguarded Light II.
-- **Harmony + Communion · Balance** offers three choices. Stay with the same sky, awaken a face-down card or quiet a face-up card.
+- **Harmony + Communion · Balance** starts Attuned at Light 4 and Dark 5. Harmony turns the equal totals into a Light win. Replace the dice with double fives to reveal a Celestial or use Communion.
+- **The Fault Line + Harmony** starts with the same Balance. The active Fault Line takes precedence over Harmony and gives a Dark win.
 - **Temple of Silence + Transcendence** shows a watching Weaver and two carried Guides. Try a swap. All three still fall under the Temple’s rule.
 - **The Hidden Valley · Martyr** lets another player offer the Martyr as you enter. Swap your Weaver for the Martyr after landing.
-- **The Observatory · Mercy’s Well** starts Attuned at Light 4 and Dark 5. Your Light bonus creates Balance and the Well grants a Light win. Before moving, use Harmony to awaken one of two cards with help from the traveler at the Observatory, or quiet Isolation through Communion. Move directly to keep the sky unchanged.
+- **The Observatory · Communion** starts with double fours. A traveler at the Observatory lets you look at two hidden cards and awaken one. You can also quiet Isolation through Communion before looking.
 
 ## Rules at a glance
 
@@ -129,9 +131,11 @@ Shuffle the twelve Celestials once at setup. Choose one face-down Celestial to b
 
 1. **Matching faces** take precedence over bonuses. Stay in place. Double ones bring Quiet Skies. Turn all Celestials face down in place, ending their effects. Pairs from 2 to 6 let you awaken a face-down Celestial. If you remember a card’s position, you can awaken it again.
 2. **Different faces** use the Guides in hand. Lost (zero) adds 1 to Dark, Guided (one) gives no bonus and Attuned (two) adds 1 to Light. The Weeping Willow adds 1 to Light, so an Attuned traveler there adds 2. The higher total wins, or the lower under Reversal.
-3. **Balance** means different faces with equal totals. Mercy’s Well grants a Light win and the Fault Line forces a Dark win. Elsewhere you stay in place. With **Harmony**, you may change the sky on Balance in all three cases. Choose before moving. A change to the sky preserves the win.
+3. **Balance** means different die faces with equal totals. You usually stay in place. Mercy’s Well and Harmony each grant a Light win. The Fault Line gives a Dark win.
 
-**Communion** lets you quiet a Celestial instead of awakening one on a pair of 2s through 6s or on Balance with Harmony. Turn one face-up card face down in its own spot. You can choose Communion itself. This works even under Isolation or with all twelve cards face up. Double ones still clear the entire sky.
+**Card effects** apply together whenever possible. When effects conflict, active Paths take precedence over Celestials.
+
+**Communion** lets you quiet a Celestial instead of awakening one on a pair of 2s through 6s. Turn one face-up card face down in its own spot. You can choose Communion itself. This works even under Isolation or with all twelve cards face up. Double ones still clear the entire sky.
 
 **The Observatory** helps the whole group while a traveler stands there. When revealing a Celestial, choose two face-down cards, look at both and awaken one. Return the other face down in its spot. If only one remains, reveal it as usual. Choose whether to use Communion before looking. Double ones still clear the sky.
 
@@ -139,15 +143,17 @@ Shuffle the twelve Celestials once at setup. Choose one face-down Celestial to b
 
 At the Shrine of Vows, the dice cannot be flipped or rerolled, including by Oppression. Hand bonuses and Reversal still apply.
 
-**Benevolence** lets you ignore your current Light Path before rolling, even when Lost. You keep your usual hand bonus. Sunless Court blocks Benevolence along with the other Light Celestials.
+**Benevolence** automatically makes Light Path effects dormant, even for Lost travelers. The Observatory and Temple of Return stay available. Sunless Court blocks Benevolence along with the other Light Celestials. While the Shrine of Vows is dormant, flips and rerolls work as usual, including the required Oppression reroll.
 
 All travelers start at Origin. Only Origin, the Summit and the Precipice start face up. A traveler reveals the Path and any waiting Guide where they land. Jumping or falling past a hidden Path leaves it hidden. A discovered Path stays visible for everyone.
 
 You may pick up, leave or swap a Dark Guide before rolling, while deciding the roll and after landing. A Light watcher always needs a replacement. Celestials apply at Origin from the opening reveal. Entering Origin still requires no Guide.
 
-**Give before rolling, while deciding a roll or after landing.** Only the active player can give. Giving a Guide immediately updates bonuses, abilities and destinations for an open roll. Resolve mandatory rerolls first. Once you commit to a move or sky change, finish resolving it before giving again.
+**Share Guides before rolling, while deciding a roll or after landing.** The active traveler initiates each transfer. Changing your hand immediately updates bonuses, abilities and destinations for an open roll. Resolve mandatory rerolls first. Once you commit to a move or sky change, finish resolving it before sharing again.
 
-Give a Guide to a willing traveler who shares your space and has room in hand. Only the Shepherd can send another Guide across any distance, once per turn. You may give the Shepherd itself on your space. Isolation prevents giving Guides and offering the Martyr.
+Use **Give Guide** to offer any Guide, including the Shepherd, to a traveler on your space. Both travelers must agree and the recipient needs room in hand. Isolation blocks giving, requesting and offering the Martyr.
+
+**The Shepherd** can send another Guide or request one across any distance. The traveler you ask chooses which companion to send or declines. Once a Guide changes hands through the Shepherd, its ability is spent for the turn. With Transcendence, even a Lost traveler can ask through the Shepherd watching their space.
 
 In **the Hidden Valley**, you cannot receive Guides from other travelers, even through the Shepherd. You can still swap a companion with the Guide watching that space. Another traveler may offer the Martyr to watch the Hidden Valley as you enter, or to watch your next Light destination as you leave.
 
@@ -165,13 +171,15 @@ Undertow and Glass Ridge each add one required step. Together they can bring a H
 
 On a Light win, choose a step in either direction. A 6 showing on the Light die and the Wanderer each offer an extra step either way. Radiance and Sunrise Pass each offer one toward Light. These bonuses stack. You can jump gaps. A Light destination needs a Guide, which you can offer on arrival.
 
-- **Retrace** toward Dark along a continuous stretch of discovered locations, even through Origin. If an empty Light space is immediately behind you, you may return directly to the nearest lower guided Light space or Origin. Each option uses your whole move.
-- **Temple of Return** lets you travel directly to the revealed, guided Temple on a Light win from Origin or Light. This shortcut only reaches the Temple. Intervening spaces can remain undiscovered.
-- **Beacon Hill** lets you call a willing traveler from anywhere in Darkness, including the Precipice, once per turn while standing here. Use it before moving or on arrival. The traveler keeps their companions. Their next turn starts here.
+**Retrace** toward Dark along a continuous stretch of discovered locations, even through Origin. If an empty Light space is immediately behind you, you may return directly to the nearest lower guided Light space or Origin. Each option uses your whole move.
+
+**Temple of Return** lets you travel directly to the revealed Temple on a Light win from Origin or Light if a Guide watches it. The trip uses your whole move. You can cross gaps, but you can only land at the Temple. The Fool blocks the shortcut.
+
+**Beacon Hill** lets you call one willing traveler per turn from deeper in Darkness, including the Precipice. You can call while standing there, even on arrival. You keep your move and the traveler brings their companions. Watching Guides stay in place. The Fool and Eclipse block the call.
 
 Use the Architect once during your turn, even after arriving. Select a highlighted Path on the board, then another revealed ordinary Path on the same side. Selecting the first again clears the choice. Cancel or Escape exits without spending the ability. The dice, players and watching Guides stay in place.
 
-Every ordinary Light Path needs a Guide before anyone enters the Summit. You can offer the last Guide on the Summit itself. Finish the turn on arrival at either threshold and test on your next turn. At the Summit, Light wins the game for everyone. At the Precipice, Dark ends the journey in the Abyss. An opposite result takes you back one space toward Origin. You may give after returning. Matching faces or Balance keep you at the threshold until your next turn. Tests offer no movement bonuses and cannot cause a Hard Fall.
+Every ordinary Light Path needs a Guide before anyone enters the Summit. You can offer the last Guide on the Summit itself. Finish the turn on arrival at either threshold and test on your next turn. At the Summit, Light wins the game for everyone. At the Precipice, Dark ends the journey in the Abyss. An opposite result takes you back one space toward Origin. You may give after returning. Matching faces keep you at the threshold until your next turn. Balance does the same unless Harmony grants a Light win. Tests offer no movement bonuses and cannot cause a Hard Fall.
 
 **Duality** makes every reroll and flip affect both dice together. Each ability keeps its own use limit. The Alchemist normally flips only the higher face once after rolling, including at a threshold, before bonuses or Reversal. With Duality the Alchemist can also flip doubles. Each die turns to its opposite face, so 1 becomes 6, 2 becomes 5 and 3 becomes 4, or vice versa.
 

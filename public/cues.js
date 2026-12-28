@@ -65,7 +65,8 @@ function journeyCues(before, after, castIndex = null) {
     return ['move'];
   }
 
-  if (after.p.some((p, i) => i !== a && p.h.length > before.p[i].h.length)) return ['give'];
+  if (invoked(Guide.Shepherd) || after.p.some((p, i) => i !== a && p.h.length > before.p[i].h.length))
+    return ['give'];
   const old = before.slot[x], next = after.slot[x];
   if (old === next) return [];
   if (old == null) return ['leave'];
