@@ -35,7 +35,6 @@ const journeyAudio = (() => {
   ];
   const picker = byId('previewTrack'), toggle = byId('previewToggle'), seek = byId('previewSeek');
   const previous = byId('previewPrevious'), next = byId('previewNext'), stop = byId('previewStop');
-  for (const [key, title] of tracks) picker.add(new Option(title, key));
   const prefs = { music: 32, effects: 65, muted: false };
   const storageKey = 'celestial-sound';
   try {
@@ -83,6 +82,9 @@ const journeyAudio = (() => {
   function fade(node, value, seconds) {
     node.gain.setTargetAtTime(value, context.currentTime, seconds);
   }
+  function prepareEffects() {
+    if (context && level('effects')) buffer('effects');
+  }
   function release(seconds) {
     if (!music) return;
     const { name, source, gain, started } = music;
@@ -96,7 +98,7 @@ const journeyAudio = (() => {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
     fade(musicGain, level('music') * (score || preview ? 1 : .6), transition);
-    if (score && level('effects')) buffer('effects');
+    if (score) prepareEffects();
     const name = theme();
     const request = preview;
     const current = () => level('music') && !request?.paused && request === preview &&
@@ -181,6 +183,7 @@ const journeyAudio = (() => {
     if (remaining < 1.8) advancePreview();
   }
   function showPreview() {
+    if (!picker) return;
     const i = picker.selectedIndex, silent = !level('music');
     byId('previewCount').textContent = (i + 1) + ' / ' + tracks.length;
     byId('previewDetail').textContent = silent ? (prefs.muted ? 'Unmute to listen' : 'Raise Music to listen')
@@ -228,24 +231,30 @@ const journeyAudio = (() => {
     if (picker.selectedIndex + 1 < tracks.length) startPreview(picker.selectedIndex + 1);
     else endPreview();
   }
-  toggle.onclick = () => {
-    if (preview && !preview.paused) pausePreview();
-    else startPreview(picker.selectedIndex, preview?.offset);
-  };
-  previous.onclick = () => startPreview((picker.selectedIndex + tracks.length - 1) % tracks.length);
-  next.onclick = () => startPreview((picker.selectedIndex + 1) % tracks.length);
-  picker.onchange = () => startPreview(picker.selectedIndex);
-  stop.onclick = endPreview;
-  seek.oninput = () => {
-    scrubbing = true;
-    progress();
-  };
-  seek.onchange = () => {
-    if (!preview) return;
-    startPreview(picker.selectedIndex, Math.min(seek.valueAsNumber, preview.duration), preview.paused);
-  };
-  // An invitation can open before the first gesture. Unlock in the gesture
-  // itself, including keyboard play, never by waiting for a room reply.
+  if (picker) {
+    for (const [key, title] of tracks) picker.add(new Option(title, key));
+    toggle.onclick = () => {
+      if (preview && !preview.paused) pausePreview();
+      else startPreview(picker.selectedIndex, preview?.offset);
+    };
+    previous.onclick = () => startPreview((picker.selectedIndex + tracks.length - 1) % tracks.length);
+    next.onclick = () => startPreview((picker.selectedIndex + 1) % tracks.length);
+    picker.onchange = () => startPreview(picker.selectedIndex);
+    stop.onclick = endPreview;
+    seek.oninput = () => {
+      scrubbing = true;
+      progress();
+    };
+    seek.onchange = () => {
+      if (!preview) return;
+      startPreview(picker.selectedIndex, Math.min(seek.valueAsNumber, preview.duration), preview.paused);
+    };
+  }
+  // Try autoplay on arrival. If the browser requires a gesture, resume
+  // the same context from that gesture without scheduling a second loop.
+  function audioError(error) {
+    if (error.name !== 'NotAllowedError') unavailable();
+  }
   function unlock() {
     if (document.hidden) return;
     try {
@@ -260,8 +269,8 @@ const journeyAudio = (() => {
         effectsGain.connect(context.destination);
         mix();
       }
-      if (context.state !== 'running') context.resume().catch(unavailable);
-    } catch { unavailable(); }
+      if (context.state !== 'running') context.resume().catch(audioError);
+    } catch (error) { audioError(error); }
   }
   async function play(cues) {
     if (!cues.length || !context || document.hidden || !level('effects')) return;
@@ -301,11 +310,11 @@ const journeyAudio = (() => {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) unlock();
   }, true);
   document.addEventListener('visibilitychange', () => {
-    if (!context) return;
     if (document.hidden) {
+      if (!context) return;
       for (const voice of voices) voice.stop();
       context.suspend().catch(unavailable);
-    } else unlock();
+    } else if (context || level('music')) unlock();
   });
 
   function refresh() {
@@ -361,5 +370,6 @@ const journeyAudio = (() => {
   });
   window.addEventListener('resize', positionPanel);
   refresh();
-  return { play, setJourney, beginOpening };
+  if (level('music')) unlock();
+  return { play, setJourney, beginOpening, prepareEffects };
 })();

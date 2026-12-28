@@ -4,6 +4,8 @@ let lesson = null;
 
 function startTutorial() {
   if (lesson) return;
+  // The tutorial keeps the lobby score, so preload its cues separately.
+  journeyAudio.prepareEffects();
   closeDialog();
   lesson = {
     previous: { game: s, historyStack, openingPending, practice },

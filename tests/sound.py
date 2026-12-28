@@ -57,15 +57,21 @@ def exercise(page, url):
     expect(effects).to_have_value("70")
     expect(mute).to_have_attribute("aria-pressed", "true")
     preview = page.locator("#previewToggle")
-    expect(preview).to_be_disabled()
+    development = not url.startswith("file:")
+    if development:
+        expect(preview).to_be_disabled()
+    else:
+        expect(page.locator("#soundtrack, #previewTrack")).to_have_count(0)
     assert page.evaluate("starts") == {"music": 0, "effects": 0}
     mute.click()
     expect(mute).to_have_attribute("aria-pressed", "false")
     page.wait_for_function("starts.music === 1")
     music.press("Home")
-    expect(preview).to_be_disabled()
+    if development:
+        expect(preview).to_be_disabled()
     volume(music, 30)
-    expect(preview).to_be_enabled()
+    if development:
+        expect(preview).to_be_enabled()
     page.keyboard.press("Escape")
 
     page.locator("#learnHome").click()
@@ -197,17 +203,20 @@ def adaptive_music(page, url):
         page.wait_for_function("score.playing.size === 1 && [...score.playing][0].loop")
         assert page.evaluate("score.starts") == expected
 
-    assert page.evaluate("score.starts") == []
-    hosted = not url.startswith("file:")
-    if hosted:
-        # A player can create a lobby without clicking anywhere first.
-        page.locator("#displayName").focus()
-        page.keyboard.type("Ada")
-    else:
-        page.locator(".frontTitle h1").click()
+    # The lobby and the whole tutorial share a single, quieter Origin loop.
     check("journey")
     check_level(quiet=True)
+    page.locator("#learnHome").click()
+    page.wait_for_function("lesson?.steps.length === 1")
+    page.evaluate("lessonFinalClimb(); render()")
+    check_level(quiet=True)
+    page.locator("#returnJourney").click()
+    expect(page.locator("#home")).to_be_visible()
+    check_level(quiet=True)
+    hosted = not url.startswith("file:")
     if hosted:
+        page.locator("#displayName").focus()
+        page.keyboard.type("Ada")
         page.locator("#createRoom").click()
         expect(page.locator("#startRoom")).to_be_visible()
         check_level(quiet=True)
@@ -269,10 +278,11 @@ def adaptive_music(page, url):
         }""", [light, dark])
         check(track)
 
-    preview_music(page, check)
-    # Resume the original Summit layout after simulating a remote move.
-    page.evaluate("arrive(s.p[2], 0); render()")
-    check("summit")
+    if hosted:
+        preview_music(page, check)
+        # Resume the original Summit layout after simulating a remote move.
+        page.evaluate("arrive(s.p[2], 0); render()")
+        check("summit")
     for side, track in [("Light", "enlightenment"), ("Dark", "abyss")]:
         page.evaluate("""light => {
             delete s.end;
@@ -372,6 +382,30 @@ def preview_music(page, check_live):
     restored("thresholds", updated)
 
 
+def blocked_autoplay(page, url):
+    # Report from the page itself. Evaluating JS through the driver can
+    # grant a user activation before the keyboard or pointer test.
+    page.add_init_script("""{
+        window.loops = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            start.apply(this, args);
+            if (this.loop) {
+                loops.push(this);
+                console.log('Initial audio state ' + this.context.state);
+            }
+        };
+    }""")
+    with page.expect_console_message(predicate=lambda m: m.text.startswith("Initial audio state ")) as event:
+        page.goto(url)
+    assert event.value.text == "Initial audio state suspended"
+    page.keyboard.press("Tab")
+    page.wait_for_function("loops[0].context.currentTime > .1")
+    page.locator("#displayName").click()
+    assert page.evaluate("loops.length === 1 && loops[0].context.state === 'running'")
+    expect(page.locator("#soundNotice")).to_be_hidden()
+
+
 def without_audio(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -389,7 +423,8 @@ def without_audio(page, url):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
+                                     args=["--autoplay-policy=no-user-gesture-required"])
         url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/"
         for width, height in [(1440, 900), (390, 844)]:
             page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce")
@@ -398,4 +433,9 @@ if __name__ == "__main__":
         adaptive_music(browser.new_page(reduced_motion="reduce"), url)
         without_audio(browser.new_page(reduced_motion="reduce"), url)
         browser.close()
+        if not url.startswith("file:"):
+            browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"),
+                                         args=["--autoplay-policy=document-user-activation-required"])
+            blocked_autoplay(browser.new_page(), url)
+            browser.close()
     print("Sound checks passed")

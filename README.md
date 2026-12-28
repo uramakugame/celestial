@@ -40,11 +40,11 @@ Gold buttons advance the turn. Teal outlines identify available moves, dice chan
 
 ## Sound
 
-Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. Audio starts with your first interaction and pauses when you hide the tab.
+Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. Music starts as the page loads when your browser allows autoplay. Otherwise, a click, tap or keypress starts it. Audio pauses while the tab is hidden.
 
-Origin plays softly on the home screen and in the lobby. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
+Origin plays softly on the home screen and in the lobby. The same loop continues through the entire tutorial, including the Summit and ending. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
 
-Under **Soundtrack**, choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
+The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
 
 Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 

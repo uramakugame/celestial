@@ -9,6 +9,14 @@ def exercise(page):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(10000)
+    page.add_init_script("""{
+        window.musicLoops = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            start.apply(this, args);
+            if (this.loop) musicLoops.push(this);
+        };
+    }""")
     page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
 
     def click(name):
@@ -105,6 +113,7 @@ def exercise(page):
 
     assert page.evaluate("localStorage.getItem(saveKey) === null")
     start()
+    page.wait_for_function("musicLoops.length > 0")
     click("Previous tutorial step")
     check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
     step("Seer")
@@ -115,6 +124,9 @@ def exercise(page):
     check("lesson.steps.length===1 && !s.revealed.length")
     page.locator("#returnJourney").click()
     page.locator("#home").wait_for()
+    # The climb, Summit, Enlightenment, replay and exit should all leave
+    # the lobby's original loop uninterrupted.
+    assert page.evaluate("musicLoops.length === 1")
     assert page.locator("#lessonStrip").count() == 0
     assert page.evaluate("localStorage.getItem(saveKey) === null")
 

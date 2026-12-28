@@ -9,6 +9,8 @@ test('Railway health, home and linked assets work without serving private source
   assert.equal(await (await get('health')).text(), 'ok');
   const html = await (await get('')).text();
   assert.match(html, /CELESTIAL/);
+  assert.match(html, /id="musicVolume"/);
+  assert.doesNotMatch(html, /id="soundtrack"|id="previewTrack"/);
   const files = [...html.matchAll(/(?:href|src)="([\w.-]+)"/g)].map((m) => m[1]);
   for (const name of ['engine.js', 'actions.js', 'lobby.js', 'seats.js', 'tutorial.js', 'tutorial.css', 'lobby.css',
     'sound.js', 'cues.js', 'sound.css'])
@@ -24,7 +26,7 @@ test('Railway health, home and linked assets work without serving private source
     assert.ok(size > 0);
     assert.equal(size, Number(response.headers.get('content-length')));
   }
-  for (let file of ['.git/config', 'server.js', 'package.json', '.env'])
+  for (let file of ['.git/config', 'server.js', 'package.json', '.env', 'dev/soundtrack.html'])
     assert.equal((await get(file)).status, 404);
 });
 
