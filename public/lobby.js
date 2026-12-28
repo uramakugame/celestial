@@ -194,6 +194,7 @@ function finishUpdate(request) {
 }
 function receiveRoom(next) {
   if (online && online.version >= next.version) return;
+  const startedHere = sending?.path === 'start';
   // The watch request can deliver a committed move before its direct reply.
   // Only a new game revision unlocks the next action. Presence changes don't.
   if (sending && next.revision > sending.revision &&
@@ -238,7 +239,7 @@ function receiveRoom(next) {
     const handoff = turnCues(prev, s, seats);
     journeyAudio.play(handoff.length ? handoff : journeyCues(prev, s, next.match.castIndex));
   }
-  if (!prev && old && !old.match && s.phase === 'spread') showOpening();
+  if (!startedHere && !prev && old && !old.match && s.phase === 'spread') showOpening();
   render(takeover || !prev ? null : next.match.castIndex);
   if (wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.
@@ -309,9 +310,9 @@ async function roomUpdate(path, data = {}) {
   const request = { path, revision: online.revision, journey: data.journey };
   sending = request;
   if (path === 'act') request.clear = signalAction(data.action);
-  // The host hears the fade on the click. Guests hear it when the room starts.
-  if (path === 'start') journeyAudio.beginOpening();
   closeDialog();
+  // Start the host's opening on the click, independently of room latency.
+  if (path === 'start') showOpening();
   try {
     const next = await requestRoom(path, { ...client.auth, ...data });
     if (client !== session || sending !== request) return;
@@ -329,7 +330,10 @@ async function roomUpdate(path, data = {}) {
     }
   } finally {
     // If the server declined the start, restore the lobby theme.
-    if (path === 'start' && sending === request && !online?.match) journeyAudio.setJourney(null);
+    if (path === 'start' && sending === request && !online?.match) {
+      $('opening').close();
+      journeyAudio.setJourney(null);
+    }
     finishUpdate(request);
   }
 }

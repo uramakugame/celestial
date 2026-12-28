@@ -773,32 +773,36 @@ function pickingSky() {
 let openingPending = false;
 let openingVisible = false;
 function syncScore() {
-  if (openingVisible) return;
+  if (openingVisible || sending?.path === 'start') return;
   const waitingToReveal = !online && !lesson && !practice && openingPending;
   journeyAudio.setJourney(mainTable.hidden || waitingToReveal ? null : scoreFor(s));
 }
 function showOpening() {
   if (!online) openingPending = false;
   openingVisible = true;
-  journeyAudio.beginOpening();
+  const revealAt = performance.now() + 5000;
   const opening = $('opening');
   opening.showModal();
-  let automatic = false;
+  journeyAudio.beginOpening(revealAt);
+  // Start the crossfade early enough for the board to be fully visible on
+  // the first note. With reduced motion the board appears in one frame.
+  const fade = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 800;
   const timer = setTimeout(() => {
-    automatic = true;
     opening.close();
-  }, 4200);
-  opening.onclose = async () => {
-    clearTimeout(timer);
-    // A click skips the wait. For an unattended opening, follow the actual
-    // fade, including reduced motion and browsers without dialog transitions.
-    if (automatic) {
-      const fade = opening.getAnimations?.().find(a => a.transitionProperty === 'opacity');
-      if (fade) await fade.finished.catch(() => {});
+    // Anchor both CSS transitions to the same deadline as the audio. The
+    // browser may paint the first frame a little after the timer fires.
+    for (const element of [opening, mainTable]) {
+      for (const animation of element.getAnimations?.() ?? []) {
+        if (animation.transitionProperty) animation.startTime = revealAt - fade;
+      }
     }
+  }, revealAt - performance.now() - fade);
+  opening.onclose = () => {
+    clearTimeout(timer);
     if (opening.open) return;
     openingVisible = false;
     syncScore();
+    if (online?.match && !m.open) focusDecision();
   };
 }
 function drawSky(i) {

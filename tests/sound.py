@@ -128,12 +128,10 @@ def adaptive_music(page, url):
             if (track === 'effects') return;
             if (this.loop) {
                 score.starts.push(track);
-                const quote = document.getElementById('opening');
-                score.lastLoop = {
-                    offset: args[1] ?? 0,
-                    open: quote.open,
-                    opacity: Number(getComputedStyle(quote).opacity),
-                };
+                // The first bell is 5.51 seconds into Origin. Allow a late
+                // decoder to skip ahead by measuring when the note will play.
+                const delay = Math.max(0, (args[0] ?? 0) - this.context.currentTime);
+                score.bell = performance.now() + 1000 * (delay + 5.51 - (args[1] ?? 0));
                 score.level = outputs.get(outputs.get(this)).gain;
             } else {
                 const overlap = [...score.playing].some(node => !node.loop);
@@ -159,18 +157,26 @@ def adaptive_music(page, url):
         assert page.evaluate("score.starts") == expected
         return target
 
-    def opening(click):
+    def opening(skip=None):
         quote = page.locator("#opening")
         expect(quote).to_be_visible()
-        # The softer lobby loop should fade to a stop during the quote.
-        # Changing volume or unmuting must not restart it behind the message.
-        page.wait_for_function("score.playing.size === 0", timeout=2000)
-        expect(quote).to_be_visible()
-        assert page.evaluate("score.starts") == expected
-        if click:
+        check("journey")
+        assert page.evaluate("document.getElementById('opening').open")
+        if skip == "click":
             quote.click()
+        elif skip == "escape":
+            page.keyboard.press("Escape")
         else:
             page.evaluate("""() => {
+                const message = document.getElementById('opening');
+                const board = document.querySelector('main');
+                function sample() {
+                    if (Number(getComputedStyle(board).opacity) === 1 &&
+                        !message.getClientRects().length) {
+                        score.reveal = performance.now();
+                    } else requestAnimationFrame(sample);
+                }
+                requestAnimationFrame(sample);
                 const volume = document.getElementById('musicVolume');
                 volume.stepUp();
                 volume.dispatchEvent(new Event('input'));
@@ -180,13 +186,12 @@ def adaptive_music(page, url):
                 document.getElementById('muteSound').click();
             }""")
         expect(quote).to_be_hidden(timeout=8000)
-        # The board starts a fresh Origin source, even though the lobby was
-        # playing the same track. Only a click can skip the closing fade.
-        check("journey")
-        start = page.evaluate("score.lastLoop")
-        assert start["offset"] == 0 and not start["open"], start
-        if not click:
-            assert start["opacity"] == 0, start
+        if not skip:
+            page.wait_for_function("score.reveal")
+            elapsed, drift = page.evaluate("[score.reveal - score.begin, score.reveal - score.bell]")
+            assert abs(elapsed - 5000) < 300 and abs(drift) < 300, (elapsed, drift)
+        # Dismissal, changes to sound settings and a subsequent repaint
+        # should leave the same opening loop playing.
         page.evaluate("render(); render()")
         check_level(quiet=False)
         page.wait_for_function("score.playing.size === 1 && [...score.playing][0].loop")
@@ -206,9 +211,25 @@ def adaptive_music(page, url):
         page.locator("#createRoom").click()
         expect(page.locator("#startRoom")).to_be_visible()
         check_level(quiet=True)
+        # Hold the host's request so neither music nor the visual opening
+        # can depend on how quickly the server starts the game.
+        page.evaluate("""() => {
+            const send = requestRoom;
+            requestRoom = async (...args) => {
+                if (args[0] === 'start') await new Promise(resolve => score.sendStart = resolve);
+                return send(...args);
+            };
+            document.getElementById('startRoom').addEventListener('click', () => {
+                score.begin = performance.now();
+            }, { capture: true });
+        }""")
         page.locator("#startRoom").click()
+        expect(page.locator("#opening")).to_be_visible(timeout=2000)
+        page.wait_for_function("score.sendStart && score.starts.length === 2", timeout=2000)
+        assert abs(page.evaluate("score.bell - score.begin") - 5000) < 250
+        page.evaluate("score.sendStart()")
         expect(page.locator(".seat.mine")).to_have_count(4)
-        opening(click=True)
+        opening("click")
         page.locator("#roomButton").click()
         page.locator("#leaveRoom").click()
         page.locator("#confirmLeave").click()
@@ -217,14 +238,16 @@ def adaptive_music(page, url):
     page.locator("#localPlay").click()
     expect(page.locator(".stage")).to_be_visible()
     check_level(quiet=True)
-    page.locator(".spread .back:enabled").first.click()
-    opening(click=False)
+    reveal = page.locator(".spread .back:enabled").first
+    reveal.evaluate("el => el.addEventListener('click', () => score.begin = performance.now(), true)")
+    reveal.click()
+    opening()
     if not hosted:
         # The exported build has no room lobby. Start another local journey
-        # to exercise click-to-dismiss there too.
+        # to exercise keyboard dismissal too.
         page.locator("#setup").click()
         page.get_by_role("button", name="Start journey", exact=True).click()
-        opening(click=True)
+        opening("escape")
     page.emulate_media(reduced_motion="reduce")
     # Lead with two companions while the active traveler stays at Origin.
     page.evaluate("""() => {

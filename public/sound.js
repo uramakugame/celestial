@@ -47,7 +47,7 @@ const journeyAudio = (() => {
     prefs.muted = saved?.muted === true;
   } catch { /* Settings still work without storage. */ }
 
-  let context, musicGain, effectsGain, music, score = null, opening = false;
+  let context, musicGain, effectsGain, music, score = null, originBellAt = null;
   let preview = null, progressTimer, scrubbing = false;
   const buffers = new Map();
   const offsets = new Map();
@@ -92,20 +92,14 @@ const journeyAudio = (() => {
     source.stop(context.currentTime + seconds);
     music = null;
   }
-  async function mix(transition = .03, freshStart = false) {
+  async function mix(transition = .03) {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
-    if (opening) {
-      // Fade any overlapping tracks too, even if a preview just ended.
-      fade(musicGain, 0, .07);
-      release(.42);
-      return;
-    }
     fade(musicGain, level('music') * (score || preview ? 1 : .6), transition);
     if (score && level('effects')) buffer('effects');
     const name = theme();
     const request = preview;
-    const current = () => !opening && level('music') && !request?.paused && request === preview &&
+    const current = () => level('music') && !request?.paused && request === preview &&
       theme() === name && !(music?.name === name && music.preview === request);
     if (!current()) return;
     // Keep the old theme audible while loading. A newer move can supersede
@@ -128,7 +122,15 @@ const journeyAudio = (() => {
     };
     const jumping = request && music?.name === name;
     release(jumping ? .12 : 1.9);
-    const offset = request ? request.offset : offsets.get(name) ?? 0;
+    // Origin's first clear note starts 5.51 seconds into journey.mp3.
+    // Skip just the quiet lead-in needed to meet the board reveal, including
+    // any time spent fetching or decoding the track on a cold start.
+    const freshStart = !request && originBellAt !== null;
+    let offset = request ? request.offset : offsets.get(name) ?? 0;
+    if (freshStart) {
+      offset = (5.51 + (performance.now() - originBellAt) / 1000) % track.duration;
+      originBellAt = null;
+    }
     const now = context.currentTime;
     source.start(now, offset);
     fade(gain, 1, jumping || freshStart ? .035 : .42);
@@ -138,22 +140,21 @@ const journeyAudio = (() => {
       showPreview();
     }
   }
-  function beginOpening() {
-    if (opening) return;
-    opening = true;
-    score = null;
+  function beginOpening(revealAt) {
+    release(.42);
     offsets.clear();
+    originBellAt = revealAt;
+    score = 'journey';
     if (preview) endPreview();
     else mix();
   }
   function setJourney(name) {
-    if (!opening && name === score) return;
-    const freshStart = opening && name === 'journey';
-    opening = false;
+    if (name === score) return;
+    originBellAt = null;
     const changingScene = !name || !score;
     score = name;
     if (!score) offsets.clear();
-    if (!preview) mix(changingScene && !freshStart ? .38 : .03, freshStart);
+    if (!preview) mix(changingScene ? .38 : .03);
   }
 
   // The player temporarily owns the music channel. Keep following the board
@@ -194,7 +195,7 @@ const journeyAudio = (() => {
     if (preview) positionPanel();
   }
   function startPreview(index, offset = 0, paused = false) {
-    if (opening || !context || !level('music')) return;
+    if (byId('opening').open || !context || !level('music')) return;
     clearInterval(progressTimer);
     scrubbing = false;
     picker.selectedIndex = index;
@@ -270,6 +271,9 @@ const journeyAudio = (() => {
     const now = context.currentTime;
     for (const [i, key] of cues.entries()) {
       if (!clips[key]) continue;
+      // Origin supplies the opening bell. Keep the normal turn cue when
+      // music is off and on every subsequent handoff.
+      if (key === 'turnStart' && byId('opening').open && level('music')) continue;
       const [start, duration, rate = 1, volume = 1] = clips[key];
       const voice = context.createBufferSource();
       voice.buffer = fx;

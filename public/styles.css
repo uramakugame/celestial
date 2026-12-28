@@ -43,6 +43,9 @@ main {
   transition: opacity 0.8s ease-in;
 }
 /* Let the opening share the table's own star field. */
+body:has(#opening[open]) #foyer {
+  visibility: hidden;
+}
 body:has(#opening[open]) main {
   opacity: 0;
   transition: none;
@@ -59,9 +62,9 @@ body:has(#opening[open]) main {
   text-wrap: balance;
   opacity: 0;
   transition:
-    opacity 0.7s ease,
-    display 0.7s allow-discrete,
-    overlay 0.7s allow-discrete;
+    opacity 0.8s ease,
+    display 0.8s allow-discrete,
+    overlay 0.8s allow-discrete;
 }
 #opening[open] {
   opacity: 1;
