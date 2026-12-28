@@ -64,8 +64,12 @@ function createApp({ localPlay = false, ...options } = {}) {
     const type = mime[path.extname(name)];
     if (!type) continue;
     let data = readFileSync(path.join(root, name));
-    if (name === 'index.html' && localPlay)
-      data = Buffer.from(data.toString().replace('<body>', '<body data-local-play>'));
+    if (name === 'index.html' && localPlay) {
+      const preview = readFileSync(path.join(root, 'dev', 'soundtrack.html'), 'utf8');
+      data = Buffer.from(data.toString()
+        .replace('<body>', '<body data-local-play>')
+        .replace('<!-- development soundtrack -->', preview));
+    }
     resources.set('/' + name, { type, data });
   }
   resources.set('/', resources.get('/index.html'));

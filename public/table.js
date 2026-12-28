@@ -774,8 +774,9 @@ let openingPending = false;
 let openingVisible = false;
 function syncScore() {
   if (openingVisible || sending?.path === 'start') return;
-  const waitingToReveal = !online && !lesson && !practice && openingPending;
-  journeyAudio.setJourney(mainTable.hidden || waitingToReveal ? null : scoreFor(s));
+  const waitingToReveal = !online && !practice && openingPending;
+  const lobbyMusic = mainTable.hidden || lesson || tutorialFromHome || waitingToReveal;
+  journeyAudio.setJourney(lobbyMusic ? null : scoreFor(s));
 }
 function showOpening() {
   if (!online) openingPending = false;

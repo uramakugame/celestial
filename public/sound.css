@@ -95,7 +95,7 @@
   #soundtrack { padding-top: .55em; }
 }
 @media (max-height: 460px) and (min-width: 560px) {
-  #soundPanel:popover-open {
+  #soundPanel:popover-open:has(#soundtrack) {
     display: grid;
     width: min(39rem, calc(100vw - 24px));
     grid-template-columns: 1fr 1.1fr;

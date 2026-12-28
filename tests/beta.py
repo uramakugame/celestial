@@ -5,6 +5,42 @@ import sys
 from playwright.sync_api import expect, sync_playwright
 
 
+def lobby_audio(page, url):
+    """Check a fresh visit before any click or key could unlock audio."""
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.add_init_script("""{
+        window.themes = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            start.apply(this, args);
+            if (this.loop) themes.push(this);
+        };
+    }""")
+    page.goto(url)
+    expect(page.locator("#home")).to_be_visible()
+    expect(page.locator("#soundtrack, #previewTrack")).to_have_count(0)
+    page.wait_for_function("""themes[0]?.context.state === 'running' &&
+        themes[0].context.currentTime > 0""", timeout=15000)
+    assert page.evaluate("""performance.getEntriesByType('resource')
+        .some(entry => entry.name.endsWith('/journey.mp3'))""")
+
+    page.get_by_role("button", name="Sound settings", exact=True).click()
+    expect(page.locator("#soundPanel")).to_be_visible()
+    expect(page.locator("#soundtrack, #previewTrack")).to_have_count(0)
+    for channel in ["music", "effects"]:
+        slider = page.locator(f"#{channel}Volume")
+        expect(slider).to_be_visible()
+        slider.press("End")
+        expect(page.locator(f'output[for="{channel}Volume"]')).to_have_text("100%")
+    mute = page.locator("#muteSound")
+    for pressed in ["true", "false"]:
+        mute.click()
+        expect(mute).to_have_attribute("aria-pressed", pressed)
+    assert page.evaluate("themes.length") == 1
+    assert not errors, errors
+
+
 def exercise(page, url):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
@@ -42,7 +78,11 @@ def exercise(page, url):
 
 if __name__ == "__main__":
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+        browser = pw.chromium.launch(
+            executable_path=os.getenv("CHROMIUM_PATH"),
+            args=["--autoplay-policy=no-user-gesture-required"],
+        )
         exercise(browser.new_page(reduced_motion="reduce"), sys.argv[1])
+        lobby_audio(browser.new_page(), sys.argv[1])
         browser.close()
     print("Public beta checks passed")

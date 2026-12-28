@@ -80,28 +80,7 @@
       <input id="musicVolume" type="range" min="0" max="100" />
       <label for="effectsVolume">Effects <output for="effectsVolume"></output></label>
       <input id="effectsVolume" type="range" min="0" max="100" />
-      <section id="soundtrack" aria-labelledby="previewLabel">
-        <div class="between">
-          <h3 id="previewLabel">Soundtrack</h3>
-          <span id="previewCount"></span>
-        </div>
-        <select id="previewTrack" aria-label="Choose a track"></select>
-        <p id="previewDetail" aria-live="polite"></p>
-        <div id="previewTimeline" hidden>
-          <input id="previewSeek" aria-label="Track position" type="range" min="0" value="0" step="0.1" />
-          <div class="between" aria-hidden="true"><span id="previewElapsed"></span><span id="previewDuration"></span></div>
-        </div>
-        <div class="previewControls">
-          <button id="previewPrevious" aria-label="Previous track" title="Previous track">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 3h2v14H3z M17 3 6 10l11 7z" /></svg>
-          </button>
-          <button class="primary" id="previewToggle">Play all</button>
-          <button id="previewNext" aria-label="Next track" title="Next track">
-            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M15 3h2v14h-2z M3 3l11 7-11 7z" /></svg>
-          </button>
-        </div>
-        <button id="previewStop" hidden>End preview</button>
-      </section>
+      <!-- development soundtrack -->
       <p id="soundNotice" role="status" hidden></p>
     </section>
     <dialog id="modal" aria-labelledby="modalHeading"></dialog>
