@@ -6,8 +6,11 @@ The nine Guides and twelve Celestials are mechanically complete for this playtes
 
 Keep the sixteen Path effects for this playtest. Echo Cave, the Weeping Willow and Mercy’s Well each help travelers recover in Darkness. Watch for which one players seek out when Lost, Guided or Attuned.
 
-## Neutral Celestials and Paths
+## 0.12.0 · Harmony, Benevolence and the Shepherd
 
+- Start a journey and check that the opening prompt asks you to choose a Celestial.
+- Try sending and requesting a Guide through the Shepherd. The other traveler can decline without spending the ability.
+- At Beacon Hill, check that you can only call travelers deeper in Darkness, including the Precipice. The Temple of Return remains a destination on your own Light win.
 - In **Harmony + Communion · Balance**, Light 4 and Dark 5 while Attuned give a Light win through Harmony. Check that the sky stays unchanged. Set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
 - In **The Fault Line + Harmony**, the same totals give a Dark win. Check that matching 5s still change the sky without a move.
 - Leave a traveler at **the Observatory**. On another traveler’s pair, choose two face-down cards and awaken one. The other goes back face down. If Communion is active, try quieting a revealed card before looking instead.
