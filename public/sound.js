@@ -19,6 +19,23 @@ const journeyAudio = (() => {
   const controls = document.querySelectorAll('.soundControl');
   const panel = byId('soundPanel');
   const mute = byId('muteSound');
+  // Listen in an arc from the climb, through both thresholds, to the endings.
+  const tracks = [
+    ['journey', 'Origin', 'The journey begins'],
+    ['light', 'Light', 'Light midpoint'],
+    ['summit', 'Summit', 'At the Summit'],
+    ['tension', 'Tension', 'Summit + Dark midpoint'],
+    ['thresholds', 'Thresholds', 'Summit + Precipice'],
+    ['undertone', 'Undertone', 'Light midpoint + Precipice'],
+    ['balance', 'Balance', 'Light midpoint + Dark midpoint'],
+    ['dark', 'Darkness', 'Dark midpoint'],
+    ['precipice', 'Precipice', 'At the Precipice'],
+    ['abyss', 'The Abyss', 'Falling into the Abyss'],
+    ['enlightenment', 'Enlightenment', 'Reaching Enlightenment'],
+  ];
+  const picker = byId('previewTrack'), toggle = byId('previewToggle'), seek = byId('previewSeek');
+  const previous = byId('previewPrevious'), next = byId('previewNext'), stop = byId('previewStop');
+  for (const [key, title] of tracks) picker.add(new Option(title, key));
   const prefs = { music: 32, effects: 65, muted: false };
   const storageKey = 'celestial-sound';
   try {
@@ -31,11 +48,12 @@ const journeyAudio = (() => {
   } catch { /* Settings still work without storage. */ }
 
   let context, musicGain, effectsGain, music, score = null;
+  let preview = null, progressTimer, scrubbing = false;
   const buffers = new Map();
   const offsets = new Map();
   const voices = new Set();
   const level = name => prefs.muted ? 0 : prefs[name] / 100;
-  const theme = () => score ?? 'journey';
+  const theme = () => preview?.name ?? score ?? 'journey';
   function unavailable() {
     const notice = byId('soundNotice');
     notice.textContent = 'Some audio is unavailable. Play can continue.';
@@ -68,7 +86,8 @@ const journeyAudio = (() => {
   function release(seconds) {
     if (!music) return;
     const { name, source, gain, started } = music;
-    if (score) offsets.set(name, (context.currentTime - started) % source.buffer.duration);
+    if (!music.preview && (score || preview))
+      offsets.set(name, (context.currentTime - started) % source.buffer.duration);
     fade(gain, 0, seconds / 6);
     source.stop(context.currentTime + seconds);
     music = null;
@@ -78,34 +97,138 @@ const journeyAudio = (() => {
     fade(effectsGain, level('effects'), .012);
     // Home, the lobby and the opening share the board's Origin loop. Lift
     // the music in place so the first phrase continues across the reveal.
-    fade(musicGain, level('music') * (score ? 1 : .6), transition);
+    fade(musicGain, level('music') * (score || preview ? 1 : .6), transition);
     if (score && level('effects')) buffer('effects');
     const name = theme();
-    if (!level('music') || music?.name === name) return;
+    const request = preview;
+    const current = () => level('music') && !request?.paused && request === preview &&
+      theme() === name && !(music?.name === name && music.preview === request);
+    if (!current()) return;
     // Keep the old theme audible while loading. A newer move can supersede
     // this request before the decoder finishes.
     const track = await buffer(name);
-    if (!track || theme() !== name || music?.name === name || !level('music')) return;
+    if (!current()) return;
+    if (!track) {
+      if (request) endPreview();
+      return;
+    }
     const source = context.createBufferSource(), gain = context.createGain();
     source.buffer = track;
-    source.loop = true;
+    source.loop = !request;
     gain.gain.value = 0;
     source.connect(gain).connect(musicGain);
-    source.onended = () => gain.disconnect();
-    release(1.9);
-    const offset = offsets.get(name) ?? 0;
+    source.onended = () => {
+      gain.disconnect();
+      // A skipped, paused or superseded source may finish its fade later.
+      if (request && music?.source === source && preview === request) advancePreview();
+    };
+    const jumping = request && music?.name === name;
+    release(jumping ? .12 : 1.9);
+    const offset = request ? request.offset : offsets.get(name) ?? 0;
     const now = context.currentTime;
     source.start(now, offset);
-    fade(gain, 1, .42);
-    music = { name, source, gain, started: now - offset };
+    fade(gain, 1, jumping ? .035 : .42);
+    music = { name, source, gain, started: now - offset, preview: request };
+    if (request) {
+      request.duration = track.duration;
+      showPreview();
+    }
   }
   function setJourney(name) {
     if (name === score) return;
     const changingScene = !name || !score;
     score = name;
     if (!score) offsets.clear();
-    mix(changingScene ? .38 : .03);
+    if (!preview) mix(changingScene ? .38 : .03);
   }
+
+  // The player temporarily owns the music channel. Keep following the board
+  // in setJourney, without changing any of its playback offsets while seeking.
+  function elapsed() {
+    return music?.preview === preview ? context.currentTime - music.started : preview.offset;
+  }
+  function clock(seconds) {
+    return Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
+  }
+  function showTime(time) {
+    if (!scrubbing) seek.value = time;
+    byId('previewElapsed').textContent = clock(time);
+    seek.setAttribute('aria-valuetext', clock(time) + ' of ' + clock(preview?.duration || 0));
+  }
+  function progress() {
+    if (!preview?.duration) return;
+    const time = scrubbing ? seek.valueAsNumber : Math.min(elapsed(), preview.duration);
+    showTime(time);
+    if (scrubbing || preview.paused || music?.preview !== preview) return;
+    const remaining = preview.duration - time;
+    const upcoming = tracks[picker.selectedIndex + 1];
+    if (remaining < 6 && upcoming && !buffers.has(upcoming[0])) buffer(upcoming[0]);
+    if (remaining < 1.8) advancePreview();
+  }
+  function showPreview() {
+    const i = picker.selectedIndex, silent = !level('music');
+    byId('previewCount').textContent = (i + 1) + ' / ' + tracks.length;
+    byId('previewDetail').textContent = silent ? (prefs.muted ? 'Unmute to listen' : 'Raise Music to listen')
+      : preview && !preview.duration && !preview.paused ? 'Loading…' : tracks[i][2];
+    toggle.textContent = !preview ? 'Play all' : preview.paused ? 'Resume' : 'Pause';
+    toggle.disabled = picker.disabled = previous.disabled = next.disabled = silent;
+    stop.hidden = byId('previewTimeline').hidden = !preview;
+    seek.disabled = !preview?.duration;
+    seek.max = preview?.duration || 1;
+    byId('previewDuration').textContent = preview?.duration ? clock(preview.duration) : '–:––';
+    showTime(preview ? elapsed() : 0);
+    if (preview) positionPanel();
+  }
+  function startPreview(index, offset = 0, paused = false) {
+    if (!context || !level('music')) return;
+    clearInterval(progressTimer);
+    scrubbing = false;
+    picker.selectedIndex = index;
+    const name = picker.value;
+    preview = { name, offset, paused, duration: preview?.name === name ? preview.duration : 0 };
+    showPreview();
+    if (!paused) {
+      mix(.25);
+      progressTimer = setInterval(progress, 150);
+    }
+  }
+  function pausePreview() {
+    clearInterval(progressTimer);
+    scrubbing = false;
+    preview.offset = elapsed();
+    preview.paused = true;
+    release(.1);
+    showPreview();
+  }
+  function endPreview() {
+    if (!preview) return;
+    clearInterval(progressTimer);
+    preview = null;
+    scrubbing = false;
+    picker.selectedIndex = 0;
+    showPreview();
+    mix(.25);
+  }
+  function advancePreview() {
+    if (picker.selectedIndex + 1 < tracks.length) startPreview(picker.selectedIndex + 1);
+    else endPreview();
+  }
+  toggle.onclick = () => {
+    if (preview && !preview.paused) pausePreview();
+    else startPreview(picker.selectedIndex, preview?.offset);
+  };
+  previous.onclick = () => startPreview((picker.selectedIndex + tracks.length - 1) % tracks.length);
+  next.onclick = () => startPreview((picker.selectedIndex + 1) % tracks.length);
+  picker.onchange = () => startPreview(picker.selectedIndex);
+  stop.onclick = endPreview;
+  seek.oninput = () => {
+    scrubbing = true;
+    progress();
+  };
+  seek.onchange = () => {
+    if (!preview) return;
+    startPreview(picker.selectedIndex, Math.min(seek.valueAsNumber, preview.duration), preview.paused);
+  };
   // An invitation can open before the first gesture. Unlock in the gesture
   // itself, including keyboard play, never by waiting for a room reply.
   function unlock() {
@@ -168,6 +291,8 @@ const journeyAudio = (() => {
   });
 
   function refresh() {
+    if (preview && !preview.paused && !level('music')) pausePreview();
+    else showPreview();
     document.body.classList.toggle('silent', !level('music') && !level('effects'));
     mute.setAttribute('aria-pressed', prefs.muted);
     mute.textContent = prefs.muted ? 'Unmute' : 'Mute all';
@@ -214,7 +339,7 @@ const journeyAudio = (() => {
     if (event.newState === 'open') {
       panel.style.left = panel.style.top = '';
       requestAnimationFrame(positionPanel);
-    }
+    } else endPreview();
   });
   window.addEventListener('resize', positionPanel);
   refresh();

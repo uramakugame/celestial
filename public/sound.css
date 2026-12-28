@@ -23,7 +23,7 @@
   position: fixed;
   inset: 8px auto auto 12px;
   margin: 0;
-  width: min(19rem, calc(100vw - 24px));
+  width: min(20rem, calc(100vw - 24px));
   max-height: calc(100dvh - 5rem);
   padding: 1.05rem 1.25rem;
   color: #e9ebf4;
@@ -49,6 +49,68 @@
 #muteSound[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 #soundPanel button[popovertarget] { padding: 0; min-width: 2rem; min-height: 2rem; font-size: 1.3em; background: transparent; border: 0; }
 #soundNotice { font-size: .9em; margin-top: .65rem; color: var(--mist); }
+#soundtrack {
+  margin-top: 1em;
+  padding-top: .9em;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+#previewLabel { color: var(--gold); }
+#previewCount, #previewTimeline .between { font-size: .82em; color: var(--mist); }
+#previewTrack {
+  margin-top: .65em;
+  width: 100%;
+  max-width: 100%;
+  background-color: #0c1324;
+  padding: .55em .65em;
+}
+#previewDetail { color: #c1cce2; font-size: .9em; margin-top: .45em; }
+#previewTimeline { margin-top: .4em; }
+#previewTimeline .between { margin-top: -.25em; }
+.previewControls {
+  display: grid;
+  grid-template-columns: 2.8em 1fr 2.8em;
+  gap: .65em;
+  margin-top: .9em;
+}
+.previewControls button {
+  display: grid;
+  place-items: center;
+  padding: .4em;
+  min-height: 2.8em;
+}
+.previewControls svg { width: 1.2em; fill: currentColor; }
+#previewStop {
+  color: var(--action);
+  background: transparent;
+  border: 0;
+  width: 100%;
+  margin: .5em 0 -.4em;
+  font-size: .92em;
+}
+#previewStop:hover { text-decoration: underline; }
+@media (max-height: 590px) {
+  #soundPanel { max-height: calc(100dvh - 16px); padding-block: .75em; }
+  #soundPanel label, #soundtrack { margin-top: .4em; }
+  #soundtrack { padding-top: .55em; }
+}
+@media (max-height: 460px) and (min-width: 560px) {
+  #soundPanel:popover-open {
+    display: grid;
+    width: min(39rem, calc(100vw - 24px));
+    grid-template-columns: 1fr 1.1fr;
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 1.1em;
+  }
+  #soundtrack {
+    grid-area: 1 / 2 / 7 / 3;
+    margin: 0;
+    padding: 0 0 0 1.1em;
+    border-top: none;
+    border-left: 1px solid var(--line);
+  }
+  #soundNotice { grid-column: 1; }
+}
 @media (max-width: 640px) {
   header .brand { width: 100%; }
   header .soundControl { margin-left: auto; font-size: 1.24em; }

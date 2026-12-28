@@ -40,12 +40,15 @@ def exercise(page, url):
             assert 0 <= bounds["top"] < bounds["bottom"] <= bounds["height"], bounds
             assert bounds["content"] <= bounds["available"] and bounds["page"] <= bounds["width"], bounds
 
-    settings()
-    for slider, level in [(music, 30), (effects, 70)]:
+    def volume(slider, level):
         slider.evaluate("""(input, value) => {
             input.value = value;
             for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, {bubbles: true}));
         }""", level)
+
+    settings()
+    volume(music, 30)
+    volume(effects, 70)
     mute.click()
     page.reload()
     page.keyboard.press("Tab")
@@ -53,10 +56,16 @@ def exercise(page, url):
     expect(music).to_have_value("30")
     expect(effects).to_have_value("70")
     expect(mute).to_have_attribute("aria-pressed", "true")
+    preview = page.locator("#previewToggle")
+    expect(preview).to_be_disabled()
     assert page.evaluate("starts") == {"music": 0, "effects": 0}
     mute.click()
     expect(mute).to_have_attribute("aria-pressed", "false")
     page.wait_for_function("starts.music === 1")
+    music.press("Home")
+    expect(preview).to_be_disabled()
+    volume(music, 30)
+    expect(preview).to_be_enabled()
     page.keyboard.press("Escape")
 
     page.locator("#learnHome").click()
@@ -84,7 +93,7 @@ def adaptive_music(page, url):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(15000)
     page.add_init_script(r"""{
-        window.score = { starts: [], playing: new Set() };
+        window.score = { starts: [], previews: [], playing: new Set() };
         // Track the MP3 that actually starts, including embedded files. A
         // requested track can be superseded while an earlier one decodes.
         const names = new WeakMap();
@@ -115,9 +124,15 @@ def adaptive_music(page, url):
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (...args) {
             start.apply(this, args);
-            if (!this.loop) return;
-            score.starts.push(names.get(this.buffer));
-            score.level = outputs.get(outputs.get(this)).gain;
+            const track = names.get(this.buffer);
+            if (track === 'effects') return;
+            if (this.loop) {
+                score.starts.push(track);
+                score.level = outputs.get(outputs.get(this)).gain;
+            } else {
+                const overlap = [...score.playing].some(node => !node.loop);
+                score.previews.push({track, offset: args[1] || 0, overlap});
+            }
             score.playing.add(this);
             this.addEventListener('ended', () => score.playing.delete(this));
         };
@@ -210,6 +225,10 @@ def adaptive_music(page, url):
         }""", [light, dark])
         check(track)
 
+    preview_music(page, check)
+    # Resume the original Summit layout after simulating a remote move.
+    page.evaluate("arrive(s.p[2], 0); render()")
+    check("summit")
     for side, track in [("Light", "enlightenment"), ("Dark", "abyss")]:
         page.evaluate("""light => {
             delete s.end;
@@ -232,6 +251,81 @@ def adaptive_music(page, url):
     page.wait_for_function("score.playing.size === 1")
     check_level(quiet=True)
     assert not errors, errors
+
+
+def preview_music(page, check_live):
+    toggle = page.locator("#previewToggle")
+    track = page.locator("#previewTrack")
+    seek = page.locator("#previewSeek")
+    speaker = page.get_by_role("button", name="Sound settings", exact=True)
+    before = page.evaluate("s")
+
+    def playing(name):
+        expect(track).to_have_value(name)
+        expect(toggle).to_have_text("Pause")
+        page.wait_for_function("name => score.previews.at(-1)?.track === name", arg=name)
+
+    def scrub(seconds):
+        expect(seek).to_be_enabled()
+        seek.evaluate("""(slider, seconds) => {
+            slider.value = seconds < 0 ? Number(slider.max) + seconds : seconds;
+            for (const type of ['input', 'change'])
+                slider.dispatchEvent(new Event(type, {bubbles: true}));
+        }""", seconds)
+
+    def restored(name, state):
+        check_live(name)
+        page.wait_for_function("score.playing.size === 1 && [...score.playing][0].loop")
+        assert page.evaluate("s") == state
+
+    speaker.click()
+    expect(toggle).to_have_text("Play all")
+    assert track.evaluate("el => [...el.options].map(option => option.value)") == [
+        "journey", "light", "summit", "tension", "thresholds", "undertone",
+        "balance", "dark", "precipice", "abyss", "enlightenment",
+    ]
+    toggle.click()
+    playing("journey")
+    scrub(23)
+    page.wait_for_function("score.previews.at(-1).offset >= 22")
+    toggle.click()
+    expect(toggle).to_have_text("Resume")
+    page.wait_for_function("score.playing.size === 0")
+    count = page.evaluate("score.previews.length")
+    toggle.click()
+    page.wait_for_function("count => score.previews.length > count", arg=count)
+    playing("journey")
+    assert 22 <= page.evaluate("score.previews.at(-1).offset") < 30
+    page.locator("#previewNext").click()
+    playing("light")
+    assert page.evaluate("score.previews.at(-1).overlap")
+    page.locator("#previewPrevious").click()
+    playing("journey")
+    track.select_option("summit")
+    playing("summit")
+    # Let the player advance on its own using the actual end of the track.
+    scrub(-1)
+    playing("tension")
+    track.select_option("enlightenment")
+    playing("enlightenment")
+    scrub(-1)
+    expect(toggle).to_have_text("Play all")
+    expect(track).to_have_value("journey")
+    restored("summit", before)
+
+    toggle.click()
+    playing("journey")
+    page.locator("#previewStop").click()
+    expect(toggle).to_have_text("Play all")
+    restored("summit", before)
+    toggle.click()
+    playing("journey")
+    # A remote turn can change the board's score while someone listens.
+    updated = page.evaluate("arrive(s.p[2], -5); render(); s")
+    expect(toggle).to_have_text("Pause")
+    page.keyboard.press("Escape")
+    expect(page.locator("#soundPanel")).to_be_hidden()
+    restored("thresholds", updated)
 
 
 def without_audio(page, url):

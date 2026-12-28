@@ -44,6 +44,8 @@ Use the speaker on the home screen or at the table to adjust **Music** and **Eff
 
 Origin plays softly on the home screen, in the lobby and through the opening message. The same music swells to your chosen volume when you dismiss the message or when it finishes fading away on its own.
 
+Under **Soundtrack**, choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
+
 Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 
 Listen for a wood tap when you finish a turn, a bell when your next traveler begins, and a soft brush when the turn passes between other players. Solo play and the tutorial use only the soft brush between turns. The local table follows the solo setting until you choose multiple players in setup.
