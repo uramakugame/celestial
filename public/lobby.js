@@ -204,7 +204,7 @@ function receiveRoom(next) {
   const old = online;
   online = next;
   if (!next.match) {
-    journeyAudio.setJourney(null);
+    if (sending?.path !== 'start') journeyAudio.setJourney(null);
     if (old?.match) {
       closeDialog();
       m.replaceChildren();
@@ -309,6 +309,8 @@ async function roomUpdate(path, data = {}) {
   const request = { path, revision: online.revision, journey: data.journey };
   sending = request;
   if (path === 'act') request.clear = signalAction(data.action);
+  // The host hears the fade on the click. Guests hear it when the room starts.
+  if (path === 'start') journeyAudio.beginOpening();
   closeDialog();
   try {
     const next = await requestRoom(path, { ...client.auth, ...data });
@@ -325,7 +327,11 @@ async function roomUpdate(path, data = {}) {
     } catch (refreshError) {
       if (client === session && sending === request) lostRoom(refreshError);
     }
-  } finally { finishUpdate(request); }
+  } finally {
+    // If the server declined the start, restore the lobby theme.
+    if (path === 'start' && sending === request && !online?.match) journeyAudio.setJourney(null);
+    finishUpdate(request);
+  }
 }
 function roomAction(name, args) {
   if (online.match && controls(online.match.decision))

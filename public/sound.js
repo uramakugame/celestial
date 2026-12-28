@@ -47,7 +47,7 @@ const journeyAudio = (() => {
     prefs.muted = saved?.muted === true;
   } catch { /* Settings still work without storage. */ }
 
-  let context, musicGain, effectsGain, music, score = null;
+  let context, musicGain, effectsGain, music, score = null, opening = false;
   let preview = null, progressTimer, scrubbing = false;
   const buffers = new Map();
   const offsets = new Map();
@@ -92,16 +92,20 @@ const journeyAudio = (() => {
     source.stop(context.currentTime + seconds);
     music = null;
   }
-  async function mix(transition = .03) {
+  async function mix(transition = .03, freshStart = false) {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
-    // Home, the lobby and the opening share the board's Origin loop. Lift
-    // the music in place so the first phrase continues across the reveal.
+    if (opening) {
+      // Fade any overlapping tracks too, even if a preview just ended.
+      fade(musicGain, 0, .07);
+      release(.42);
+      return;
+    }
     fade(musicGain, level('music') * (score || preview ? 1 : .6), transition);
     if (score && level('effects')) buffer('effects');
     const name = theme();
     const request = preview;
-    const current = () => level('music') && !request?.paused && request === preview &&
+    const current = () => !opening && level('music') && !request?.paused && request === preview &&
       theme() === name && !(music?.name === name && music.preview === request);
     if (!current()) return;
     // Keep the old theme audible while loading. A newer move can supersede
@@ -127,19 +131,29 @@ const journeyAudio = (() => {
     const offset = request ? request.offset : offsets.get(name) ?? 0;
     const now = context.currentTime;
     source.start(now, offset);
-    fade(gain, 1, jumping ? .035 : .42);
+    fade(gain, 1, jumping || freshStart ? .035 : .42);
     music = { name, source, gain, started: now - offset, preview: request };
     if (request) {
       request.duration = track.duration;
       showPreview();
     }
   }
+  function beginOpening() {
+    if (opening) return;
+    opening = true;
+    score = null;
+    offsets.clear();
+    if (preview) endPreview();
+    else mix();
+  }
   function setJourney(name) {
-    if (name === score) return;
+    if (!opening && name === score) return;
+    const freshStart = opening && name === 'journey';
+    opening = false;
     const changingScene = !name || !score;
     score = name;
     if (!score) offsets.clear();
-    if (!preview) mix(changingScene ? .38 : .03);
+    if (!preview) mix(changingScene && !freshStart ? .38 : .03, freshStart);
   }
 
   // The player temporarily owns the music channel. Keep following the board
@@ -180,7 +194,7 @@ const journeyAudio = (() => {
     if (preview) positionPanel();
   }
   function startPreview(index, offset = 0, paused = false) {
-    if (!context || !level('music')) return;
+    if (opening || !context || !level('music')) return;
     clearInterval(progressTimer);
     scrubbing = false;
     picker.selectedIndex = index;
@@ -343,5 +357,5 @@ const journeyAudio = (() => {
   });
   window.addEventListener('resize', positionPanel);
   refresh();
-  return { play, setJourney };
+  return { play, setJourney, beginOpening };
 })();

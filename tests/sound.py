@@ -128,6 +128,12 @@ def adaptive_music(page, url):
             if (track === 'effects') return;
             if (this.loop) {
                 score.starts.push(track);
+                const quote = document.getElementById('opening');
+                score.lastLoop = {
+                    offset: args[1] ?? 0,
+                    open: quote.open,
+                    opacity: Number(getComputedStyle(quote).opacity),
+                };
                 score.level = outputs.get(outputs.get(this)).gain;
             } else {
                 const overlap = [...score.playing].some(node => !node.loop);
@@ -156,26 +162,35 @@ def adaptive_music(page, url):
     def opening(click):
         quote = page.locator("#opening")
         expect(quote).to_be_visible()
-        quiet_level = check_level(quiet=True)
+        # The softer lobby loop should fade to a stop during the quote.
+        # Changing volume or unmuting must not restart it behind the message.
+        page.wait_for_function("score.playing.size === 0", timeout=2000)
+        expect(quote).to_be_visible()
+        assert page.evaluate("score.starts") == expected
         if click:
             quote.click()
         else:
-            # Sample the real music gain before and throughout the closing
-            # transition. Closing the dialog starts the fade on this path.
-            quote.evaluate("""dialog => {
-                score.peak = 0;
-                function sample() {
-                    if (!dialog.getClientRects().length) return;
-                    score.peak = Math.max(score.peak, score.level.value);
-                    requestAnimationFrame(sample);
-                }
-                sample();
+            page.evaluate("""() => {
+                const volume = document.getElementById('musicVolume');
+                volume.stepUp();
+                volume.dispatchEvent(new Event('input'));
+                volume.stepDown();
+                volume.dispatchEvent(new Event('input'));
+                document.getElementById('muteSound').click();
+                document.getElementById('muteSound').click();
             }""")
         expect(quote).to_be_hidden(timeout=8000)
+        # The board starts a fresh Origin source, even though the lobby was
+        # playing the same track. Only a click can skip the closing fade.
+        check("journey")
+        start = page.evaluate("score.lastLoop")
+        assert start["offset"] == 0 and not start["open"], start
         if not click:
-            peak = page.evaluate("score.peak")
-            assert peak <= quiet_level + .01, (peak, quiet_level)
+            assert start["opacity"] == 0, start
+        page.evaluate("render(); render()")
         check_level(quiet=False)
+        page.wait_for_function("score.playing.size === 1 && [...score.playing][0].loop")
+        assert page.evaluate("score.starts") == expected
 
     assert page.evaluate("score.starts") == []
     hosted = not url.startswith("file:")
@@ -203,7 +218,13 @@ def adaptive_music(page, url):
     expect(page.locator(".stage")).to_be_visible()
     check_level(quiet=True)
     page.locator(".spread .back:enabled").first.click()
-    opening(click=not hosted)
+    opening(click=False)
+    if not hosted:
+        # The exported build has no room lobby. Start another local journey
+        # to exercise click-to-dismiss there too.
+        page.locator("#setup").click()
+        page.get_by_role("button", name="Start journey", exact=True).click()
+        opening(click=True)
     page.emulate_media(reduced_motion="reduce")
     # Lead with two companions while the active traveler stays at Origin.
     page.evaluate("""() => {

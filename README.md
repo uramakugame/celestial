@@ -42,7 +42,7 @@ Gold buttons advance the turn. Teal outlines identify available moves, dice chan
 
 Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. Audio starts with your first interaction and pauses when you hide the tab.
 
-Origin plays softly on the home screen, in the lobby and through the opening message. The same music swells to your chosen volume when you dismiss the message or when it finishes fading away on its own.
+Origin plays softly on the home screen and in the lobby. **Begin journey** fades the music to silence for the opening message. Origin starts from the beginning at your chosen volume when you dismiss the message or when it finishes fading away on its own.
 
 Under **Soundtrack**, choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
 

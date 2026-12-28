@@ -773,12 +773,14 @@ function pickingSky() {
 let openingPending = false;
 let openingVisible = false;
 function syncScore() {
+  if (openingVisible) return;
   const waitingToReveal = !online && !lesson && !practice && openingPending;
-  journeyAudio.setJourney(mainTable.hidden || openingVisible || waitingToReveal ? null : scoreFor(s));
+  journeyAudio.setJourney(mainTable.hidden || waitingToReveal ? null : scoreFor(s));
 }
 function showOpening() {
   if (!online) openingPending = false;
   openingVisible = true;
+  journeyAudio.beginOpening();
   const opening = $('opening');
   opening.showModal();
   let automatic = false;
