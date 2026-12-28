@@ -30,6 +30,8 @@ Choose your journey in local setup or as lobby host.
 
 The server deals cards, rolls dice, validates actions and sends the same visible board to every participant. It withholds unrevealed cards. Only the person leading the current traveler acts, except when another person's decision is needed. The recipient accepts or declines a Guide or a call from Beacon Hill. The owner of the Martyr or Guardian decides whether to intervene. When someone controls both travelers, that person makes both decisions. Undo and Playtest stay on the local table.
 
+Your table immediately shows choices about a visible Guide at your location, the Architect's swap, the Alchemist's flip and Benevolence. You can follow these with another action, including **Roll dice** or **End turn**. The server checks each action in order. Other players see confirmed changes. If a decision is rejected or the connection drops, your table returns to the confirmed board and cancels pending choices.
+
 Refresh in the same tab to recover your place. The invite contains only the lobby code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. A finished group's host can return everyone to the lobby.
 
 ## Playing at the table
@@ -46,7 +48,7 @@ Origin plays softly on the home screen and in the lobby. The same loop continues
 
 The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
 
-Your dice start moving and sounding on click. Other online actions give a quiet tap while the room confirms the result. Everyone hears the outcome once the server accepts it. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
+Your dice start moving and sounding on click. Actions that update your board immediately play their sounds once, even if confirmation takes a moment. Other players hear the result when the server confirms it. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 
 Listen for a wood tap when you finish a turn, a bell when your next traveler begins, and a soft brush when the turn passes between other players. Solo play and the tutorial use only the soft brush between turns. The local table follows the solo setting until you choose multiple players in setup.
 

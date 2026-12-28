@@ -191,10 +191,42 @@ function finishUpdate(request) {
   sending = null;
   request.clear?.();
 }
+// Keep the last confirmed board in online.match for log patches and rollback.
+// Only replay choices the current player can resolve from visible information.
+function previewAction({name, args}) {
+  if (online.match.prompt || online.match.decision !== s.a || s.slot[here()] === -1) return null;
+  const flip = name === 'change' && args[0] === Guide.Alchemist;
+  if (!flip && !['pickUp', 'leaveGuide', 'replaceWatcher', 'discover', 'swap', 'ignorePath'].includes(name))
+    return null;
+  const before = s;
+  try {
+    s = structuredClone(before);
+    commands[name](...args);
+    return JSON.stringify(s) !== JSON.stringify(before) ? s : null;
+  } finally {
+    s = before;
+  }
+}
+function submitAction(item) {
+  return roomUpdate('act', {revision: online.revision, action: item.action}, item);
+}
+function discardPending() {
+  for (const item of session.outbox.splice(0)) item.clear?.();
+  session.offering = null;
+}
+function restoreTable() {
+  discardPending();
+  if (!online?.match || s === online.match.game) return;
+  s = online.match.game;
+  closeDialog();
+  render();
+  focusDecision();
+}
 function receiveRoom(next, resuming = false) {
   if (online && online.version >= next.version) return;
   const startedHere = sending?.path === 'start';
   const localCue = sending?.cue;
+  const request = sending;
   // The room publishes the committed move before its receipt.
   // Only a new game revision unlocks the next action. Presence changes don't.
   if (sending && next.revision > sending.revision &&
@@ -204,6 +236,21 @@ function receiveRoom(next, resuming = false) {
   if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
+  if (request?.after && next.revision > request.revision) {
+    // A successful prediction is already on screen. Keep later gestures,
+    // dialogs and animations intact, and advance only on an exact match.
+    if (!resuming && next.revision === request.revision + 1 &&
+        next.match?.decision === request.after.a && controls(request.after.a) && !next.match.prompt &&
+        JSON.stringify(next.match.game) === JSON.stringify(request.after)) {
+      if (s === request.after) s = next.match.game;
+      const following = session.outbox.shift();
+      if (following) submitAction(following);
+      return;
+    }
+    discardPending();
+    feedback('The table changed. Pending actions were canceled.');
+    resuming = true;
+  }
   if (old?.revision !== next.revision) session.offering = null;
   if (!next.match) {
     if (sending?.path !== 'start') journeyAudio.setJourney(null);
@@ -253,6 +300,7 @@ function receiveRoom(next, resuming = false) {
 }
 function clearRoom(message = '') {
   const last = session;
+  if (last) discardPending();
   if (sending) finishUpdate(sending);
   session = online = null;
   last?.socket.disconnect();
@@ -283,7 +331,7 @@ function hideInvitation() {
 function resetOffer() {
   if (session?.offering == null) return;
   session.offering = null;
-  s = online.match.game;
+  s = session.outbox.at(-1)?.after ?? sending?.after ?? online.match.game;
   render();
   focusDecision();
 }
@@ -318,7 +366,7 @@ function connectRoom(auth = null) {
     transports: ['websocket', 'polling'], tryAllTransports: true,
     timeout: 8000, reconnectionDelayMax: 5000,
   });
-  const client = session = { auth, socket, ready: false, offering: null, pending: [] };
+  const client = session = { auth, socket, ready: false, offering: null, pending: [], outbox: [] };
   localTable = s;
   socket.on('connect', async () => {
     if (client !== session || !client.auth) return;
@@ -353,7 +401,7 @@ function connectRoom(auth = null) {
       journeyAudio.setJourney(null);
     }
     if (sending) finishUpdate(sending);
-    resetOffer();
+    restoreTable();
     feedback('Reconnecting to your room…', true);
     if (!socket.active) socket.connect();
   });
@@ -362,13 +410,13 @@ function connectRoom(auth = null) {
   });
   socket.on('state', next => acceptUpdate(client, next));
 }
-async function roomUpdate(path, data = {}) {
-  if (sending || !session?.ready || !online) return;
+async function roomUpdate(path, data = {}, item = null) {
+  if (sending) return feedback('Waiting for the current action to finish.');
+  if (!session?.ready || !online) return;
   const client = session;
-  const request = { path, revision: online.revision, journey: data.journey };
+  const request = { path, revision: online.revision, journey: data.journey, ...item };
   sending = request;
-  if (path === 'act') request.clear = signalAction(data.action, request);
-  closeDialog();
+  if (!item) closeDialog();
   // Start the host's opening on the click, independently of room latency.
   if (path === 'start') showOpening();
   try {
@@ -377,7 +425,8 @@ async function roomUpdate(path, data = {}) {
     if (path === 'leave') clearRoom();
   } catch (e) {
     if (client !== session || sending !== request || lostRoom(e)) return;
-    resetOffer();
+    request.after = null;
+    restoreTable();
     feedback(e.status ? e.message : 'Connection interrupted. Checking the table…');
     // Fetch the latest state instead of replaying an action that might have landed.
     try {
@@ -396,7 +445,16 @@ async function roomUpdate(path, data = {}) {
   }
 }
 function roomAction(name, args) {
-  if (sending || !session?.ready || !online.match || !controls(online.match.decision)) return;
+  if (!session?.ready || !online.match || !controls(online.match.decision)) return;
+  // Allow immediate follow-ups until a decision needs the server (e.g. Roll
+  // or End turn). Never replay a click against a result the player hasn't seen.
+  const last = session.outbox.at(-1) ?? sending;
+  if (last && !last.after) {
+    if (last.action?.name !== name || JSON.stringify(last.action.args) !== JSON.stringify(args))
+      feedback('Waiting for the current action to finish.');
+    return;
+  }
+  if (session.outbox.length >= 16) return feedback('Waiting for the table to catch up.');
   // Choosing which of your Guides to leave and backing out are local.
   // If another traveler can offer the Martyr, keep the shared decision.
   if (session.offering !== null) {
@@ -406,7 +464,8 @@ function roomAction(name, args) {
     name = 'moveOffer';
   } else if (name === 'move' && s.phase === 'after' && args[0] > 0 &&
       !slot(args[0]) && offers().every(([owner]) => owner === s.a)) {
-    s = structuredClone(online.match.game);
+    const before = s;
+    s = structuredClone(before);
     commands.move(args[0]);
     if (s.phase === 'offer') {
       session.offering = args[0];
@@ -415,9 +474,25 @@ function roomAction(name, args) {
       focusDecision();
       return;
     }
-    s = online.match.game;
+    s = before;
   }
-  return roomUpdate('act', { revision: online.revision, action: {name, args} });
+  const action = {name, args};
+  const item = {action, after: previewAction(action)};
+  if (item.after) {
+    const cast = castFor(name, args);
+    const cues = journeyCues(s, item.after, cast);
+    if (cues.length) journeyAudio.play(cues);
+    else journeyAudio.input(name, args, cast);
+    s = item.after;
+    closeDialog();
+    render(cast);
+    focusDecision();
+  } else {
+    item.clear = signalAction(action, item);
+    closeDialog();
+  }
+  if (sending) session.outbox.push(item);
+  else return submitAction(item);
 }
 function entryMode() {
   const joining = $('roomCode').value.trim().length > 0;

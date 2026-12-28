@@ -59,8 +59,7 @@ def play_opening_result(host):
     return cue
 
 
-def delayed_actions(browser, url):
-    """The room stream can update both tabs before the active tab gets its reply."""
+def open_two_tab_game(browser, url):
     context = browser.new_context()
     context.add_init_script(TRACK_CUES)
     host, guest = context.new_page(), context.new_page()
@@ -76,6 +75,12 @@ def delayed_actions(browser, url):
     for tab in (host, guest):
         tab.wait_for_function("online?.match && s.phase === 'spread'")
         tab.keyboard.press("Escape")
+    return context, host, guest
+
+
+def delayed_actions(browser, url):
+    """The room stream can update both tabs before the active tab gets its reply."""
+    context, host, guest = open_two_tab_game(browser, url)
 
     # Let reveal reach the server, but hold its direct reply. Hold the next
     # roll before delivery so we can also test stale errors and double clicks.
@@ -116,6 +121,74 @@ def delayed_actions(browser, url):
     guest.reload()
     guest.wait_for_function("online?.match && s.phase === 'after'")
     assert guest.evaluate("heardCues") == []
+    context.close()
+
+
+def rapid_guide_pickup(browser, url):
+    """A quick End Turn depends on the pickup. Only confirmed actions reach the other tab."""
+    context, host, guest = open_two_tab_game(browser, url)
+    host.locator(".spread .back:enabled").first.click()
+
+    # Play through any opening pairs. Until someone moves, every possible
+    # Dark destination has an unknown Guide and each traveler has a free slot.
+    actor, peer = host, guest
+    for turn in range(1, 21):
+        actor.wait_for_function("turn => s.turn === turn && s.phase === 'before'", arg=turn)
+        actor.get_by_role("button", name="Roll dice", exact=True).click()
+        actor.wait_for_function("s.rolled")
+        if actor.evaluate("s.phase === 'oppression'"):
+            actor.get_by_role("button", name=re.compile("^Reroll ")).click()
+            actor.wait_for_function("s.phase === 'after'")
+        play_opening_result(actor)
+        if actor.evaluate("s.phase === 'discover'"):
+            break
+        actor.get_by_role("button", name="End turn →", exact=True).click()
+        actor, peer = peer, actor
+    else:
+        raise AssertionError("No movement after 20 consecutive opening rolls")
+
+    peer.wait_for_function("s.phase === 'discover'")
+    before = actor.evaluate("s")
+    revision = actor.evaluate("online.revision")
+    actor.evaluate("""() => {
+      const send = requestRoom;
+      window.sent = [];
+      requestRoom = async (path, data, ...rest) => {
+        if (path === 'act') {
+          sent.push([data.action.name, data.revision]);
+          if (data.action.name === 'discover') {
+            const stale = await new Promise(release => window.releasePickup = release);
+            if (stale) data = { ...data, revision: data.revision - 1 };
+          }
+        }
+        return send(path, data, ...rest);
+      };
+    }""")
+    for stale in (True, False):
+        actor.evaluate("sent.length = heardCues.length = 0; window.releasePickup = null")
+        peer.evaluate("heardCues.length = 0")
+        actor.get_by_role("button", name=re.compile("^Take ")).click()
+        actor.wait_for_function("!!window.releasePickup")
+        assert actor.evaluate("s.phase === 'done' && !slot(here()) && hand().length === 2")
+        expect(actor.locator(".seat.active .gCard")).to_have_count(2)
+        assert actor.evaluate("heardCues") == ["take"]
+        assert actor.evaluate("online.match.game") == peer.evaluate("s") == before
+        actor.get_by_role("button", name="End turn →", exact=True).click()
+        assert actor.evaluate("sent") == [["discover", revision]]
+        assert peer.evaluate("heardCues") == []
+        actor.evaluate("stale => releasePickup(stale)", stale)
+        if stale:
+            actor.wait_for_function("!sending && s.phase === 'discover'")
+            assert actor.evaluate("s") == peer.evaluate("s") == before
+            assert actor.evaluate("sent") == [["discover", revision]]
+            expect(actor.locator(".seat.active .gCard")).to_have_count(1)
+            expect(actor.locator(".stage[aria-busy], .submitted")).to_have_count(0)
+    for tab in (actor, peer):
+        tab.wait_for_function("v => online.revision === v && s.phase === 'before'", arg=revision + 2)
+    assert actor.evaluate("sent") == [["discover", revision], ["nextTurn", revision + 1]]
+    assert actor.evaluate("s") == actor.evaluate("online.match.game") == peer.evaluate("s")
+    assert actor.evaluate("heardCues") == ["take", "turnEnd"]
+    assert peer.evaluate("heardCues") == ["take", "turnStart"]
     context.close()
 
 
@@ -262,8 +335,10 @@ def exercise(browser, url):
         assert not guest.locator("#startRoom:visible:enabled").count()
 
     def synchronized():
+        # The acting tab may have drawn the next board before confirmation.
+        host.wait_for_function("!sending && s === online?.match?.game")
         rev = host.evaluate("online.revision")
-        guest.wait_for_function("rev => online?.match && online.revision === rev", arg=rev)
+        guest.wait_for_function("rev => !sending && online?.revision === rev && s === online.match.game", arg=rev)
         assert guest.evaluate("s") == host.evaluate("s")
         assert not errors, errors
 
@@ -431,6 +506,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/"
         delayed_actions(browser, url)
+        rapid_guide_pickup(browser, url)
         delayed_join_and_reconnect(browser, url)
         journey_lengths(browser, url)
         exercise(browser, url)
