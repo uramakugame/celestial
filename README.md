@@ -46,7 +46,7 @@ Origin plays softly on the home screen and in the lobby. The same loop continues
 
 The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
 
-Online sounds follow confirmed actions. A pending offer stays silent until accepted. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
+Your dice start moving and sounding on click. Other online actions give a quiet tap while the room confirms the result. Everyone hears the outcome once the server accepts it. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 
 Listen for a wood tap when you finish a turn, a bell when your next traveler begins, and a soft brush when the turn passes between other players. Solo play and the tutorial use only the soft brush between turns. The local table follows the solo setting until you choose multiple players in setup.
 
@@ -64,9 +64,10 @@ See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
 
 ## Run locally
 
-Use Node.js 22 or later. The game and HTTP server have no package dependencies.
+Use Node.js 22 or later and install the locked dependencies.
 
 ```sh
+npm ci
 npm start
 ```
 
@@ -80,7 +81,7 @@ In each environment, set **Healthcheck Path** to `/health` and **Healthcheck Tim
 
 Deploy the public beta from `main`. The server uses Railway’s `RAILWAY_GIT_BRANCH` to enable local play and practice only on `development`. Production containers without a branch also default to lobbies and Tutorial.
 
-Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow HTTP long polls to `/api/wait` to complete (up to 12 seconds).
+Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow WebSocket upgrades and Socket.IO polling on `/socket.io/`. The browser prefers WebSocket and falls back to polling when necessary. On reconnect, the tab authenticates again and fetches the full public board without resending any move.
 
 ## Public release checklist
 

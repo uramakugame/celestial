@@ -1143,7 +1143,7 @@ function paint(node, html) {
     node._html = html;
   }
 }
-function render(castIndex = null, selection = null) {
+function render(castIndex = null, selection = null, localCast = false) {
   architectPick = selection;
   actions = [];
   document.documentElement.style.setProperty('--active', colors[s.a]);
@@ -1190,6 +1190,7 @@ function render(castIndex = null, selection = null) {
   const players = table.querySelector('.table');
   players.className = 'table n' + s.p.length;
   const turnPanel = players.firstElementChild;
+  turnPanel.classList.toggle('landed-cast', localCast);
   turnPanel.innerHTML = stage(castIndex, options);
   while (players.lastElementChild !== turnPanel) players.lastElementChild.remove();
   players.insertAdjacentHTML('beforeend', join(s.p.map(seat)));

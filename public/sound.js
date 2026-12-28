@@ -3,7 +3,10 @@
 const journeyAudio = (() => {
   // Start and duration in effects.mp3, plus optional playback rate and level.
   const clips = {
-    roll: [0, .718], reroll: [.8, .99], flip: [1.9, .711],
+    // Trim the lead-in before each dice impact. The quieter, shorter wood
+    // tap acknowledges other inputs while waiting for the actual outcome.
+    roll: [.025, .693], reroll: [.84, .95], flip: [1.935, .676],
+    tap: [2.735, .28, 1.45, .26],
     move: [2.7, .619], fall: [3.4, .991], hardFall: [4.5, 1.43],
     guardian: [6, 2.872], give: [8.9, 1.439], martyr: [10.4, 3.787],
     place: [14.3, 1.355], swap: [15.7, .67], take: [16.4, .475],
@@ -272,11 +275,19 @@ const journeyAudio = (() => {
       if (context.state !== 'running') context.resume().catch(audioError);
     } catch (error) { audioError(error); }
   }
+  function input(name, args, castIndex) {
+    const cue = castCue(name, args, castIndex);
+    if (cue) journeyAudio.play([cue]);
+    else play(['tap']);
+    // Only a dice cue replaces the sound of the confirmed action.
+    return cue;
+  }
   async function play(cues) {
     if (!cues.length || !context || document.hidden || !level('effects')) return;
     const requested = performance.now();
     const fx = await buffer('effects');
-    if (!fx || !level('effects') || document.hidden || performance.now() - requested > 800) return;
+    const maxDelay = cues[0] === 'tap' ? 100 : 800;
+    if (!fx || !level('effects') || document.hidden || performance.now() - requested > maxDelay) return;
     const now = context.currentTime;
     for (const [i, key] of cues.entries()) {
       if (!clips[key]) continue;
@@ -371,5 +382,5 @@ const journeyAudio = (() => {
   window.addEventListener('resize', positionPanel);
   refresh();
   if (level('music')) unlock();
-  return { play, setJourney, beginOpening, prepareEffects };
+  return { input, play, setJourney, beginOpening, prepareEffects };
 })();

@@ -104,7 +104,8 @@ def delayed_actions(browser, url):
     host.evaluate("releaseReveal()")
     roll.click()
     assert host.evaluate("sent.join() === 'reveal,roll' && !s.rolled")
-    check_first_turn(host, guest, ["awaken"])
+    assert host.evaluate("heardCues") == ["turnStart", "awaken", "roll"]
+    assert guest.evaluate("heardCues") == ["awaken"]
     expect(host.locator("#networkMessage")).to_be_hidden()
     host.evaluate("releaseRoll()")
     resolve_opening_roll(host, guest)
@@ -115,6 +116,61 @@ def delayed_actions(browser, url):
     guest.reload()
     guest.wait_for_function("online?.match && s.phase === 'after'")
     assert guest.evaluate("heardCues") == []
+    context.close()
+
+
+def delayed_join_and_reconnect(browser, url):
+    """Start during a guest's join, then interrupt the connection for a reveal."""
+    context = browser.new_context()
+    context.add_init_script(TRACK_CUES)
+    host, guest = context.new_page(), context.new_page()
+    for page in (host, guest):
+        page.set_default_timeout(15000)
+        page.goto(url)
+        page.locator("#displayName").fill("Ana")
+    host.locator("#createRoom").click()
+    code = host.locator("#inviteCode").inner_text()
+    guest.locator("#roomCode").fill(code)
+    guest.locator("#joinRoom").click()
+    expect(guest.locator("#entryError")).to_contain_text("already in use")
+    expect(guest.locator("#roomCode")).to_have_value(code)
+    guest.locator("#displayName").fill("Leo")
+    guest.evaluate("""() => {
+      const send = requestRoom;
+      requestRoom = async (...args) => {
+        const reply = await send(...args);
+        if (args[0] === 'join') await new Promise(r => window.releaseJoin = r);
+        return reply;
+      };
+    }""")
+    guest.locator("#joinRoom").click()
+    guest.wait_for_function("!!window.releaseJoin")
+    host.locator("#startRoom").click()
+    guest.wait_for_function("session.pending.length > 0")
+    guest.evaluate("releaseJoin()")
+    for page in (host, guest):
+        page.wait_for_function("online?.match && s.phase === 'spread'")
+        page.keyboard.press("Escape")
+    assert guest.evaluate("s") == host.evaluate("s")
+    # Hold off auto-reconnect until we have missed exactly one action.
+    guest.evaluate("""() => {
+      const socket = session.socket;
+      window.seatBefore = online.you;
+      socket.io.reconnection(false);
+      socket.io.engine.close();
+    }""")
+    guest.wait_for_function("!session.ready")
+    host.locator(".spread .back:enabled").first.click()
+    host.wait_for_function("s.phase === 'before'")
+    guest.evaluate("session.socket.connect() && true")
+    guest.wait_for_function("session.ready && s.phase === 'before'")
+    assert guest.evaluate("online.you === seatBefore && heardCues.length === 0")
+    assert guest.evaluate("s") == host.evaluate("s")
+    host.get_by_role("button", name="Roll dice", exact=True).click()
+    for page in (host, guest):
+        page.wait_for_function("s.rolled")
+    assert guest.evaluate("heardCues") == ["roll"]
+    assert guest.evaluate("s") == host.evaluate("s")
     context.close()
 
 
@@ -375,6 +431,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
         url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000/"
         delayed_actions(browser, url)
+        delayed_join_and_reconnect(browser, url)
         journey_lengths(browser, url)
         exercise(browser, url)
         browser.close()

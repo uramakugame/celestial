@@ -124,16 +124,23 @@
 /* Acknowledge input while the server decides the outcome. */
 .stage[aria-busy="true"] { border-color:var(--active); cursor:progress; }
 #table button.submitted { outline:2px solid var(--active); outline-offset:-3px; cursor:progress; }
-.stage[aria-busy="true"] .dice > span { animation:waitingStar 1s linear infinite; }
+.stage[aria-busy="true"] .dice > span { animation:waitingStar 1s linear .12s infinite; }
 @keyframes waitingStar { to { transform:rotate(1turn); } }
 @media (prefers-reduced-motion: no-preference) {
-  /* Meet the first frame of the cast animation without revealing a result. */
-  [data-casting="2"] .die svg,
-  [data-casting="0"] .die:not(.dark) svg,
-  [data-casting="1"] .die.dark svg {
-    transition:rotate .12s ease-out, scale .12s ease-out;
-    rotate:-27deg;
-    scale:.72;
+  /* Wind up only the selected dice. The new faces land from this same
+     pose when the room replies, even over a slow connection. */
+  .stage[data-casting="2"] .die svg,
+  .stage[data-casting="0"] .die:not(.dark) svg,
+  .stage[data-casting="1"] .die.dark svg {
+    transition:rotate .08s ease-out, scale .08s ease-out;
+    rotate:-13deg;
+    scale:.88;
+  }
+  .stage.landed-cast .cast svg {
+    --cast-start:rotate(-13deg) scale(.88);
+    --cast-bounce:rotate(4deg) scale(1.045);
+    animation-duration:.16s;
+    animation-delay:0s;
   }
 }
 .seat.mine .title .token { outline:1px solid #fff8; outline-offset:2px; }

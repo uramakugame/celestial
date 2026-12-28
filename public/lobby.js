@@ -160,22 +160,21 @@ function confirmRemoval(id) {
     : 'They can still join again before the game starts.') + '</p><div class="controls">' +
     '<button onclick="closeDialog()">Cancel</button><button onclick="roomUpdate(\'remove\',{id:\'' + id + '\'})">Remove player</button></div>');
 }
-async function requestRoom(path, body, signal) {
-  const response = await fetch('/api/' + path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: signal || AbortSignal.timeout(16000),
-  });
-  const data = await response.json();
-  if (!response.ok) throw Object.assign(Error(data.error), { status: response.status });
-  return data;
+async function requestRoom(path, body) {
+  const { socket } = session;
+  // Only opening a lobby may wait for its initial connection. Never enqueue
+  // a game decision to replay against a different board after reconnecting.
+  if (!socket.connected && path !== 'create' && path !== 'join') throw Error('Offline');
+  const reply = await socket.timeout(12000).emitWithAck('room', path, body);
+  if (reply.error) throw Object.assign(Error(reply.error), { status: reply.status });
+  return reply;
 }
 // Begin the gesture on click. Only the server supplies faces and destinations.
-function signalAction({name, args}) {
+function signalAction({name, args}, request) {
   const stage = document.querySelector('.stage');
   stage.setAttribute('aria-busy', 'true');
   const cast = castFor(name, args);
+  request.cue = journeyAudio.input(name, args, cast);
   if (cast !== null) stage.dataset.casting = cast;
   const target = name === 'move' ? document.querySelector('.tile[data-x="' + args[0] + '"]')
     : ['reveal', 'quiet'].includes(name) ? document.querySelector('.spread').children[args[0]]
@@ -192,18 +191,20 @@ function finishUpdate(request) {
   sending = null;
   request.clear?.();
 }
-function receiveRoom(next) {
+function receiveRoom(next, resuming = false) {
   if (online && online.version >= next.version) return;
   const startedHere = sending?.path === 'start';
-  // The watch request can deliver a committed move before its direct reply.
+  const localCue = sending?.cue;
+  // The room publishes the committed move before its receipt.
   // Only a new game revision unlocks the next action. Presence changes don't.
   if (sending && next.revision > sending.revision &&
       ['act', 'start', 'reset'].includes(sending.path)) finishUpdate(sending);
   // A length change updates the lobby version, not the game revision. Allow
-  // Begin as soon as the watch response confirms the host's selection.
+  // Begin as soon as the room confirms the host's selection.
   if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
+  if (old?.revision !== next.revision) session.offering = null;
   if (!next.match) {
     if (sending?.path !== 'start') journeyAudio.setJourney(null);
     if (old?.match) {
@@ -232,16 +233,17 @@ function receiveRoom(next) {
   s = next.match.game;
   showTable();
   const takeover = old && old.players.length !== next.players.length;
-  // Watch and POST may deliver the same action. Only play new consecutive
-  // revisions, never an old cast on reconnect or a partial catch-up.
-  if (old && !takeover && (!prev || next.revision === old.revision + 1)) {
+  // A reconnect restores state silently, even if only one roll was missed.
+  const live = !resuming && old && !takeover && (!prev || next.revision === old.revision + 1);
+  if (live) {
     const seats = next.seats.flatMap((id, i) => id === next.you ? [i] : []);
     const handoff = turnCues(prev, s, seats);
-    journeyAudio.play(handoff.length ? handoff : journeyCues(prev, s, next.match.castIndex));
+    const cues = handoff.length ? handoff : journeyCues(prev, s, next.match.castIndex);
+    journeyAudio.play(cues.filter(cue => cue !== localCue));
   }
-  if (!startedHere && !prev && old && !old.match && s.phase === 'spread') showOpening();
-  render(takeover || !prev ? null : next.match.castIndex);
-  if (wasMoving) {
+  if (live && !startedHere && !prev && !old.match && s.phase === 'spread') showOpening();
+  render(live && prev ? next.match.castIndex : null, null, !!localCue);
+  if (live && wasMoving) {
     // A Beacon call moves the invited traveler while the caller keeps the turn.
     const moved = prev.p.findIndex((p, i) => p.x !== s.p[i].x);
     if (moved >= 0) travel(prev.p[moved].x, moved);
@@ -253,7 +255,7 @@ function clearRoom(message = '') {
   const last = session;
   if (sending) finishUpdate(sending);
   session = online = null;
-  last?.poll?.abort();
+  last?.socket.disconnect();
   if (localTable) s = localTable;
   closeDialog();
   m.replaceChildren();
@@ -270,68 +272,119 @@ function lostRoom(e) {
   clearRoom(e.message);
   return true;
 }
-async function followRoom(client) {
-  let retries = 0;
-  while (session === client) {
-    client.poll = new AbortController();
-    const timeout = setTimeout(() => client.poll.abort(), 23000);
-    try {
-      const next = await requestRoom(online ? 'wait' : 'state',
-        { ...client.auth, version: online?.version }, client.poll.signal);
-      if (client !== session) return;
-      if (retries) feedback('Reconnected');
-      retries = 0;
-      receiveRoom(next);
-    } catch (e) {
-      if (client !== session || lostRoom(e)) return;
-      if (!online) {
-        clearRoom('Could not reconnect. Reload to try again.');
-        writeTab(client.auth);
-        return;
-      }
-      feedback('Reconnecting to your room…', true);
-      await new Promise(resolve => setTimeout(resolve, Math.min(8000, 800 * ++retries)));
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-}
-function connectRoom(auth, initial) {
-  localTable = s;
-  writeTab(auth);
+function hideInvitation() {
   // Invitations prefill the code. From here the tab owns the session.
   const url = new URL(location.href);
   if (url.searchParams.has('room')) {
     url.searchParams.delete('room');
     history.replaceState(history.state, '', url);
   }
-  session = { auth };
-  if (initial) receiveRoom(initial);
-  followRoom(session);
+}
+function resetOffer() {
+  if (session?.offering == null) return;
+  session.offering = null;
+  s = online.match.game;
+  render();
+  focusDecision();
+}
+function acceptSnapshot(client, current, resuming) {
+  hideInvitation();
+  receiveRoom(current, resuming);
+  client.ready = true;
+  // A fallback polling packet can carry the join receipt and a host's
+  // immediate Start together, before the receipt's promise has resolved.
+  for (const next of client.pending.splice(0)) acceptUpdate(client, next);
+}
+function acceptUpdate(client, next) {
+  if (client !== session) return;
+  if (!client.ready) {
+    client.pending.push(next);
+    return;
+  }
+  if (next.version <= online.version) return;
+  if (next.base !== undefined) {
+    // Reconnect with a full snapshot if we ever miss the base for a patch.
+    if (next.base !== online.version || !online.match) return client.socket.io.engine.close();
+    if (!next.match) next.match = online.match;
+    else {
+      const game = next.match.game;
+      game.log = game.log.concat(online.match.game.log).slice(0, next.logLength);
+    }
+  }
+  receiveRoom(next);
+}
+function connectRoom(auth = null) {
+  const socket = io({
+    transports: ['websocket', 'polling'], tryAllTransports: true,
+    timeout: 8000, reconnectionDelayMax: 5000,
+  });
+  const client = session = { auth, socket, ready: false, offering: null, pending: [] };
+  localTable = s;
+  socket.on('connect', async () => {
+    if (client !== session || !client.auth) return;
+    const connection = socket.id;
+    try {
+      const current = await requestRoom('state', client.auth);
+      if (client !== session || connection !== socket.id) return;
+      feedback(online ? 'Reconnected' : '');
+      acceptSnapshot(client, current, true);
+    } catch (e) {
+      if (client !== session || connection !== socket.id || lostRoom(e)) return;
+      if (e.status === 429) {
+        clearRoom(e.message);
+        return;
+      }
+      socket.io.engine.close();
+    }
+  });
+  socket.on('connect_error', () => {
+    if (client !== session || !client.auth) return;
+    if (!online) {
+      clearRoom('Could not reconnect. Reload to try again.');
+      writeTab(client.auth);
+    } else feedback('Reconnecting to your room…', true);
+  });
+  socket.on('disconnect', () => {
+    if (client !== session || !client.auth) return;
+    client.ready = false;
+    client.pending.length = 0;
+    if (sending?.path === 'start' && !online?.match) {
+      $('opening').close();
+      journeyAudio.setJourney(null);
+    }
+    if (sending) finishUpdate(sending);
+    resetOffer();
+    feedback('Reconnecting to your room…', true);
+    if (!socket.active) socket.connect();
+  });
+  socket.on('evicted', e => {
+    if (client === session) clearRoom(e.error);
+  });
+  socket.on('state', next => acceptUpdate(client, next));
 }
 async function roomUpdate(path, data = {}) {
-  if (sending || !session || !online) return;
+  if (sending || !session?.ready || !online) return;
   const client = session;
   const request = { path, revision: online.revision, journey: data.journey };
   sending = request;
-  if (path === 'act') request.clear = signalAction(data.action);
+  if (path === 'act') request.clear = signalAction(data.action, request);
   closeDialog();
   // Start the host's opening on the click, independently of room latency.
   if (path === 'start') showOpening();
   try {
-    const next = await requestRoom(path, { ...client.auth, ...data });
+    await requestRoom(path, data);
     if (client !== session || sending !== request) return;
     if (path === 'leave') clearRoom();
-    else receiveRoom(next);
   } catch (e) {
     if (client !== session || sending !== request || lostRoom(e)) return;
+    resetOffer();
     feedback(e.status ? e.message : 'Connection interrupted. Checking the table…');
     // Fetch the latest state instead of replaying an action that might have landed.
     try {
       const current = await requestRoom('state', client.auth);
-      if (client === session && sending === request) receiveRoom(current);
+      if (client === session && sending === request) receiveRoom(current, true);
     } catch (refreshError) {
-      if (client === session && sending === request) lostRoom(refreshError);
+      if (client === session && sending === request && !lostRoom(refreshError)) client.socket.io.engine.close();
     }
   } finally {
     // If the server declined the start, restore the lobby theme.
@@ -343,8 +396,28 @@ async function roomUpdate(path, data = {}) {
   }
 }
 function roomAction(name, args) {
-  if (online.match && controls(online.match.decision))
-    return roomUpdate('act', { revision: online.revision, action: {name, args} });
+  if (sending || !session?.ready || !online.match || !controls(online.match.decision)) return;
+  // Choosing which of your Guides to leave and backing out are local.
+  // If another traveler can offer the Martyr, keep the shared decision.
+  if (session.offering !== null) {
+    if (name === 'cancelMove') return resetOffer();
+    if (name !== 'offer') return;
+    args = [session.offering, ...args];
+    name = 'moveOffer';
+  } else if (name === 'move' && s.phase === 'after' && args[0] > 0 &&
+      !slot(args[0]) && offers().every(([owner]) => owner === s.a)) {
+    s = structuredClone(online.match.game);
+    commands.move(args[0]);
+    if (s.phase === 'offer') {
+      session.offering = args[0];
+      closeDialog();
+      render();
+      focusDecision();
+      return;
+    }
+    s = online.match.game;
+  }
+  return roomUpdate('act', { revision: online.revision, action: {name, args} });
 }
 function entryMode() {
   const joining = $('roomCode').value.trim().length > 0;
@@ -370,10 +443,16 @@ async function enterLobby(joining) {
   entering = true;
   $('home').inert = true;
   try {
+    connectRoom();
     const {token, ...initial} = await requestRoom(joining ? 'join' : 'create', {name, code});
     try { localStorage.setItem('celestial-name', name); } catch {}
-    connectRoom({code: initial.code, token}, initial);
+    session.auth = { code: initial.code, token };
+    writeTab(session.auth);
+    acceptSnapshot(session, initial, false);
   } catch (e) {
+    clearRoom();
+    $('roomCode').value = code;
+    entryMode();
     error.textContent = e.status ? e.message : 'Could not reach the game server. Please try again.';
   } finally {
     entering = false;

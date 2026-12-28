@@ -5,10 +5,10 @@ const { join } = require('node:path');
 const vm = require('node:vm');
 const { createMatch } = require('../match');
 
-const { Guide, Path, Sky, journeyCues, turnCues, scoreFor, initial } = vm.runInNewContext(
+const { Guide, Path, Sky, castCue, journeyCues, turnCues, scoreFor, initial } = vm.runInNewContext(
   ['cards.js', 'engine.js', 'cues.js'].map(file =>
     readFileSync(join(__dirname, '../public', file), 'utf8')).join('\n') + `
-  ({ Guide, Path, Sky, journeyCues, turnCues, scoreFor, initial(names, x) {
+  ({ Guide, Path, Sky, castCue, journeyCues, turnCues, scoreFor, initial(names, x) {
     fresh(names);
     arrive(me(), x);
     begin();
@@ -125,6 +125,10 @@ function table({ x = 0, tile, hand = [Guide.Seer], ally = [], dice, sky = [], sl
     match.act([before.decision], { name, args });
     current = match.view();
     assert.deepEqual([...journeyCues(before.game, current.game, current.castIndex)], expected, name);
+    // Only the caster hears the dice early. All other actions wait for
+    // confirmation before playing their game-specific sound.
+    assert.equal(castCue(name, args, current.castIndex),
+      current.castIndex === null ? null : expected[0], name);
     if (name !== 'nextTurn')
       assert.deepEqual([...turnCues(before.game, current.game, [0])], [], name);
   };
@@ -167,6 +171,7 @@ test('Only a committed Light landing sounds, with a distinct cue when another tr
   accepted([], 'move', 1);
   accepted([], 'offer', 1, Guide.Martyr);
   accepted(['move', 'martyr'], 'respond', true);
+  table({ dice: [4, 1] })(['move', 'place'], 'moveOffer', 1, 0, Guide.Seer);
 });
 
 test('A voluntary descent, a fall and a hard fall differ, including Guardian rescues', () => {

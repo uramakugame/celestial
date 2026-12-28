@@ -19,7 +19,7 @@ const rules = new Script(
 const signatures = {
   reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', beacon: 'n', ignorePath: '', change: 'dn', swap: 'nn',
   give: 'nnb', leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
-  offer: 'nn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
+  offer: 'nn', moveOffer: 'nnn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
   resolveTest: '', settleTie: '', nextTurn: '', respond: 'b',
 };
 function validAction(action) {
@@ -66,6 +66,26 @@ function createMatch(names, saved = null, journey = '5/5') {
     else engine.log(engine.who(to) + ' declined the ' + engine.gname(guide) + '.');
     prompt = null;
   }
+  // A traveler may choose their own offering locally. Replay both decisions
+  // together so an invalid offer never commits the destination or reveals it.
+  function moveOffer(x, owner, guide) {
+    const original = engine.state;
+    if (original.phase !== 'after' || owner !== original.a || x <= 0 || original.slot[x] != null)
+      throw Error('That offering is unavailable.');
+    const draft = structuredClone(original);
+    engine.state = draft;
+    try {
+      engine.commands.move(x);
+      if (draft.phase !== 'offer') throw Error('That destination is unavailable.');
+      engine.commands.offer(owner, guide);
+      if (draft.phase !== 'done' || draft.p[owner].x !== x || draft.slot[x] !== guide)
+        throw Error('That offering is unavailable.');
+    } catch (error) {
+      engine.state = original;
+      throw error;
+    }
+    castIndex = null;
+  }
   function act(owned, action) {
     if (!validAction(action)) throw Error('Unknown action.');
     const { name, args } = action;
@@ -79,6 +99,7 @@ function createMatch(names, saved = null, journey = '5/5') {
     }
     if (name === 'respond' || (s.phase === 'catch' && !['catchFall', 'fall'].includes(name)))
       throw Error('That decision is unavailable.');
+    if (name === 'moveOffer') return moveOffer(...args);
     const [to, guide, shepherd] = args;
     if (name === 'cancelMove' && args[0]) {
       // A human controlling both travelers may decline in the local choice dialog.

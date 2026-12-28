@@ -795,10 +795,10 @@ summary {
 }
 @keyframes cast {
   0% {
-    transform: rotate(-27deg) scale(0.72);
+    transform: var(--cast-start, rotate(-27deg) scale(0.72));
   }
   60% {
-    transform: rotate(9deg) scale(1.1);
+    transform: var(--cast-bounce, rotate(9deg) scale(1.1));
   }
   100% {
     transform: none;

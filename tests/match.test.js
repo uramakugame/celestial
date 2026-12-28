@@ -121,6 +121,45 @@ test('The Shepherd can request a distant gift from Origin immediately after leav
   assert.deepEqual(accepted.game.usedGuides, [4]);
   assert.equal(accepted.decision, 0);
 });
+test('A local choice of a Guide and destination commits the same move as two decisions', () => {
+  const game = fixture({phase:'after', dice:[4,2], rolled:true});
+  game.p[0].h.push(game.slot[-4]); // Wanderer makes Light II reachable.
+  delete game.slot[-4];
+  for (const guide of game.p[0].h) {
+    const staged = createMatch(names, game);
+    const combined = createMatch(names, game);
+    assert.equal(command(staged,[0],'move',2).game.phase, 'offer');
+    deny(staged,[0],'moveOffer',1,0,guide);
+    const expected = command(staged,[0],'offer',0,guide);
+    const landed = command(combined,[0],'moveOffer',2,0,guide);
+    assert.deepEqual(landed, expected);
+    assert.equal(landed.game.slot[2], guide);
+    assert.deepEqual(landed.game.map, {2:9});
+    deny(combined,[0],'moveOffer',2,0,guide);
+  }
+});
+test('A rejected combined move leaves the roll intact and cannot spend another traveler’s Martyr', () => {
+  const game = fixture({phase:'after', dice:[4,2], rolled:true});
+  const match = createMatch(names, game);
+  deny(match,[1],'moveOffer',1,0,2);
+  deny(match,[0],'moveOffer',1,0);
+  deny(match,[0],'moveOffer',1,0,'2');
+  deny(match,[0],'moveOffer',1,0,0); // Hidden Guide, not in hand.
+  deny(match,[0],'moveOffer',2,0,2); // Beyond normal movement.
+  deny(match,[0],'moveOffer',1,3,5);
+  deny(match,[0,3],'moveOffer',1,3,5);
+  deny(match,[0],'moveOffer',-1,0,2);
+  assert.equal(command(match,[0],'move',1).game.phase, 'offer');
+  assert.equal(command(match,[0],'offer',3,5).decision, 3);
+  deny(match,[3],'moveOffer',1,0,2);
+  assert.equal(command(match,[3],'respond',true).game.slot[1], 5);
+
+  game.slot[1] = game.slot[-1]; // Zero is also a valid watcher.
+  delete game.slot[-1];
+  const occupied = createMatch(names, game);
+  deny(occupied,[0],'moveOffer',1,0,2);
+  assert.equal(command(occupied,[0],'move',1).game.slot[1], 0);
+});
 test('The Martyr’s controller decides, including a single person leading both travelers', () => {
   for (const together of [true, false]) {
     for (const agrees of [true,false]) {
@@ -152,11 +191,13 @@ test('Dark movement invokes the Guardian owner and returns landing choices to th
     delete game.slot[-2];
     const match = createMatch(names, game);
     deny(match,[0],'move',-4);
+    deny(match,[0],'moveOffer',-3,0,2);
     const falling = command(match,[0],'move',-3);
     assert.equal(falling.decision,1);
     assert.equal(falling.game.catchAt,-2);
     deny(match,[0],'fall');
     deny(match,[0],'catchFall');
+    deny(match,[1],'moveOffer',1,0,2);
     deny(match,[1],'cancelMove');
     const arrival = command(match,[1],rescue?'catchFall':'fall');
     assert.equal(arrival.decision,0);

@@ -2,6 +2,7 @@ const { createServer } = require('node:http');
 const { readFileSync, readdirSync } = require('node:fs');
 const path = require('node:path');
 const { createRooms, RoomError } = require('./rooms');
+const { attachRealtime } = require('./realtime');
 
 const bodyLimit = 8 * 1024;
 function send(res, status, body) {
@@ -64,6 +65,10 @@ function createApp({ localPlay = false, ...options } = {}) {
     const type = mime[path.extname(name)];
     if (!type) continue;
     let data = readFileSync(path.join(root, name));
+    if (name === 'index.html') {
+      data = Buffer.from(data.toString().replace('<!-- room transport -->',
+        '<script src="/socket.io/socket.io.min.js"></script>'));
+    }
     if (name === 'index.html' && localPlay) {
       const preview = readFileSync(path.join(root, 'dev', 'soundtrack.html'), 'utf8');
       data = Buffer.from(data.toString()
@@ -96,9 +101,11 @@ function createApp({ localPlay = false, ...options } = {}) {
     });
     res.end(req.method === 'HEAD' ? undefined : entry.data);
   });
-  // An outstanding wait must not delay a deployment or a graceful shutdown.
+  const stopRealtime = attachRealtime(server, rooms, bodyLimit);
+  // Close both upgraded connections and outstanding HTTP waits on shutdown.
   const close = server.close.bind(server);
   server.close = (callback) => {
+    stopRealtime();
     rooms.shutdown();
     return close(callback);
   };

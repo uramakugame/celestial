@@ -22,6 +22,13 @@ function turnCues(before, after, controlledSeats = null) {
   return cues.length ? cues : ['turnPass'];
 }
 
+// The player knows which dice they touched before the room sends the faces.
+function castCue(name, args, castIndex) {
+  if (castIndex === null) return null;
+  if (name === 'roll') return 'roll';
+  return name === 'change' && args[0] === Guide.Alchemist ? 'flip' : 'reroll';
+}
+
 // One applied action, whether played here or confirmed by the room. A pending
 // offer, an Observatory preview or a canceled move hasn't changed the board.
 function journeyCues(before, after, castIndex = null) {
@@ -50,7 +57,8 @@ function journeyCues(before, after, castIndex = null) {
       const fall = after.landingFall === 'Hard Fall' ? 'hardFall' : 'fall';
       return before.catchAt === x ? [fall, 'guardian'] : [fall];
     }
-    if (before.phase === 'offer') {
+    // A room can commit the destination and the offering in one update.
+    if (x > 0 && before.slot[x] == null && after.slot[x] != null) {
       const offeredByAlly = traveler.h.length === before.p[a].h.length;
       return ['move', offeredByAlly ? 'martyr' : 'place'];
     }

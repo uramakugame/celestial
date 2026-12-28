@@ -65,6 +65,7 @@ function snapshot(room, caller) {
 function publish(room) {
   room.version++;
   for (const wake of room.waiting) wake();
+  for (const listener of room.listeners) listener();
 }
 function refreshPresence(room, time) {
   let changed = false;
@@ -128,7 +129,41 @@ function createRooms({
     publish(room);
   }
 
-  async function request(command, data, signal) {
+  // Socket heartbeats keep a seat present, even on a quiet table. A closed
+  // connection leaves its seat available to resume with the same credential.
+  function subscribe({ code, token }, onState, onError) {
+    const room = rooms.get(code);
+    requireRoom(room, 404, 'That room is no longer available.');
+    const player = room.players.find(p => p.token === token);
+    requireRoom(player, 401, 'This seat is no longer yours. Join the room again.');
+    requireRoom([...room.listeners].filter(fn => fn.player === player).length < 4,
+      429, 'Too many connections. Close another tab and try again.');
+    function detach() {
+      room.listeners.delete(update);
+    }
+    function update() {
+      if (rooms.get(code) !== room || !room.players.includes(player)) {
+        detach();
+        onError(rooms.get(code) !== room
+          ? new RoomError(404, 'That room is no longer available.')
+          : new RoomError(401, 'You have left this room.'));
+        return;
+      }
+      onState(snapshot(room, player));
+    }
+    function heartbeat() {
+      if (!room.listeners.has(update)) return;
+      const time = now();
+      if (time - room.updated >= idleMs) return expire(room);
+      player.lastSeen = room.updated = time;
+      refreshPresence(room, time);
+    }
+    update.player = player;
+    room.listeners.add(update);
+    return { detach, heartbeat };
+  }
+
+  async function request(command, data, signal, receiptOnly = false) {
     requireRoom(!stopped, 503, 'Server restarting. Please reconnect.');
     requireRoom(data && typeof data === 'object' && !Array.isArray(data), 400, 'Invalid request.');
     const time = now();
@@ -141,7 +176,7 @@ function createRooms({
       caller.lastSeen = time;
       const room = {
         code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
-        version: 1, revision: 0, updated: time, waiting: new Set(), match: null,
+        version: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
       };
       rooms.set(code, room);
       return { ...snapshot(room, caller), token: caller.token };
@@ -192,7 +227,7 @@ function createRooms({
       requireRoom(player, 409, 'That player has already left.');
       requireRoom(canRemove(room, caller, player), 403, 'This player cannot be removed.');
       depart(room, player);
-      return snapshot(room, caller);
+      return receiptOnly ? { version: room.version } : snapshot(room, caller);
     }
     if (command === 'act') {
       requireRoom(room.match, 409, 'The journey has not started.');
@@ -233,7 +268,7 @@ function createRooms({
       }
     }
     publish(room);
-    return snapshot(room, caller);
+    return receiptOnly ? { version: room.version } : snapshot(room, caller);
   }
 
   function shutdown() {
@@ -241,6 +276,6 @@ function createRooms({
     clearInterval(sweep);
     for (const room of rooms.values()) expire(room);
   }
-  return { request, shutdown };
+  return { request, subscribe, shutdown };
 }
 module.exports = { createRooms, RoomError };
