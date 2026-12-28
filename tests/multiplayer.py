@@ -193,6 +193,7 @@ def exercise(browser, url):
         host.locator("#createRoom").click()
         code = host.locator("#inviteCode")
         expect(code).to_have_text(re.compile(r"^[A-HJ-NP-Z2-9]{4}$"))
+        assert host.url == url
         return code.inner_text().strip()
 
     def join():
@@ -201,6 +202,7 @@ def exercise(browser, url):
         for page in (host, guest):
             expect(page.locator("#lobby .member")).to_have_count(2)
             expect(page.locator(".allocation [data-traveler]")).to_have_count(4)
+            assert "room" not in parse_qs(urlsplit(page.url).query)
         assert not guest.locator("#startRoom:visible:enabled").count()
 
     def synchronized():
@@ -235,9 +237,10 @@ def exercise(browser, url):
     guest.locator("#roomCode").fill(code[:3])
     guest.locator("#joinRoom").click()
     expect(guest.locator("#entryError")).to_contain_text("four-character")
-    guest.goto(invite)
+    guest.goto(invite + "&theme=night#table")
     expect(guest.locator("#roomCode")).to_have_value(code)
     join()
+    assert guest.url == url + "?theme=night#table"
     first, second = host.evaluate("online.you"), guest.evaluate("online.you")
     assert first != second
     for page in (host, guest):
@@ -296,12 +299,14 @@ def exercise(browser, url):
     guest.reload()
     guest.wait_for_function("online?.match && s.a === 1")
     assert guest.evaluate("online.you") == second
+    assert guest.url == url + "?theme=night#table"
     synchronized()
     assert guest.evaluate("heardCues") == []
     expect(guest.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
     assert not host.locator(".stage button:enabled").filter(has_text="Roll dice").count()
     guest.locator("#roomButton").click()
     leave(guest)
+    assert guest.url == url + "?theme=night#table"
     host.wait_for_function("online.players.length === 1 && online.seats.every(id => id === online.you)")
     expect(host.locator(".seat.mine")).to_have_count(4)
     expect(host.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()

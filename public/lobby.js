@@ -261,7 +261,6 @@ function clearRoom(message = '') {
   if ($('opening').open) $('opening').close();
   feedback('');
   writeTab(null);
-  history.replaceState(null, '', location.pathname);
   $('roomCode').value = '';
   entryMode();
   showHome(message);
@@ -300,6 +299,12 @@ async function followRoom(client) {
 function connectRoom(auth, initial) {
   localTable = s;
   writeTab(auth);
+  // Invitations prefill the code. From here the tab owns the session.
+  const url = new URL(location.href);
+  if (url.searchParams.has('room')) {
+    url.searchParams.delete('room');
+    history.replaceState(history.state, '', url);
+  }
   session = { auth };
   if (initial) receiveRoom(initial);
   followRoom(session);
@@ -367,7 +372,6 @@ async function enterLobby(joining) {
   try {
     const {token, ...initial} = await requestRoom(joining ? 'join' : 'create', {name, code});
     try { localStorage.setItem('celestial-name', name); } catch {}
-    history.replaceState(null, '', invitation(initial.code));
     connectRoom({code: initial.code, token}, initial);
   } catch (e) {
     error.textContent = e.status ? e.message : 'Could not reach the game server. Please try again.';
