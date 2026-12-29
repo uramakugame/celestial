@@ -52,6 +52,7 @@ function attachRealtime(server, rooms, bodyLimit) {
     }
     socket.conn.on('heartbeat', () => subscription?.heartbeat());
     socket.on('disconnect', detach);
+    socket.on('reaction', (i, kind) => subscription?.react(i, kind));
     socket.on('room', async (command, data, ack) => {
       if (typeof ack !== 'function') return;
       if (busy) return ack({ status: 409, error: 'A room update is in progress.' });
@@ -64,7 +65,7 @@ function attachRealtime(server, rooms, bodyLimit) {
           if (!socket.connected) return;
           const { token = data.token, ...view } = initial;
           const seat = { code: view.code, token };
-          subscription = rooms.subscribe(seat, update, removed);
+          subscription = rooms.subscribe(seat, update, removed, (i, kind) => socket.emit('reaction', i, kind));
           auth = seat;
           previous = view;
           ack(initial);

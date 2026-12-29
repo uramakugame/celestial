@@ -20,7 +20,7 @@ const document={
   getElementById:()=>({open:false}),
 };
 const ctx={test,assert,structuredClone,createMatch,document,innerWidth:768,innerHeight:400,
-  addEventListener:noop,journeyAudio:{play:noop},mayPlay:()=>true,online:null};
+  addEventListener:noop,journeyAudio:{play:noop},mayPlay:()=>true,online:null,localPlayEnabled:true};
 ctx.window=ctx;
 new Script([...scripts,'function initWorld(){'+worldScript+'\n}','('+suite.toString()+')()'].join('\n'),{filename:'scene-tests.js'}).runInNewContext(ctx);
 
@@ -898,20 +898,94 @@ function suite(){
     eq(a.scene().pawns[0].n,1);
     eq(a.root.dataset.region,'light');
   });
-  test('The opening frames every step before the first star and returns to the traveler after it',()=>{
-    for(const journey of journeys){
-      start(journey);
-      fresh(names,journey);
-      const a=worldHarness();
+  test('Mist waits for the last footfall and leaves the skipped Path alone',()=>{
+    for(const reduce of [false,true]){
+      controlled();roll([2,6]);
+      const a=worldHarness(reduce);
       a.sync();
-      const opening=a.views.at(-1);
-      assert(opening.wide);
-      for(const n of boardNums())inView(opening,worldPoint(n));
+      const veil=n=>a.shown().find(node=>node.n===n)?.mist;
+      eq(veil(-2),0);eq(veil(-1),0);eq(veil(0),1);
+      selectPath(-2);
+      window.CelestialWorld.sync(pathChoices());
+      if(!reduce){
+        const trip=window.CelestialScene.hopMotion([0,0,0],0,-2,0,'Hard Fall');
+        a.flush(trip.end-trip.recovery-trip.pause-1);
+        eq(veil(-2),0);
+        a.flush(221);
+        assert(veil(-2)>0 && veil(-2)<1);
+        eq(veil(-1),0);
+      }
+      a.flush(900);
+      eq(veil(-2),1);eq(veil(-1),0);
+      undo();a.sync();
+      eq(veil(-2),0);
+    }
+  });
+  test('The first star anchors the camera until contact, with no queued pan',()=>{
+    start();fresh(names);
+    const a=worldHarness(false),world=window.CelestialWorld;
+    const anchored=()=>{
+      for(const key of ['w','a','s','d'])assert(!a.down(key));
+      for(const options of [{button:1},{button:2},{button:0,shiftKey:true}]){
+        a.event('pointerdown',0,0,0,options);
+        a.event('pointermove',0,25,8,options);
+        a.event('pointerup',0,25,8,options);
+      }
+      world.lookAt(1);world.followTraveler(2);
+      assert(!a.flags.has('freeCamera'));
+    };
+    a.sync();anchored();
+    commands.reveal(s.spread.indexOf(Sky.Harmony));
+    a.sync();
+    a.scene().arrival={opening:true,player:0,start:performance.now(),duration:3120,celestial:s.sky,x:.52,y:.11,ink:'#ffdf87'};
+    world.startDescent();
+    anchored();
+    a.flush(3200);assert(!a.flags.has('freeCamera'));
+    assert(a.down('w'));a.up('w');a.flush();
+    assert(a.flags.has('freeCamera'));
+  });
+  test('Origin opens in a close orbit, follows the first star and restores the player lens',()=>{
+    for(const journey of journeys){
+      start(journey);fresh(names,journey);
+      const a=worldHarness(false);
+      a.sync();
+      const opening=a.views.at(-1),camera=window.CelestialWorld;
+      assert(!opening.wide);
+      inView(opening,worldPoint(0));
+      a.flush(650);
+      assert(a.views.at(-1).yaw>opening.yaw);
+      const lens=camera.camera().zoom;
       commands.reveal(s.spread.indexOf(Sky.Harmony));
       a.sync();
-      assert(!a.views.at(-1).wide);
-      assert(a.views.at(-1).distance<opening.distance);
+      const scene=a.scene();
+      scene.arrival={opening:true,player:0,start:performance.now(),duration:3120,celestial:s.sky,x:.84,y:.11,ink:'#ffdf87'};
+      camera.startDescent();
+      a.flush(760);
+      const focus=a.views.at(-1);
+      assert(focus.distance<opening.distance);
+      eq(focus.descent.descent,0,'camera zooms before departure');
+      const star=project(focus,focus.descent.point(0));
+      assert(Math.abs(star.x/focus.width-.5)<.05);
+      a.flush(800);
+      const mid=a.views.at(-1);
+      assert(mid.descent.descent>0 && mid.descent.descent<1);
+      inView(mid,mid.descent.point(mid.descent.descent));
+      a.flush(660);
+      const close=a.views.at(-1);
+      eq(close.descent.descent,1);assert(close.distance<focus.distance);
+      inView(close,seatAt(scene,0));
+      a.flush(1000);a.flush();
+      assert(!a.views.at(-1).wide && !scene.arrival);
+      eq(camera.camera().zoom,lens);
+      assert(a.views.at(-1).distance>close.distance);
+      eq(s.phase,'before');
     }
+  });
+  test('Reduced motion holds Origin still without starting on the map',()=>{
+    start();fresh(names);
+    const a=worldHarness();a.sync();
+    const initial=a.views.at(-1);assert(!initial.wide);
+    a.sync();eq(initial.yaw,a.views.at(-1).yaw);
   });
   test('The Observatory on turn one keeps the traveler in view throughout both inspections',()=>{
     controlled();
@@ -1472,10 +1546,75 @@ function suite(){
     eq(here(),-5);
     eq(s.phase,'end');
   });
-  for(const n of [-5,5]){
+  test('Departure keeps the winner in the sunlight at the Summit, including after a reload',()=>{
+    complete('5/5');
+    arrive(me(),5);begin();
+    const a=worldHarness(false);
+    a.sync();roll([6,1]);commands.resolveTest();a.sync();
+    const saved=before();
+    eq(s.end,'Enlightenment');
+    const shot=()=>a.views.at(-1).epilogue;
+    assert(!shot().done && !shot().home);
+    assert(a.people().includes(s.a));
+    a.flush(3400);
+    assert(shot().done && shot().landed && !shot().home);
+    assert(a.people().includes(s.a));
+    const restored=worldHarness(false);
+    restored.sync();
+    assert(restored.people().includes(s.a));
+    eq(before(),saved);
+  });
+  test('Transcendence pauses, crosses each Guide and reforms beside the other travelers without moving the saved pawn',()=>{
+    complete('9/9');
+    s.a=2;arrive(me(),9);begin();
+    const a=worldHarness(false);
+    a.sync();roll([6,1]);commands.resolveTest();a.sync();
+    const saved=before();
+    eq(s.end,'Enlightenment');
+    const shot=()=>a.views.at(-1).epilogue;
+    const at=time=>{a.flush(time-shot().time);eq(shot().time,time);return shot()};
+    const {depart,stride,arrival,duration}=shot();
+    const held=at(depart-1000).point;
+    same(at(depart).point,held);
+    for(let n=9;n>0;n--){
+      const f=n===9?shot():at(depart+(9-n)*stride);
+      const node=inspectNode(a.scene(),n);
+      const jewel=window.CelestialScene.guideItem(node,item(node));
+      eq(f.point[0],jewel.x);eq(f.point[2],jewel.z);
+      assert(f.point[1]>jewel.y);
+      const v=a.views.at(-1),screen=project(v,f.point);
+      assert(screen.y>.18*v.height && screen.y<.56*v.height);
+      assert(screen.x>.25*v.width && screen.x<.75*v.width);
+      assert(!a.people().includes(s.a) && !f.landed);
+    }
+    eq(at(arrival).form,0);
+    const forming=at(arrival+1300);
+    assert(forming.form>0 && forming.form<1 && !forming.landed);
+    const finish=at(duration);
+    assert(finish.done && finish.landed && finish.form===1);
+    const verifyHome=h=>{
+      const party=h.shown().people;
+      eq(party.length,4);
+      assert(party.every(p=>p.person.n===0));
+      eq(new Set(party.map(p=>p.x)).size,4);
+      eq(h.scene().pawns[s.a].n,9);
+      eq(before(),saved);
+    };
+    verifyHome(a);
+    window.CelestialWorld.replayEnding(true);a.flush();
+    assert(!shot().landed && !shot().done);
+    window.CelestialWorld.replayEnding(false);a.flush();
+    verifyHome(a);
+    for(const reduced of [false,true]){
+      const restored=worldHarness(reduced);
+      restored.sync();
+      assert(restored.views.at(-1).epilogue.done);
+      verifyHome(restored);
+    }
+  });
+  for(const n of [-5,9]){
     test('At '+(n<0?'the Precipice':'the Summit')+' only the departing traveler loses their hit target',()=>{
-      controlled();
-      if(n>0)for(let x=1;x<=n;x++)guarded(x);
+      if(n>0)complete('5/9');else controlled();
       arrive(me(),n);
       arrive(s.p[1],n);
       begin();

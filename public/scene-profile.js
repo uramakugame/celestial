@@ -1,7 +1,7 @@
 // Visual decisions live outside a journey, so experimenting never changes card state.
 const SceneProfile = (() => {
   const limits = {
-    rise: [34, 0, 65, 1], stride: [220, 170, 330, 5],
+    rise: [40, 0, 65, 1], stride: [220, 170, 330, 5],
     trails: [38, 0, 100, 1], contrast: [68, 0, 100, 1],
     ambience: [30, 0, 100, 1], lights: [90, 15, 140, 1], floatGap: [50, 0, 80, 5], size: [100, 60, 135, 1],
     speed: [100, 45, 180, 5], hop: [100, 40, 175, 5], idle: [6, 0, 15, 1],

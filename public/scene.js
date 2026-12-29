@@ -100,6 +100,49 @@
         [[-.66,.70],[-1.06,-.50],[.58,-.55],[1.02,.75]]][party.length];
     return [x+offsets[j][0]*k,y+.025,z+offsets[j][1]*k];
   }
+  // One clock drives the camera, the light and the list of Guides. An
+  // already completed save uses the last frame without replaying the trip.
+  function victoryFrame(scene,elapsed) {
+    const {active,light}=scene;
+    if(scene.journey!=='9/9'){
+      const duration=scene.journey==='5/5'?3600:3000,time=clamp(elapsed,0,duration);
+      return {time,duration,progress:light*clamp(time/(duration-400),0,1),
+        landed:time>=duration-600,done:time>=duration};
+    }
+    const ascent=2500, depart=ascent*.79+1000;
+    const gap=guideHeight(1)+1.65;
+    // Give the traveler a real spot on a crowded Origin without touching
+    // any pawn in the rules snapshot or in the saved game.
+    const home={...scene,pawns:scene.pawns.map(p=>p.i===active?{...p,n:0}:p)};
+    const seat=seatAt(home,active);
+    const stride=1550;
+    const arrival=depart+light*stride, duration=arrival+2050;
+    const time=clamp(elapsed,0,duration);
+    const progress=clamp((time-depart)/stride,0,light);
+    // Ease past each jewel without stopping between islands. A short rise in
+    // the middle of each span keeps the light clear of both Guide crowns.
+    function route(steps,tracking=false) {
+      const d=clamp(steps,0,light);
+      const i=min(light-1,Math.floor(d)), f=d-i;
+      const u=lerp(f,ease(f),tracking?.17:.76);
+      const n=light-i;
+      const floor=mix3(worldPoint(n),worldPoint(n-1),u);
+      const point=floor.slice();
+      point[1]+=gap+.24*sin(PI*f)**2;
+      return {floor,point};
+    }
+    const descent=ease(clamp((time-arrival)/1310,0,1));
+    const returnSpot=[seat[0],seat[1]+.58,seat[2]];
+    function position(ms){
+      const head=route((ms-depart)/stride).point;
+      if(ms<=arrival)return head;
+      return mix3(head,returnSpot,ease(clamp((ms-arrival)/1310,0,1)));
+    }
+    return {time,duration,home,seat,progress,stride,depart,arrival,descent,gap,
+      position,anchor:route(progress,true).floor,point:position(time),
+      form:ease(clamp((time-arrival-1080)/570,0,1)),
+      landed:time>=arrival+1650,done:time>=duration};
+  }
   // A single legal move can cross many islands. These are only footholds
   // for the renderer. Nothing here discovers a Path or changes a hand.
   function hopMotion(from,origin,target,start,fall=null,priorFacing=1) {
@@ -159,16 +202,16 @@
       ambient:node.extent?(node.n>0?settings().sun:node.n<0?settings().moon:'#70e3ce'):null,
       region:clamp(node.n/(node.extent||5),-1,1)};
   }
+  const guideHeight=scale=>1.25*settings().size*.01+.20*scale+settings().floatGap*cm;
   function guideItem(node,stone) {
     if(!node.watcher)return null;
     // The jewel is fixed over the tile center. Leave headroom for the
     // travelers before adding the adjustable height in centimeters.
     const {x,y,z,scale}=stone;
-    const headroom=1.25*settings().size*.01;
     const mesh=geometry({kind:'guide',n:node.n<0?-1:1});
     // A waiting Guide keeps the same violet jewel as its Path becomes reachable.
     const alpha=node.watcher==='?' ? hiddenAlpha*stone.reveal : stone.alpha;
-    return {mesh,x,z,y:y+headroom+.20*scale+settings().floatGap*cm,scale,alpha};
+    return {mesh,x,z,y:y+guideHeight(scale),scale,alpha};
   }
-  window.CelestialScene = {snapshot,frame,view,project,worldPoint,seatAt,hopMotion,hopFrame,item,guideItem,clamp,ease,lerp,mix3,tileScale,cm};
+  window.CelestialScene = {snapshot,frame,view,project,worldPoint,seatAt,victoryFrame,hopMotion,hopFrame,item,guideItem,clamp,ease,lerp,mix3,tileScale,cm};
 })();

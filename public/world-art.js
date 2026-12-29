@@ -1,7 +1,7 @@
 // Sky and sprites share the projected coordinates of the 3D terrain. No external textures.
 (() => {
   'use strict';
-  const {project,worldPoint,seatAt,mix3,clamp,ease,item} = window.CelestialScene;
+  const {project,worldPoint,seatAt,mix3,lerp,clamp,ease,item} = window.CelestialScene;
   const {sin,cos,min,max,abs,PI} = Math;
   const tau = PI*2;
   const accent = n => n<0 ? '#d7b4ff' : n>0 ? '#ffe3a1' : '#95ffde';
@@ -375,9 +375,17 @@
     }
     pulse(caller,(progress-.04)/.27,mint);
     pulse(destination,(progress-.76)/.24,gold);
-    const flight=sin(PI*u);
+    travelingLight(g,v,head,arc,u,progress,span,mint,gold,direction==='guardian' && u>.78?darkGuide:gold);
+    g.restore();
+  }
+  // The same twin filament, halo and core for a distant Guide and the
+  // returning traveler. The sampler can follow a handoff or a world route.
+  function travelingLight(g,v,head,arc,u,progress,span,mint,gold,ink) {
+    const pixel=v.pixel,flight=sin(PI*u);
     if(u>0 && u<1){
       const curl=min(12*pixel,span*.13);
+      g.save();
+      g.lineCap='round';
       for(let i=1;i<=32;i++){
         const f=u-i*.007;
         if(f<0)break;
@@ -393,12 +401,11 @@
           if(i%5===1)star(g,p.x,p.y+sign*(sway(f)+bits[i][1]*curl),pixel*weight*2.4,ink);
         }
       }
-      g.globalAlpha=1;
+      g.restore();
       light(g,head.x,head.y,head.r*8,mint,.62*flight);
       star(g,head.x,head.y,head.r*1.8*flight,'#fffbe4');
     }
-    guideLight(g,head,direction==='guardian' && u>.78?darkGuide:gold,profile.lights*.01,flight);
-    g.restore();
+    guideLight(g,head,ink,profile().lights*.01,flight);
   }
   function drawGuides(g,v,list,t,gift,progress,profile,trade) {
     const color=profile.guide, strength=profile.lights*.01;
@@ -480,7 +487,13 @@
     const step=ease(range(.08,.49)), flight=range(.14,.86), drop=range(.38,.89);
     const rise=flight*flight*(2-flight);
     const pos=start.slice();
-    if(dawn) {
+    const returning=v.epilogue?.home;
+    if(returning){
+      const lift=ease(range(.14,.69));
+      const goal=v.epilogue.point;
+      for(let i=0;i<3;i++)pos[i]=lerp(start[i],goal[i],lift);
+      pos[1]+=.32*lift;
+    }else if(dawn) {
       pos[1]+=2.35*rise;
       pos[0]+=.15*sin(PI*rise);
     } else {
@@ -494,7 +507,7 @@
     }
     const pt=project(v,pos);
     const fade=ease(range(dawn?.49:.55,dawn?.79:.82));
-    const x=pt.x+(p.x-origin.x)*(1-(dawn?rise:step)),y=pt.y;
+    const x=pt.x+(p.x-origin.x)*(1-(returning?ease(range(.14,.69)):dawn?rise:step)),y=pt.y;
     const h=p.size*pt.q/origin.q*(1-fade*(dawn?.54:.44));
     const u=p.size,mid=y-h*.52, q=p.q;
     const tone=dawn?'#ffd37d':'#ac84ff', pale=dawn?'#fff7d8':'#e6d7ff';
@@ -555,8 +568,93 @@
     }
     g.restore();
   }
+  function sunlight(g,v,p,k,t) {
+    const {x,y,size}=p;
+    const strength=ease(clamp(k*1.7,0,1)), glow=strength*(.64+.25*sin(PI*k));
+    const source=x+size*1.18;
+    g.save();
+    // Broad, warm shafts open from the upper sky onto the winner's mark.
+    // They stay behind the sprite, so the face and cloak keep their colors.
+    for(let i=0;i<12;i++){
+      const [a,b,c]=bits[i], offset=(a-.5)*size;
+      const foot=x+offset*.98+sin(t*.52+3*b)*size*.04;
+      const top=source+offset*2.1;
+      const w=size*(.045+b*.14)*strength;
+      g.globalAlpha=glow*(.08+.17*c);
+      g.fillStyle=i%3?'#ffe79b':'#fffce5';
+      g.beginPath();g.moveTo(foot-w,y);g.lineTo(foot+w,y);
+      g.lineTo(top+w*1.85,-1);g.lineTo(top-w*1.85,-1);g.closePath();g.fill();
+    }
+    g.globalAlpha=1;
+    light(g,source,0,size*2.1,'#fff0b5',glow);
+    light(g,x,y-size*.56,size*1.48,'#ffe186',glow);
+    for(let i=0;i<33;i++){
+      const [a,b,c]=bits[i],u=(a+t*(.13+.05*b))%1;
+      g.globalAlpha=sin(PI*u)*strength;
+      star(g,x+size*((b-.5)*1.38+u*.57),y-u*size*2.3,c*2.2*v.pixel,'#fff5c8');
+    }
+    g.globalAlpha=glow;
+    oval(g,x,y,.58*size,.17*size,null,'#fff4c1',1.3*v.pixel);
+    g.restore();
+  }
+  function returnLight(g,v,t) {
+    const f=v.epilogue;
+    if(f.time<1560 || f.form===1)return;
+    const gold=profile().guide;
+    // Reproject the preceding half second with this frame's camera. The
+    // ribbon stays attached through every pan and the final tilt to Origin.
+    const sample=u=>project(v,f.position(f.time+(u-.5)*2500));
+    const head=project(v,f.point);
+    head.r=clamp(head.q*.151,5*v.pixel,16*v.pixel)*(1+.05*sin(t*4));
+    const forming=ease(clamp((f.time-1560)/415,0,1));
+    g.save();
+    g.globalAlpha=forming*(1-f.form);
+    const flying=f.time>f.depart && f.time<f.arrival+1310;
+    travelingLight(g,v,head,sample,flying?.5:0,t,head.q*3,'#8affeb',gold,gold);
+    if(!flying)light(g,head.x,head.y,head.r*5.8,gold,.35);
+    g.restore();
+  }
+  function halo(g,v,p,t,flight){
+    const {x,y,size}=p;
+    const bloom=1-flight.form;
+    const k=clamp((flight.time-flight.arrival-1080)/970,0,1);
+    g.save();
+    const pulse=.5+.5*sin(t*2.1);
+    light(g,x,y-size*.51,size*(.98+.44*bloom),'#ffbe41',.68+.12*pulse+bloom*.2);
+    light(g,x,y-size*.48,size*.67,'#fff4b1',.85);
+    // A little of the Summit light settles around the traveler's feet.
+    g.save();
+    g.translate(x,y);g.scale(1,.31);
+    light(g,0,0,size*.64,'#ffc349',.9);
+    light(g,0,0,size*.37,'#fff5ba',.92);
+    g.restore();
+    g.globalAlpha=.63+.16*pulse;
+    oval(g,x,y,size*.37,size*.118,null,'#fff3aa',v.pixel*1.25);
+    if(k<1){
+      const r=size*(.23+.77*ease(k));
+      g.globalAlpha=sin(PI*k)*.78;
+      oval(g,x,y,r,r*.33,null,'#fff5bf',1.6*v.pixel);
+    }
+    for(let i=0;i<24;i++){
+      const [a,b,c]=bits[i],u=(a+t*(.16+c*.075))%1;
+      g.globalAlpha=sin(u*PI)*.95;
+      const side=i%2?1:-1;
+      star(g,x+size*(side*(.22+.32*b)+.056*sin(u*tau)),y-size*u*1.43,
+        v.pixel*(1.05+1.6*c),i%3?'#fff8c7':'#ffca44');
+    }
+    g.restore();
+  }
   function avatars(g,v,scene,motions,t,styles,finale,trade) {
     const profile=window.CelestialProfile?.data||{size:100,hop:100,lights:90,guide:'#ffdf8a'};
+    const sun=scene.final>0 && scene.journey==='5/5';
+    const ending=v.epilogue;
+    const home=ending?.home && ending.progress>scene.light*.5;
+    if(home){
+      // Switch the seating plan while both thresholds are outside the shot.
+      scene=ending.home;
+      motions=motions.map((m,i)=>({...m,from:seatAt(scene,i),walk:1,moved:false,
+        facing:i===scene.active?(seatAt(scene,i)[0]>worldPoint(0)[0]?-1:1):m.facing}));
+    }
     // No special overhead pose. A lone traveler stays on their mark unless
     // there is a jewel to clear. Let groups open out gradually as the deck
     // comes into view, with their feet and shadows inside the compass.
@@ -600,7 +698,7 @@
     }).filter(p=>p.depth>.5 && p.x>-2*p.q && p.x<v.width+2*p.q).sort((a,b)=>b.depth-a.depth);
     spaceParty(list,aerial,v);
     // Keep the party's separation fixed as one of them leaves.
-    const index=scene.final?list.findIndex(p=>p.i===scene.active):-1;
+    const index=scene.final && !sun && !(home && ending.form>0)?list.findIndex(p=>p.i===scene.active):-1;
     const departing=index>=0?list.splice(index,1)[0]:null;
     if(trade){
       const actor=list.find(p=>p.i===trade.i);
@@ -637,12 +735,19 @@
         g.restore();
       }
       if (p.jump<.55) oval(g,x,y,shadow,shadow*(.32+.15*aerial),'#07112591',turn?p.person.color:null,v.pixel*1.6);
-      if (turn) light(g,p.x,p.y-p.size*.55,p.size*.83,p.person.color,.19);
+      if(turn && sun)sunlight(g,v,p,ending?ending.time/ending.duration:finale,t);
+      else if(turn && home)halo(g,v,p,t,ending);
+      else if(turn)light(g,p.x,p.y-p.size*.55,p.size*.83,p.person.color,.19);
     }
     for (const p of list) {
       const x=Math.round(p.x),y=Math.round(p.y);
       if (p.walk<1) light(g,x,y,p.q*.53,p.person.color,.48);
-      drawTraveler(g,x,y,p.size,t,p.walk,p.facing,styles[p.i],p.pose);
+      const forming=home && p.i===scene.active && ending.form<1;
+      if(forming){g.save();g.globalAlpha=ending.form}
+      const reaction=p.walk===1 && p.step==null && !p.pose && !scene.final && !exchanging && !trade
+        ? window.CelestialReactions?.pose(p.i) : null;
+      drawTraveler(g,x,y,p.size,t,p.walk,p.facing,styles[p.i],p.pose,home && p.i===scene.active,reaction);
+      if(forming)g.restore();
     }
     let flight=drawGuides(g,v,list,t,exchanging?gift:null,progress,profile,trade);
     if(trade?.aid && trade.progress>0){
@@ -657,6 +762,7 @@
       flight=()=>guideFlight(g,v,src,dest,trade.progress,profile,trade.aid);
     }
     if(departing)departure(g,v,scene,departing,finale,t,styles[departing.i],profile);
+    if(ending?.home)returnLight(g,v,t);
     return {people:list.reverse(),flight};
   }
   // The front edge is not the bottom. Project the entire stone, including
@@ -698,6 +804,56 @@
     for(const side of [-1,0,1]){
       light(g,point.x+side*width*.78,point.y,width*1.24,stone.ambient,strength*.68);
     }
+  }
+  // Two small, reusable banks of vapor. Fractal noise breaks up the wisps
+  // without sampling a full screen of pixels or rerolling them every frame.
+  const banks=new Map();
+  function mistBank(dark){
+    if(banks.has(dark))return banks.get(dark);
+    const canvas=document.createElement('canvas'),w=canvas.width=192,h=canvas.height=72;
+    const brush=canvas.getContext('2d'),image=brush.createImageData(w,h);
+    const color=dark?[207,200,255]:[255,237,203];
+    const field=Array.from({length:1024},(_,i)=>(sin(123.45*i+41)*18113.47%1+1)%1);
+    const sample=(x,y)=>field[(x&31)+32*(y&31)];
+    function noise(x,y){
+      const a=Math.floor(x),b=Math.floor(y),u=ease(x-a);
+      return lerp(lerp(sample(a,b),sample(a+1,b),u),
+        lerp(sample(a,b+1),sample(a+1,b+1),u),ease(y-b));
+    }
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const u=x/w,v=y/h,warp=v+.46*(noise(u*4,v*2)-.5);
+      const density=.54*noise(6*u,warp*5)+.29*noise(13*u,warp*11)+.17*noise(29*u,warp*24);
+      const edge=max(0,1-(u*2-1)**2-(v*2-1)**2);
+      const i=(x+w*y)*4;
+      image.data.set(color,i);
+      image.data[i+3]=255*edge**1.35*clamp((density-.22)*1.8,0,1);
+    }
+    brush.putImageData(image,0,0);
+    banks.set(dark,canvas);
+    return canvas;
+  }
+  function pathMist(g,v,p,t){
+    const scale=window.CelestialScene.tileScale(p.n);
+    const center=worldPoint(p.n);
+    center[1]+=.24*scale;
+    const {x,y,q}=project(v,center),unit=q*scale;
+    if(unit<2*v.pixel || y<-unit || y>v.height+unit*2)return;
+    const texture=mistBank(p.n<0),open=1-(1-p.mist)**2;
+    const time=t*.37+p.n*2.4;
+    // Stay just over the ring, behind the jewel, travelers, and landing marks.
+    // On contact the center opens first, then the last wisps lift off the rim.
+    g.save();
+    g.globalAlpha=(.16+.002*profile().haze)*(1-ease(p.mist));
+    for(const side of [-1,1]){
+      const drift=sin(time+side*1.4)*.21;
+      const lift=side*.068+cos(time*1.4+side)*.054;
+      g.save();
+      g.translate(x+unit*(drift+side*(.43+open*1.49)),y-unit*(lift+open*.40));
+      g.scale(side*unit,unit*(.46+1.10*sin(v.pitch)));
+      g.drawImage(texture,-1.84,-.90,3.68,1.80);
+      g.restore();
+    }
+    g.restore();
   }
   function pathGuide(surface,v,p,guide,t) {
     if(!guide || !guide.alpha)return;
@@ -878,12 +1034,62 @@
     };
     if(!main || !fitTitle(true))fitTitle(false);
   }
+  // Project each point of the first star's wake with the moving lens.
+  // At contact use the same on-screen traveler as the regular Celestial effect.
+  function firstStar(g,v,spark,player){
+    const {point,t,descent,follow}=v.descent,r=v.pixel,ink=spark.ink;
+    const charge=ease(clamp(t/.27,0,1)),contact=clamp((t-.69)/.25,0,1);
+    const head=project(v,point(descent));
+    const size=clamp(min(v.width,v.height)*.036,12*r,39*r);
+    const land=ease(clamp((descent-.75)*4,0,1));
+    if(player){
+      head.x=lerp(head.x,player.x,land);
+      head.y=lerp(head.y,player.y-player.size*.78,land);
+    }
+    g.save();
+    if(descent>0 && contact<.6){
+      for(let i=1;i<=52;i++){
+        const u=descent+contact*.59-i*.0065;
+        if(u<0 || u>=1)continue;
+        const p=project(v,point(u)),f=1-i/53;
+        const spread=size*.96*(1-f);
+        g.globalAlpha=f*f;
+        star(g,p.x+cos(i*2.4)*spread,p.y+sin(i*2.4)*spread,size*(.06+.10*f),i%3?ink:'#fffce8');
+      }
+    }
+    const radius=size*(.31+.56*charge-.39*ease(descent));
+    g.globalAlpha=1-ease(clamp(contact*2.3,0,1));
+    light(g,head.x,head.y,radius*5.8,ink,.72);
+    light(g,head.x,head.y,radius*2.3,'#fffbe1',.8);
+    if(descent<.5){
+      const orbit=(2.15-.65*charge)*size;
+      g.globalAlpha=follow*(1-2*descent);
+      oval(g,head.x,head.y,orbit,orbit,null,ink,r*.95);
+      for(let j=0;j<36;j++){
+        const a=j*tau/36+t*2.3;
+        star(g,head.x+cos(a)*orbit,head.y+sin(a)*orbit,(j%6?1:2.8)*r,ink);
+      }
+    }
+    star(g,head.x,head.y,radius,'#fffbe2');
+    if(contact>0 && contact<1 && player){
+      const size=player.size, opening=1-(1-contact)**2;
+      g.globalAlpha=1-contact;
+      light(g,head.x,head.y,size*1.1,ink,.84);
+      oval(g,player.x,player.y,opening*size*1.65,opening*size*.54,null,ink,2.4*r);
+      for(let i=0;i<44;i++){
+        const [a,b,c]=bits[i],d=opening*size*(.48+c);
+        star(g,head.x+cos(a*tau)*d,head.y+sin(a*tau)*d*.73-b*size*contact,2.7*r*c,i%3?ink:'#fffbe5');
+      }
+    }
+    g.restore();
+  }
   function draw(surface,v,scene,anim,t,styles,redraw) {
     const nodes=[];
     for (const node of scene.nodes) {
       const pt=project(v,worldPoint(node.n));
       if (pt.depth<1 || pt.x<-pt.q*3 || pt.x>v.width+pt.q*3) continue;
-      nodes.push({...node,pt});
+      const mist=node.found?(anim.clearing?.get(node.n)??1):0;
+      nodes.push({...node,pt,mist});
     }
     skies(surface.sky,v,nodes,t);
     window.CelestialAir?.paint(surface.sky,v,scene,nodes,t);
@@ -911,8 +1117,14 @@
         sky.closePath();stroke(sky,accent(p.n),1.25*r);sky.restore();
       }
       if(!p.faceDown)islandGlow(surface.sky,v,stone,p);
+      if(p.mist<1 && g.drawImage)pathMist(g,v,p,t);
       if(p.picked && !v.cinema)architectMark(surface,v,p,stone,t);
       pathGuide(surface,v,p,guide,t);
+      if(v.epilogue?.home && p.n>0 && p.lamp){
+        const pass=v.epilogue.depart+(scene.light-p.n)*v.epilogue.stride;
+        const u=(v.epilogue.time-pass+460)/1290;
+        if(u>0 && u<1)guideShine(g,v,p.lamp,u,profile().guide);
+      }
     }
     if (!v.cinema) {
       const from=nodes.find(p=>p.primary);
@@ -969,10 +1181,9 @@
     }
     const {people,flight}=avatars(g,v,scene,anim.motions,t,styles,anim.finale??1,trade);
     const spark=scene.arrival;
-    if (spark && !v.cinema) {
+    if(v.descent)firstStar(g,v,spark,people.find(pt=>pt.i===spark.player));
+    else if (spark && !spark.opening && !v.cinema) {
       const t0=(t*1000-spark.start)*1.8/spark.duration;
-      // Follow the projected deck center for the opening, then the actual
-      // sprite, including its offset when several travelers share a Path.
       const p=spark.player===null ? nodes.find(node=>node.n===0)?.pt : people.find(pt=>pt.i===spark.player);
       if(p && t0>=0 && t0<1.8) {
         const height=p.size??0;
@@ -1007,8 +1218,10 @@
       reserved.push(bounds);
       if(lamp)reserved.push(lamp);
     }
-    for (const p of sorted) if ((anim.reveals.get(p.n)??1)>.4) guideCaption(g,v,p,reserved);
-    for (const p of sorted) if ((anim.reveals.get(p.n)??1)>.4) plaque(g,p,v,reserved);
+    if(!v.descent && !v.epilogue){
+      for (const p of sorted) if ((anim.reveals.get(p.n)??1)>.4) guideCaption(g,v,p,reserved);
+      for (const p of sorted) if ((anim.reveals.get(p.n)??1)>.4) plaque(g,p,v,reserved);
+    }
     flight?.();
     const shine=scene.shine;
     if(shine){

@@ -110,7 +110,7 @@
   #soundLibrary, #soundtrack { padding-top: .55em; }
 }
 @media (max-height: 510px) and (min-width: 560px) {
-  #soundPanel:popover-open {
+  #soundPanel:popover-open:has(#soundLibrary) {
     display: grid;
     width: min(39rem, calc(100vw - 24px));
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);

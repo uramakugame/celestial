@@ -141,7 +141,11 @@ def exercise(page):
     assert "including Origin" in page.locator("#catalog").inner_text()
     click("Close")
     click("How to play")
-    assert "active Paths take precedence over Celestials" in page.locator("#modal").inner_text()
+    intro = page.locator("#modal")
+    matching = intro.locator("p").filter(has_text="Matching faces").inner_text()
+    assert matching.endswith("For any other pair, reveal a Celestial.")
+    assert "Landing reveals a hidden Path." in intro.inner_text()
+    assert all(name not in intro.inner_text() for name in ("Communion", "Reversal", "Harmony", "Duality"))
     click("Close")
     assert turn_layout() == initial_layout
     normal = page.evaluate("localStorage.getItem(saveKey)")

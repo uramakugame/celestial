@@ -19,7 +19,7 @@ def lobby_audio(page, url):
     }""")
     page.goto(url)
     expect(page.locator("#home")).to_be_visible()
-    expect(page.locator("#soundtrack, #previewTrack")).to_have_count(0)
+    expect(page.locator("#soundtrack, #previewTrack, #soundLibrary, #effectPicker")).to_have_count(0)
     page.wait_for_function("""themes[0]?.context.state === 'running' &&
         themes[0].context.currentTime > 0""", timeout=15000)
     assert page.evaluate("""performance.getEntriesByType('resource')
@@ -27,8 +27,8 @@ def lobby_audio(page, url):
 
     page.get_by_role("button", name="Sound settings", exact=True).click()
     expect(page.locator("#soundPanel")).to_be_visible()
-    expect(page.locator("#soundtrack, #previewTrack")).to_have_count(0)
-    for channel in ["music", "effects"]:
+    expect(page.locator("#soundtrack, #previewTrack, #soundLibrary, #effectPicker")).to_have_count(0)
+    for channel in ["master", "music", "effects"]:
         slider = page.locator(f"#{channel}Volume")
         expect(slider).to_be_visible()
         slider.press("End")
@@ -44,7 +44,10 @@ def lobby_audio(page, url):
 def exercise(page, url):
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.goto(url)
+    page.goto(url + "?preview=1")
+    assert page.evaluate("!journeyPreview && !localPlayEnabled && typeof preset === 'undefined'")
+    expect(page.locator('#playtest, script[src="practice.js"]')).to_have_count(0)
+    assert page.request.get(url.rstrip("/") + "/practice.js").status == 404
     page.evaluate("""() => {
       localStorage.setItem(saveKey, "old save");
       sessionStorage.setItem(practiceKey, "old practice");
@@ -69,7 +72,17 @@ def exercise(page, url):
     page.wait_for_function("s.phase === 'before'")
     page.reload()
     page.wait_for_function("online?.match && s.phase === 'before'")
-    expect(page.locator("#playtest")).to_be_hidden()
+    expect(page.locator("#playtest")).to_have_count(0)
+    expect(page.get_by_role("button", name="Undo", exact=False)).to_have_count(0)
+    expect(page.locator("#saved")).to_contain_text("Room")
+    page.locator("#tableReact").click()
+    expect(page.locator("#reactionMenu [data-react]")).to_have_count(6)
+    page.keyboard.press("3")
+    page.keyboard.press("s")
+    page.keyboard.press("d")
+    page.keyboard.press("f")
+    expect(page.locator("#reactionLayer .reactionBubble")).to_contain_text("A little help?")
+    expect(page.locator("#reactionMenu")).to_be_hidden()
     page.locator("#roomButton").click()
     page.locator("#leaveRoom").click()
     page.locator("#confirmLeave").click()

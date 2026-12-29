@@ -451,14 +451,18 @@ function choose(t, desc, items) {
   );
 }
 function play(name, ...args) {
+  if (travelPending()) return;
   if (online) return roomAction(name, args);
   changeState(() => commands[name](...args), castFor(name, args), true);
+}
+function localGame() {
+  return localPlayEnabled && !online && !lesson;
 }
 function changeState(fn, castIndex = null, appliedAction = false) {
   if (online) return;
   closeDialog();
   const before = JSON.stringify(s);
-  if (!lesson) historyStack.push(before);
+  if (localGame()) historyStack.push(before);
   if (historyStack.length > 70) historyStack.shift();
   fn();
   if (lesson) tutorialChanged();
@@ -471,7 +475,7 @@ function changeState(fn, castIndex = null, appliedAction = false) {
   focusDecision();
 }
 function undo() {
-  if (lesson || online || !historyStack.length) return;
+  if (!localGame() || !historyStack.length) return;
   closeDialog();
   s = JSON.parse(historyStack.pop());
   render();
@@ -488,6 +492,7 @@ function guideEffect(k, owner) {
   return guides[k][2];
 }
 function use(k, owner = s.a) {
+  if (travelPending()) return;
   if (!mayPlay() || !canUse(k, owner)) return guideInfo(k, owner);
   if (k === Guide.Martyr && online && !controls(owner)) return play('offer', owner, k);
   if (k === 5)
@@ -511,10 +516,10 @@ function use(k, owner = s.a) {
     paths[0]?.focus();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       for (const path of paths)
-        path.animate?.(
+        window.CelestialReactions?.track(path.animate?.(
           [{ transform: 'none' }, { transform: 'translateY(-5px)' }, { transform: 'none' }],
           330,
-        );
+        ));
   }
 }
 function dieOptions(index) {
@@ -817,6 +822,7 @@ function showOpening() {
   const revealAt = performance.now() + 5000;
   const opening = $('opening');
   opening.showModal();
+  window.CelestialReactions?.sync();
   journeyAudio.beginOpening(revealAt);
   // Start the crossfade early enough for the board to be fully visible on
   // the first note. With reduced motion the board appears in one frame.
@@ -827,7 +833,10 @@ function showOpening() {
     // browser may paint the first frame a little after the timer fires.
     for (const element of [opening, mainTable]) {
       for (const animation of element.getAnimations?.() ?? []) {
-        if (animation.transitionProperty) animation.startTime = revealAt - fade;
+        if (animation.transitionProperty) {
+          animation.startTime = revealAt - fade;
+          window.CelestialReactions?.track(animation);
+        }
       }
     }
   }, revealAt - performance.now() - fade);
@@ -835,6 +844,7 @@ function showOpening() {
     clearTimeout(timer);
     if (opening.open) return;
     openingVisible = false;
+    window.CelestialReactions?.sync();
     syncScore();
     if (online?.match && !m.open) focusDecision();
   };
@@ -842,7 +852,12 @@ function showOpening() {
 function drawSky(i) {
   if (!pickingSky() || s.revealed.includes(s.spread[i])) return;
   play('reveal', i);
-  if (!online && !practice && !lesson && openingPending) showOpening();
+  if (!online && !practice && !lesson && openingPending) {
+    if (window.CelestialWorld?.isSkyward?.()) {
+      openingPending = false;
+      syncScore();
+    } else showOpening();
+  }
 }
 function providenceReady() {
   return diceActions().some((a) => a.source === skyname(Sky.Providence));
@@ -868,7 +883,7 @@ function stage(castIndex, options) {
     title = 'Choose a Celestial';
     if (!s.rolled) {
       desc = 'Choose a star above the board. Guide all ' + lightLimit() + ' Light locations and win the roll at the Summit.';
-      if (!online && !lesson) extra.push(button('Set up players', setup));
+      if (localGame()) extra.push(button('Set up players', setup));
     } else {
       if (observing()) {
         const n = s.preview?.length ?? 0;
@@ -996,10 +1011,10 @@ function stage(castIndex, options) {
     desc = esc(s.log[0][1]);
     if (s.end === 'Enlightenment')
       note = 'Along the way · ' + arr(lightLimit(), (i) => gname(s.slot[i + 1])).join(' · ');
-    if (!online) main.push(button('New journey', setup, 'primary'));
-    else if (online.host === online.you)
+    if (localGame()) main.push(button('New journey', setup, 'primary'));
+    else if (online && online.host === online.you)
       main.push(button('Return to lobby', () => roomUpdate('reset'), 'primary'));
-    else desc += ' Wait for the host to return to the lobby.';
+    else if (online) desc += ' Wait for the host to return to the lobby.';
     main.push(button('Journey log', historyView));
   }
 
@@ -1089,12 +1104,33 @@ function band() {
     <div class="sub">${join(s.log.slice(0, 2).map((l) => esc(l[1]) + ' '))}</div></div><span class="gold">›</span></button>`;
 }
 
+// The move is already authoritative. Hold only this client's next decision
+// until its own animation ends. Undo, menus and camera controls remain live.
+let waitingForTravel = false;
+function travelPending() { return waitingForTravel }
+function setTravelPending(pending, restoreFocus = false) {
+  if (waitingForTravel === pending) return;
+  waitingForTravel = pending;
+  window.CelestialReactions?.sync();
+  const table = $('table');
+  const stage = table.querySelector('.stage');
+  if (stage) {
+    stage.style.visibility = pending ? 'hidden' : '';
+    stage.setAttribute('aria-busy', String(pending));
+  }
+  for (const el of table.querySelectorAll('.table, .board')) el.inert = pending;
+  const roster = $('companions');
+  if (roster) roster.inert = pending || !!architectPick;
+  if (restoreFocus && !pending && !mainTable.hidden && !m.open && !$('opening').open &&
+      (!document.activeElement || document.activeElement === document.body)) focusDecision();
+}
+
 // Animate a visual copy so the real token is already at the legal destination.
-// The trip never locks input, even if the player immediately uses Undo.
 function travel(from, player = s.a, steps = null) {
   const fall=steps && ['fall','hardFall'].includes(steps[0]);
   const settled = () => { if(steps)journeyAudio.play(fall?steps:[steps.at(-1)]) };
   if (document.body.classList.contains('is-world')) {
+    window.CelestialWorld?.beginTravel?.(player);
     if (steps && !window.CelestialWorld?.stepSounds?.(steps)) settled();
     return;
   }
@@ -1145,7 +1181,13 @@ function travel(from, player = s.a, steps = null) {
     }
     requestAnimationFrame(onFrame);
   }
-  trip.onfinish = () => ghost.remove();
+  setTravelPending(true);
+  trip.onfinish = trip.oncancel = () => {
+    // A new board, a view change or Undo may already have removed this trip.
+    if (!ghost.isConnected) return;
+    ghost.remove();
+    setTravelPending(false, true);
+  };
 }
 function centerPaths() {
   if (document.body.classList.contains('is-world')) return;
@@ -1173,6 +1215,7 @@ function centerPaths() {
 }
 window.addEventListener('resize', centerPaths);
 function focusDecision() {
+  if (travelPending() || window.CelestialReactions?.isOpen()) return;
   if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
   if (lesson) return tutorialFocus();
   if (online && (m.open || !controls(online.match.decision))) return;
@@ -1212,6 +1255,7 @@ function paint(node, html) {
   }
 }
 function render(castIndex = null, selection = null, localCast = false) {
+  setTravelPending(false);
   architectPick = selection;
   actions = [];
   document.documentElement.style.setProperty('--active', colors[s.a]);
@@ -1265,14 +1309,19 @@ function render(castIndex = null, selection = null, localCast = false) {
   turnPanel.innerHTML = stage(castIndex, options);
   while (players.lastElementChild !== turnPanel) players.lastElementChild.remove();
   players.insertAdjacentHTML('beforeend', join(s.p.map(seat)));
+  const undoButton = localGame() ? `<button onclick="undo()" ${historyStack.length ? '' : 'disabled'}>↶ Undo</button>` : '';
   table.querySelector('footer').innerHTML = `<div>Round ${1 + Math.floor((s.turn - 1) / s.p.length)}
     · ${s.p.length} travelers · ${positions.filter((x) => x < 0 && slot(x)).length} Guides in Darkness</div>
-    <div class="flex"><span id="saved"></span><button onclick="undo()" ${historyStack.length ? '' : 'disabled'}>↶ Undo</button></div>`;
-  table.querySelector('footer button').hidden = !!(online || lesson);
+    <div class="flex"><span id="saved"></span>${undoButton}</div>`;
   tableNavigation();
   $('saved').textContent = saveGame();
   syncScore();
   if (lesson) tutorialPaint();
   window.CelestialWorld?.sync(options);
+  if(castIndex!==null){
+    const dice=turnPanel.querySelector('.dice');
+    for(const effect of dice?.getAnimations?.({subtree:true})??[])window.CelestialReactions?.track(effect);
+  }
+  window.CelestialReactions?.sync();
   centerPaths();
 }

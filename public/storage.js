@@ -1,8 +1,5 @@
 // This local 3D edition keeps the original game's save separate. Practice
 // belongs to this tab and never writes to the saved journey.
-// An isolated preview reads the current position once and keeps changes in
-// memory. Testing a second tab cannot replace the journey being played.
-const journeyPreview = typeof location!=='undefined' && location.search==='?preview=1';
 const saveKey = typeof document!=='undefined' && !document.body.hasAttribute?.('data-standalone')
   ? 'celestial-playtest-0.7' : 'celestial-skyward-journey';
 const practiceKey = saveKey + '-practice';
@@ -185,6 +182,7 @@ function saveGame() {
   if(journeyPreview)return 'Preview · not saved';
   if (online) return 'Room ' + online.code;
   if (lesson || tutorialFromHome) return 'Tutorial';
+  if (!localPlayEnabled) return '';
   if (!practice && recovery) return 'Unsaved · Recovery';
   try {
     const store = practice ? sessionStorage : localStorage;
@@ -252,17 +250,18 @@ function archiveSave() {
   }
 }
 function enterPractice() {
-  if (practice) return;
+  if (!localGame() || practice) return;
   practice = { game: JSON.stringify(s), history: historyStack };
   historyStack = [];
 }
 function practiceAction(fn, castIndex = null) {
+  if (!localGame()) return;
   enterPractice();
   // A selected test roll still casts dice. Editing a preset is silent.
   changeState(fn, castIndex, castIndex !== null);
 }
 function returnToJourney() {
-  if (!practice) return;
+  if (!localGame() || !practice) return;
   closeDialog();
   s = JSON.parse(practice.game);
   historyStack = practice.history;

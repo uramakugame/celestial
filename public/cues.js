@@ -101,6 +101,8 @@ function presentAction(previous, cues) {
   globalThis.CelestialWorld?.pathExchange?.(previous);
   globalThis.Skyward?.awaken?.(previous);
   if(mover>=0)travel(previous.p[mover].x,mover,steps);
+  // Some flights and Guide effects begin after render, including room events.
+  globalThis.CelestialReactions?.sync();
 }
 
 // Align each impact with the same clock that moves the traveler. Queue only

@@ -13,6 +13,8 @@
   let wide=false, scene=null, cam=null, lastKey='';
   let root, area, surface, button, shown=[], raf=0, lastTime=0, drag=null, pendingPaint=true;
   let yaw=.39,pitch=.48,zoom=1,ratio=1,finaleAt=null,idleTimer=null, reveals=new Map(),movements=[];
+  // A discovery can be committed several hops before the traveler gets there.
+  const mistLandings=new Map();
   const model=window.CelestialProfile;
   const {worldPoint,cm}=window.CelestialScene;
   let locked=false,editor=null,live=null,pinned=null;
@@ -67,6 +69,27 @@
     scene.exchange={...change,start,duration};
     redraw();
   }
+  // Only a committed trip can delay a decision. Reseating, Undo and Studio
+  // rehearsals also move pawns but are never player actions.
+  function beginTravel(player) {
+    const move=movements[player];
+    if(!scene || editing() || reduced.matches || !move?.count)return;
+    move.deciding=true;
+    setTravelPending(true);
+    wake();
+  }
+  function syncTravel(now,restoreFocus=false) {
+    const pending=!editing() && !reduced.matches &&
+      (scene.arrival?.opening || movements.some(m=>m.deciding && now<m.end));
+    setTravelPending(pending,restoreFocus);
+  }
+  // Reactions also wait for effects that don't delay a game decision. Include
+  // the pause between hops, recovery, and the complete Guide flight after a landing.
+  function scriptedAnimation(now=performance.now()) {
+    return !!(scene && !editing() && !reduced.matches &&
+      (scene.arrival || scene.gift || scene.exchange || scene.shine ||
+       reveals.size || mistLandings.size || movements.some(m=>m.end>now)));
+  }
   function stepSounds(cues) {
     const move=movements[s.a];
     if(!scene || editing() || reduced.matches || !move?.count)return false;
@@ -99,17 +122,21 @@
     centered=true;
     highlight(null);
   }
+  // The first shot must stay anchored to Origin. Later star choices and
+  // Studio rehearsals retain all their usual camera controls.
+  const panLocked=()=>!editing() && (scene?.opening || scene?.arrival?.opening || scene?.epilogue);
   function lookAt(side) {
-    if(!scene || editing() || drag)return;
+    if(!scene || editing() || scene.epilogue || drag)return;
     lookAtPoint(worldPoint(side<0?-scene.dark:scene.light));
   }
   function followTraveler(i) {
-    if(!scene?.pawns[i] || editing() || drag)return;
+    if(!scene?.pawns[i] || editing() || scene.epilogue || drag)return;
     // A book is a camera bookmark only. The normal handoff still resets
     // this aim when a traveler moves or the game passes to the next seat.
     lookAtPoint(seatAt(scene,i));
   }
   function lookAtPoint([x,y,z]) {
+    if(panLocked())return;
     shotStart=null;
     toggleAll(false);
     pan={x,y,z};
@@ -117,7 +144,7 @@
     highlight(null);
   }
   function panBy(right,up) {
-    if(!cam || !scene || !(right||up))return;
+    if(!cam || !scene || panLocked() || !(right||up))return;
     if(scene.shine)scene.shine.hold=false;
     if(!pan) {
       const origin=view(cam,0,0);
@@ -140,12 +167,12 @@
   }
   function busy() {
     const sound=$('soundPanel');
-    return !scene || document.hidden || mainTable.hidden || m.open || $('opening')?.open ||
+    return !scene || scene.arrival?.opening || document.hidden || mainTable.hidden || m.open || $('opening')?.open || window.CelestialReactions?.isOpen() ||
       (typeof sound?.showPopover==='function' && sound.matches(':popover-open'));
   }
   function keyPan(e) {
     const key=e.key.toLowerCase();
-    if(!['w','a','s','d','f'].includes(key) || drag || e.defaultPrevented || e.isComposing ||
+    if(!['w','a','s','d','f'].includes(key) || panLocked() || drag || e.defaultPrevented || e.isComposing ||
       e.metaKey || e.ctrlKey || e.altKey || busy())return;
     const target=e.composedPath?.()[0]||e.target;
     if(target?.isContentEditable || target?.matches?.('input,textarea,select,[role=textbox]'))return;
@@ -247,6 +274,7 @@
     return lesson ? .091 : area.clientWidth<700&&area.clientHeight>550 ? .103 : .126;
   }
   function cameraKeys(e) {
+    if(scene?.arrival?.opening || scene?.epilogue)return;
     const changes={
       ArrowLeft:()=>yaw-=.08,ArrowRight:()=>yaw+=.08,
       ArrowUp:()=>pitch+=.06,ArrowDown:()=>pitch-=.06,
@@ -272,12 +300,31 @@
     clearTimeout(pendingPick.timer);
     pendingPick=null;
   }
+  // Measure the actual projected hit areas. A zoomed-in phone can still move
+  // directly, while even a long route on a tablet may need a second tap.
+  function compactLanding(){
+    if(!scene || architectPick || lesson || scene.phase!=='after' || !shown.length ||
+       (area.clientWidth>=940 && area.clientHeight>550))return false;
+    const choices=shown.filter(p=>p.can);
+    return choices.length>1 && choices.some((p,i)=>
+      (choices.length>=4 && p.pt.q<18*ratio) ||
+      choices.slice(i+1).some(q=>Math.hypot(q.pt.x-p.pt.x,q.pt.y-p.pt.y)<44*ratio));
+  }
   function selectAt(e) {
     // Capture what was under the cursor on release. The scene keeps animating
     // while a mouse click waits for the possible second press.
-    const node=hit(e), box=area.getBoundingClientRect();
+    let node=hit(e);
+    const box=area.getBoundingClientRect();
     const x=(e.clientX-box.left)*ratio,y=(e.clientY-box.top-hover)*ratio;
     const person=shown.people?.find(p=>Math.abs(x-p.x)<p.size*.36 && y>p.y-p.size && y<p.y+5);
+    const compact=compactLanding();
+    if(compact && !node && !person){
+      let nearest=22*ratio;
+      for(const p of shown)if(p.can){
+        const d=Math.hypot(p.pt.x-x,p.pt.y-y);
+        if(d<nearest){nearest=d;node=p}
+      }
+    }
     const target=node ? tileAt(node.n) : null;
     const activate=()=>{
       // Reading a Guide never commits a landing, even on a legal destination.
@@ -290,7 +337,10 @@
         return;
       }
       if (person && !node?.can && !architectPick && window.Skyward) {window.Skyward.guideBook(person.i);return}
-      if (target && target===tileAt(node.n) && !target.disabled && !target.closest('[inert]'))target.click();
+      if (target && target===tileAt(node.n) && !target.disabled && !target.closest('[inert]')){
+        if(node.can && (compact || scene.aim!=null) && window.Skyward?.aimLanding?.(node.n))return;
+        target.click();
+      }else if(scene.aim!=null)window.Skyward?.aimLanding?.(null);
     };
     if(e.pointerType!=='mouse'){activate();return}
     const pick=pendingPick={x:e.clientX,y:e.clientY};
@@ -308,7 +358,10 @@
       highlight(null);
       held.clear();
       const panning=e.shiftKey || e.button!==0;
-      if(panning)e.preventDefault();
+      if(panning){
+        e.preventDefault();
+        if(panLocked()){cancelPick();return}
+      }
       // Cancel on the second press, even if the button is held past the timer.
       const double=e.pointerType==='mouse' && !!pendingPick &&
         Math.hypot(e.clientX-pendingPick.x,e.clientY-pendingPick.y)<9;
@@ -326,8 +379,9 @@
         const node=hitNode?.badge && (architectPick || lesson)?null:hitNode;
         if(node?.badge)pointAt(node.n,'guide');
         else highlight(node?.can || node?.pathLabel ? node.n : null,!!node?.pathLabel);
-        area.style.cursor=e.shiftKey || (node && editing())?'move':node?'pointer':'grab';
-        const hint=e.shiftKey?'Drag to pan · F to focus':editing()?(node?'Drag '+node.title+' to move':'Drag the sky to orbit'):node?.badge?'Inspect '+(node.watcher==='?'?'hidden Guide':'the '+node.watcher):node?.pathLabel?'Preview '+node.title:node?tileAt(node.n)?.title:'Right-drag to pan · Double-click to focus';
+        const shiftPan=e.shiftKey && !panLocked();
+        area.style.cursor=shiftPan || (node && editing())?'move':node?'pointer':'grab';
+        const hint=shiftPan?'Drag to pan · F to focus':editing()?(node?'Drag '+node.title+' to move':'Drag the sky to orbit'):node?.badge?'Inspect '+(node.watcher==='?'?'hidden Guide':'the '+node.watcher):node?.pathLabel?'Preview '+node.title:node?tileAt(node.n)?.title:panLocked()?'Choose a Celestial to begin':'Right-drag to pan · Double-click to focus';
         if (area.title!==(hint||'')) area.title=hint||'';
         return;
       }
@@ -415,7 +469,7 @@
     root=document.createElement('section');root.id='vista';
     root.setAttribute('aria-label','Floating journey board');
     root.innerHTML='<div class="worldSky"></div><div class="space" tabindex="0" role="group" '+
-      'aria-label="3D camera. Drag or use arrow keys to turn. Right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Scroll or use plus and minus to zoom. Zero resets. Select a known Path name to preview. Select a highlighted island or numbered landing to move.">'+
+      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Scroll or use plus and minus to zoom. Zero resets. Select a known Path name to preview. Select a highlighted island or numbered landing to move.">'+
       '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div>'+
       '<div class="lens"><button id="entirePath" aria-pressed="false">View all</button>'+
       '<button id="zoomOut3D" aria-label="Zoom out" title="Zoom out">−</button>'+
@@ -434,8 +488,9 @@
         model,camera,setCamera,redraw,
         enter(){
           resetPan();
+          area.inert=false;
           live={scene,wide,finaleAt};
-          drag=null;wide=false;finaleAt=null;cam=null;reveals.clear();
+          drag=null;wide=false;finaleAt=null;cam=null;reveals.clear();mistLandings.clear();
           const n=scene.here;
           document.body.classList.add('editing');
           return n;
@@ -444,6 +499,7 @@
           if(!live)return;
           resetPan();
           scene=live.scene;wide=live.wide;finaleAt=live.finaleAt;live=null;pinned=null;drag=null;
+          area.inert=!!scene.epilogue;
           delete scene.gift;
           area.title='';area.style.cursor='grab';highlighted=null;highlightedPart='island';
           for(const node of scene.nodes)node.hover=node.labelHover=node.guideHover=false;
@@ -471,7 +527,7 @@
     const on=mode;
     document.body.classList.toggle('is-world',on);
     button.textContent=on?'Table':'Skyward';
-    if (!on) {resetPan();window.Skyward?.release();scene=null;cam=null;shown=[];return}
+    if (!on) {setTravelPending(false);document.body.classList.toggle('starFlight',false);resetPan();window.Skyward?.release();scene=null;cam=null;shown=[];return}
     mount();
     const next=snapshot(options),stamp=performance.now();
     const prev=scene && scene.journey===next.journey && scene.mode===next.mode &&
@@ -532,6 +588,14 @@
       return {from:moved?seat:from,start:stamp,end:stamp+(shift?31500/model.data.speed:0),facing,moved:false};
     });
     const newReveals=new Map();
+    if(!prev || reduced.matches)mistLandings.clear();
+    else for(const p of next.nodes){
+      if(!p.found){mistLandings.delete(p.n);continue}
+      if(prev.nodes.find(o=>o.n===p.n)?.found===false){
+        const move=movements.find((m,i)=>m.count && next.pawns[i].n===p.n && m.end>stamp);
+        if(move)mistLandings.set(p.n,move);
+      }
+    }
     if (prev) for (const p of next.nodes) {
       const old=prev.nodes.find(o=>o.n===p.n);
       if (!old || old.kind!==p.kind) {
@@ -541,17 +605,27 @@
       else if (reveals.has(p.n)) newReveals.set(p.n,reveals.get(p.n));
     }
     reveals=newReveals;
-    // Show the whole journey before the first star, then follow the traveler.
-    // Keep a custom starting lens and leave later Celestial draws as they were.
+    // Keep Origin in view for the invitation. The orbit never edits the saved lens.
     if (!prev) {
       cam=null;recenter();
-      if(!locked && !lesson && next.opening)toggleAll(true);
     }else if(next.final!==prev.final || (wide && prev.opening && !next.opening))toggleAll(false);
-    if (next.final && prev && !prev.final && !reduced.matches) finaleAt=stamp;
-    if (!next.final) finaleAt=null;
+    if(next.opening && !lesson)next.orbitStart=prev?.orbitStart??stamp;
+    if(!next.arrival?.opening)document.body.classList.toggle('starFlight',false);
+    if (!next.final || !prev || reduced.matches) finaleAt=null;
+    else if (!prev.final) finaleAt=stamp;
+    // This is the journey length, independent of the identically named card.
+    next.epilogue=next.final>0 && !lesson;
+    if(next.epilogue){
+      next.launch=prev?.epilogue?prev.launch:prev && !prev.final?lastView:null;
+      drag=null;
+      area.title='';
+    }
+    area.inert=next.epilogue;
     highlighted=null;highlightedPart='island';
     scene=next;
+    if(!prev || prev.opening!==next.opening)area.title='';
     window.Skyward?.sync(next,styles);
+    syncTravel(stamp);
     measureParty=true;
     editor?.button();
     root.dataset.region=next.final>0?'dawn':next.final<0?'night':next.here<0?'dark':next.here>0?'light':'origin';
@@ -570,6 +644,85 @@
       mode=false;sync([]);centerPaths();
     }
   }
+  let launchView=null,lastView=null;
+  function replayEnding(replay) {
+    if(!scene?.epilogue || editing())return;
+    finaleAt=replay && !reduced.matches?performance.now():null;
+    scene.launch=null;
+    if(finaleAt!==null)journeyAudio.play(['enlightenment']);
+    redraw();
+  }
+  function followEnding(v,flight){
+    const {ease,mix3}=window.CelestialScene;
+    const {time,arrival,progress,gap}=flight;
+    const end=flight.home?ease(clamp((time-arrival+460)/2070,0,1)):0;
+    const takeoff=ease(clamp(time/1900,0,1));
+    const launch=scene.launch;
+    const h=v.height,w=v.width;
+    // Let the camera glide steadily as the light slows over each jewel.
+    // Keep the trip between the sky above and the roll of names below.
+    const lead=flight.home?Math.sin(Math.PI*progress/scene.light):0;
+    const track=flight.anchor||worldPoint(scene.light);
+    const scale=flight.home?Math.min(h*.079,h*.327/gap,w*.15):Math.min(h*.11,w*.197);
+    const aim=lerp(scale,Math.min(h*.122,w*.21),end);
+    const centerX=w*(.5+.065*lead);
+    const compact=Math.min(h,w)/v.pixel<600;
+    const centerY=h*(flight.home?lerp(.654,.555,end):compact?.62:.59);
+    const pitch=flight.home?lerp(.35,.46,end):.39;
+    const yaw=flight.home?lerp(-.23,.17,end):.22;
+    const begin=launch && takeoff<1;
+    const q=begin?lerp(launch.focal/launch.distance*h/launch.height,aim,takeoff):aim;
+    v.distance=v.focal/q;
+    v.cx=begin?lerp(launch.cx*w/launch.width,centerX,takeoff):centerX;
+    v.cy=begin?lerp(launch.cy*h/launch.height,centerY,takeoff):centerY;
+    v.yaw=begin?lerp(launch.yaw,yaw,takeoff):yaw;
+    v.pitch=begin?lerp(launch.pitch,pitch,takeoff):pitch;
+    [v.x,v.y,v.z]=begin?mix3([launch.x,launch.y,launch.z],track,takeoff):track;
+    v.epilogue=flight;
+  }
+  function startDescent(){
+    resetPan();
+    const star=scene.arrival;
+    // Store the pose seen on the click, before the turn controls change the frame.
+    star.launch=launchView;
+    document.body.classList.toggle('starFlight',true);
+    wake();
+  }
+  function followStar(v,star,now){
+    const {ease,mix3}=window.CelestialScene;
+    const t=clamp((now-star.start)/star.duration,0,1);
+    const settle=1-ease(clamp((t-.77)/.23,0,1));
+    const follow=ease(clamp(t/.26,0,1))*settle;
+    const descent=clamp((t-.27)/.42,0,1);
+    const a=star.launch||v;
+    // Unproject the chosen star at the focal plane. This makes the leftmost
+    // and rightmost stars enter from their real positions on both sky arcs.
+    if(!star.source){
+      const u=(star.x*a.width-a.cx)*a.distance/a.focal;
+      const up=(a.cy-star.y*a.height)*a.distance/a.focal;
+      const sy=Math.sin(a.yaw),cy=Math.cos(a.yaw),sp=Math.sin(a.pitch);
+      star.source=[a.x+u*cy-up*sy*sp,a.y+up*Math.cos(a.pitch),a.z+u*sy+up*cy*sp];
+    }
+    const seat=seatAt(scene,star.player);
+    const point=u=>{
+      const p=mix3(star.source,seat,ease(u));
+      p[1]+=.72*ease(u)+.66*Math.sin(Math.PI*u);
+      return p;
+    };
+    const anchor=point(descent);
+    const approach=(.65*ease(clamp(t/.26,0,1))+.35*ease(descent))*settle;
+    // The shot is a temporary view, independent of both user zoom and pan.
+    const home=ease(clamp(t/.32,0,1));
+    const q=Math.min(v.height*.202,v.width*.227);
+    const distance=lerp(a.distance,v.distance,home);
+    v.distance=lerp(distance,Math.min(distance,v.focal/q),approach);
+    v.pitch=lerp(lerp(a.pitch,v.pitch,home),.24+.14*descent,follow);
+    v.yaw=lerp(lerp(a.yaw,v.yaw,home),a.yaw*.62+(star.x-.5)*.18*(1-descent),follow);
+    v.cx=lerp(lerp(a.cx/a.width*v.width,v.cx,home),v.width*.5,follow);
+    v.cy=lerp(lerp(a.cy/a.height*v.height,v.cy,home),v.height*(.37+.13*descent),follow);
+    [v.x,v.y,v.z]=mix3(mix3([a.x,a.y,a.z],[v.x,v.y,v.z],home),anchor,follow);
+    v.descent={follow,descent,point,t};
+  }
   function paintFrame(now) {
     const w=area.clientWidth,h=area.clientHeight;
     ratio=Math.min(2,devicePixelRatio||1,Math.sqrt(1450000/(w*h)));
@@ -579,13 +732,14 @@
       pendingPaint=true;cam=null;
     }
     const film=document.body.classList.contains?.('cleanSky');
-    const unobstructed=editing() || film;
+    const unobstructed=editing() || film || scene.epilogue;
+    const landscape=h<=550 && w>=540;
     if(measureParty && !unobstructed) {
       measureParty=false;
       const roster=$('company'),box=roster?.getBoundingClientRect?.();
       // Moving the roster must not drag the board with it. Keep the natural
       // framing while reserving its actual rectangle for projected labels.
-      const side=box && box.width>0 && (w>=760 || (h<=550 && w>=600));
+      const side=box && box.width>0 && (w>=760 || landscape);
       const floating=roster?.classList?.contains?.('floating');
       partyBox=box?.width && box.height?box:null;
       // Keep both tiers of board labels clear of the sky controls and tray.
@@ -593,8 +747,8 @@
       const top=stage?.getBoundingClientRect?.().top;
       stageTop=top>0?top/h:1;
       const rects=[...(stage?.querySelectorAll?.('#turnTools,.controls button,.dice,h2,.turnReadout,.openingWays')||[]),
-        $('routeLens'),$('upperEast'),
-        ...($('table')?.querySelectorAll?.('.skyRow button, .skyRow .starName')||[]),
+        $('routeLens'),$('upperWest'),$('upperEast'),
+        ...($('table')?.querySelectorAll?.('.skyRow button, .skyRow .starName, .starPrompt')||[]),
         ...(architectPick ? stage?.querySelectorAll?.('.sub,.hint')||[] : [])]
         .map(el=>el?.getBoundingClientRect?.()).filter(b=>b?.width && b.height && b.height<h*.7);
       tray=rects.length?rects.map(b=>({
@@ -608,14 +762,15 @@
       partyInset=side?(floating || compact?partyWidth+clamp(w*.024,16,48):w-box.left)+8:0;
     }
     const inset=unobstructed?0:partyInset*ratio;
-    const landscape=h<=550 && w>=600;
     const shift=unobstructed?0:landscape?inset*.5:partyWidth*ratio*.4;
     const frameWidth=Math.max(.5*width,width-2*(inset-shift));
     const dt=clamp(now-lastTime,0,64);
     advancePan(dt);
     const orbit=!!(film && shotStart!==null && !reduced.matches && !drag);
     const beat=orbit?(now-shotStart)*.00026:0;
-    const angle=orbit?clamp(yaw+Math.sin(beat)*.31,-.72,.72):yaw;
+    const waiting=scene.orbitStart!=null && !unobstructed && !wide && !pan && !drag && !reduced.matches;
+    const drift=waiting?Math.sin((now-scene.orbitStart)*.00043-.85)*.145:0;
+    const angle=orbit?clamp(yaw+Math.sin(beat)*.31,-.72,.72):clamp(yaw+drift,-.76,.76);
     const tilt=orbit?clamp(pitch+.075*Math.sin(beat*.89),.23,.84):pitch;
     const fit=routeFit && !wide && !unobstructed;
     const goal=frame(scene,wide,angle,tilt,wide || fit?1:zoom,frameWidth,height);
@@ -624,6 +779,14 @@
     const space=unobstructed || lesson || wide ? 0 :
       clamp((landscape?.765:w<760?.6:.705)-stageTop,0,.19);
     goal.lift=space*.56+(fit && landscape && stageTop<.72?.025:0);
+    // When two rows of actions leave little room, lift the routes as a group.
+    // Keep the same lens and leave manual panning alone.
+    const shortStrip=fit && h<=550 && !landscape && stageTop<.65;
+    if(fit && w<720 && h<=640) {
+      // A landscape bottom strip needs a full line for the path name.
+      const clear=shortStrip?.75:landscape?.72:.65;
+      goal.lift+=clamp((clear-stageTop)*(shortStrip?.94:.8),0,shortStrip?.213:.135);
+    }
     if(film && !wide) goal.distance=Math.max(goal.distance,goal.focal/(height*.151*zoom));
     if(!film){
       const phone=w<700 && h>550;
@@ -631,6 +794,7 @@
       // Frame both levels of labels in the normal follow view. A manual
       // zoom always replaces this fit, including after handing off a turn.
       const scale=editing()?baseScale():teaching?.091:fit && landscape?.071:
+        shortStrip && !locked?.063:
         fit && locked?baseScale():phone?.095:h<590?.087:.098;
       const maxQ=height*scale*(1-space*(phone?1.44:2.15));
       goal.distance=Math.max(goal.distance,goal.focal/(maxQ*(wide || fit?1:zoom)));
@@ -665,7 +829,9 @@
     }
     // Keep the camera over the last real island while the traveler departs.
     // Opening an already completed save shows its settled state.
-    const finale=scene.final && finaleAt!==null && !reduced.matches ? clamp((now-finaleAt)/2500,0,1) : 1;
+    if(reduced.matches)finaleAt=null;
+    const elapsed=scene.final && finaleAt!==null?now-finaleAt:Infinity;
+    const finale=clamp(elapsed/2500,0,1);
     if(pan || centered) {
       const n=scene.here;
       const [x,y,z]=pan?[pan.x,pan.y,pan.z]:worldPoint(n);
@@ -717,11 +883,22 @@
     if(v.editing)v.cy=height*.5;
     else v.cy-=height*cam.lift;
     v.cx-=shift;
+    if(scene.orbitStart!=null && !unobstructed && !wide && !pan){
+      v.cy=height*(h<=550?.56:w<700?.54:.56);
+      v.cx=width*.5-(landscape?shift*.45:0);
+    }
+    if(scene.opening)launchView=v;
+    if(scene.arrival?.opening && !reduced.matches && !unobstructed)followStar(v,scene.arrival,now);
+    if(scene.epilogue){
+      const flight=window.CelestialScene.victoryFrame(scene,elapsed);
+      followEnding(v,flight);
+      window.Skyward?.endingFrame?.(flight);
+    }else if(!editing())lastView=v;
     v.safeRight=inset;
     if(tray && !unobstructed)v.tray=tray;
     if(partyBox && !unobstructed)v.party={px:(partyBox.left+partyBox.width*.5)*ratio,
       py:(partyBox.top+partyBox.height*.5)*ratio,w:(partyBox.width+10)*ratio,h:(partyBox.height+10)*ratio};
-    v.safeBottom=unobstructed?0:height*Math.max(1-stageTop,h<=550 && w>=600?.33:w<760?.36:.27);
+    v.safeBottom=unobstructed?0:height*Math.max(1-stageTop,landscape?.33:w<760?.36:.27);
     const progress=new Map();
     const wasRising=reveals.size>0;
     for (const [n,start] of reveals) {
@@ -731,17 +908,30 @@
     // Advance from the animation clock so undo, scene switches and speed
     // changes can't leave timers behind. Never replay a backlog after hiding.
     for(const m of movements)if(m.cues)soundFootfalls(m,reduced.matches?m.end:now);
+    const clearing=new Map();
+    for(const [n,m] of mistLandings){
+      // Use the live motion so the Martyr's lead-in also delays the clearing.
+      const contact=m.end-m.recovery-m.pause;
+      const amount=reduced.matches?1:clamp((now-contact)/680,0,1);
+      if(amount===1)mistLandings.delete(n);else clearing.set(n,amount);
+    }
+    for(const p of scene.nodes)p.hover=p.can && (scene.aim!=null?p.n===scene.aim:
+      highlightedPart==='island' && p.n===highlighted);
     const motions=movements.map(m=>m.count && !reduced.matches && now<m.end
       ? hopFrame(m,now,scene)
       : {...m,walk:reduced.matches || m.start===m.end?1:clamp((now-m.start)/(m.end-m.start),0,1)});
-    const key=Object.values(cam).join('/')+'/'+v.cx+'/'+v.cy;
+    const key=[...Object.values(cam),v.cx,v.cy,v.x,v.y,v.z,v.distance,v.pitch,v.yaw].join('/');
     if(scene.exchange && (reduced.matches || now>=scene.exchange.start+scene.exchange.duration)){
       delete scene.exchange;pendingPaint=true;
     }
     const dirty=pendingPaint || wasRising || key!==lastKey;
     if (dirty) {
-      surface.base.style.transform='translate('+(-cam.yaw*3-Math.tanh(cam.center*.16)*2.6)+'%,'+((cam.pitch-.48)*6+Math.tanh(cam.center*.16)*1.7)+'%) scale(1.15)';
-      const region=clamp(cam.center/(cam.center>0?scene.light:scene.dark),-1,1);
+      const reach=v.descent?.follow||0;
+      const center=scene.epilogue?v.x/(cm*model.data.stride):cam.center;
+      const skyX=-v.yaw*3-Math.tanh(center*.16)*2.6-6*reach*(scene.arrival?.x-.5||0);
+      const skyY=(v.pitch-.48)*6+Math.tanh(center*.16)*1.7+5*reach;
+      surface.base.style.transform='translate('+skyX+'%,'+skyY+'%) scale('+(1.15+.25*reach)+')';
+      const region=clamp(center/(center>0?scene.light:scene.dark),-1,1);
       const weight=Math.abs(region)*model.data.contrast*.01;
       const tone=region>0?model.data.sun:model.data.moon;
       const brightness=model.data.exposure*(1+weight*(region>0?.13:-.48));
@@ -753,7 +943,7 @@
     // Drift the terrain and its billboards together without re-rasterizing the meshes.
     hover=reduced.matches?0:Math.sin(now*.00122)*Math.min(4,h*.0055);
     if(!reduced.matches)for(const canvas of surface.layers)canvas.style.transform='translateY('+hover+'px)';
-    shown=draw(surface,v,scene,{motions,finale,reveals:progress,selection:editing()?editor.overlay:null},reduced.matches?0:now*.001,styles,dirty);
+    shown=draw(surface,v,scene,{motions,finale,reveals:progress,clearing,selection:editing()?editor.overlay:null},reduced.matches?0:now*.001,styles,dirty);
     if(dirty && !unobstructed && window.Skyward?.offscreen){
       let outside=0;
       for(const node of scene.nodes)if(node.can){
@@ -762,14 +952,34 @@
            [v.party,...(v.tray||[])].some(b=>b && Math.abs(b.px-p.x)<b.w/2 && Math.abs(b.py-p.y)<b.h/2))outside++;
       }
       window.Skyward.offscreen(outside);
+      const compact=compactLanding();
+      if(scene.compactLanding!==compact) {
+        scene.compactLanding=compact;
+        window.Skyward.landingHint?.(compact);
+      }
     }
-    if(scene.arrival && (reduced.matches || now>=scene.arrival.start+scene.arrival.duration))delete scene.arrival;
+    if(scene.arrival && (reduced.matches || now>=scene.arrival.start+scene.arrival.duration)){
+      if(scene.arrival.opening)document.body.classList.toggle('starFlight',false);
+      delete scene.arrival;
+    }
+    // Unlock after drawing the final pose, including any Fall recovery or
+    // Martyr lead-in. A hidden tab catches up with the same animation clock.
+    if(travelPending())syncTravel(now,true);
     if(scene.shine && (reduced.matches || now>=scene.shine.start+scene.shine.duration))delete scene.shine;
     if (!reduced.matches) {
-      if (moving || orbit || finale<1 || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || movements.some(m=>m.end>now)) wake();
+      if (moving || orbit || waiting || finale<1 || (v.epilogue && !v.epilogue.done) || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || mistLandings.size || movements.some(m=>m.end>now)) wake();
       else {clearTimeout(idleTimer);idleTimer=setTimeout(wake,32)}
     }
   }
+  // The speech bubble follows the same projection as the avatar, including
+  // the camera drift. No focus, zoom or turn changes are needed to react.
+  function reactionTarget(i){
+    const p=shown.people?.find(p=>p.i===i);
+    if(!p || !scene || editing())return null;
+    const size=p.size/ratio;
+    return {x:p.x/ratio,y:p.y/ratio+hover,size};
+  }
   init();
-  window.CelestialWorld={sync,setView,isSkyward:()=>mode,cinema,highlight,transfer,pathExchange,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open()};
+  window.CelestialWorld={sync,startDescent,replayEnding,setView,isSkyward:()=>mode,cinema,highlight,transfer,pathExchange,beginTravel,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
+    scriptedAnimation,reactionTarget,styleFor:i=>styles[i]};
 })();

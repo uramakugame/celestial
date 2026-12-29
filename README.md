@@ -6,7 +6,7 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 
 Choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the hosted default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
 
-In Skyward, drag to orbit, scroll to zoom, and right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. A known Path’s name opens its details. On a multi-step move only the destination resolves. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. A known Path’s name opens its details. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
 - **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
@@ -21,6 +21,8 @@ In Skyward, drag to orbit, scroll to zoom, and right-drag or use WASD to pan. Do
 | 4 | A, B, C, D | One each |
 
 All four hands are visible. Each traveler keeps a separate hand and position. One person can lead the entire group. There are no bots.
+
+To react in either view, press **R** or select the smile beside Sound. Choose a traveler you control with **1–4** or a portrait. Click an emote, or use **WASD** and **F** to send it. You can react on another person's turn. Reactions pause during scripted animations and disappear after a few seconds. They never enter the journey log.
 
 Choose your journey in local setup or as lobby host.
 
@@ -50,7 +52,7 @@ Use the speaker on the home screen or at the table to adjust **Master**, **Music
 
 Origin plays softly on the home screen and in the lobby. The same loop continues through the entire tutorial, including the Summit and ending. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
 
-The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
+The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Development and offline test builds also include **Animation sounds** to audition individual cues. Listening only affects your browser.
 
 Each ordinary landing makes a footstep sound. When you offer a Guide, its sound replaces the last footstep. The Martyr and traveler reach the Light Path together. The Guardian arrives in time to catch a fall. In Skyward, a dice Guide or the Architect shines when used, including a Guide borrowed through Transcendence.
 

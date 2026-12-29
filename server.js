@@ -63,17 +63,20 @@ function createApp({ localPlay = false, ...options } = {}) {
   const resources = new Map();
   for (const name of readdirSync(root)) {
     const type = mime[path.extname(name)];
-    if (!type) continue;
+    if (!type || (!localPlay && name === 'practice.js')) continue;
     let data = readFileSync(path.join(root, name));
     if (name === 'index.html') {
-      data = Buffer.from(data.toString().replace('<!-- room transport -->',
-        '<script src="/socket.io/socket.io.min.js"></script>'));
-    }
-    if (name === 'index.html' && localPlay) {
-      const preview = readFileSync(path.join(root, 'dev', 'soundtrack.html'), 'utf8');
-      data = Buffer.from(data.toString()
-        .replace('<body>', '<body data-local-play>')
-        .replace('<!-- development soundtrack -->', preview));
+      let html = data.toString().replace('<!-- room transport -->',
+        '<script src="/socket.io/socket.io.min.js"></script>');
+      if (localPlay) {
+        const preview = readFileSync(path.join(root, 'dev', 'soundtrack.html'), 'utf8');
+        html = html.replace('<body>', '<body data-local-play>')
+          .replace('<!-- development soundtrack -->', preview);
+      } else {
+        // The offline export reads the original template and keeps its test tools.
+        html = html.replace(/<!-- local only -->[\s\S]*?<!-- \/local only -->/g, '');
+      }
+      data = Buffer.from(html);
     }
     resources.set('/' + name, { type, data });
   }

@@ -9,6 +9,22 @@
 .is-world #table .turnReadout:has(.hint:not(:empty)) .landingTip {display:none}
 #landingPreview,.landingTip {font:500 clamp(12px,1.6svh,17px)/1.3 var(--sans);color:#fff0cb;text-wrap:balance}
 #landingPreview span,.landingTip {display:block;color:#d8e2ee;font-size:clamp(11px,1.4svh,15px);margin-top:2px}
+.is-world #table .stage #landingPreview.confirmRoute:not([hidden]){
+  width:min(100%,425px);height:100%;display:grid;align-items:stretch;grid-template-columns:40px minmax(0,1fr) 40px 40px;gap:4px;
+}
+.is-world #table .stage #landingPreview.confirmRoute button {
+  min-width:0;min-height:0;padding:0 2px;font:21px/1 var(--serif);border-radius:7px;
+  background:#0a1935e8;border:1px solid #d9c8a473;color:var(--starlit);
+}
+.is-world #table .stage #landingPreview.confirmRoute button.primary {
+  font:600 13px/1.12 var(--sans);background:linear-gradient(#ffeac0,#eac281);border:1px solid #fff0c1;color:#241832;
+  text-wrap:balance;overflow-wrap:anywhere;text-shadow:none;
+}
+.is-world #table .stage #landingPreview.confirmRoute button:focus-visible{outline-offset:-3px}
+@media(max-height:550px),(max-width:430px){
+  .is-world #table .stage #landingPreview.confirmRoute:not([hidden]){grid-template-columns:34px minmax(0,1fr) 34px 34px}
+  .is-world #table .stage #landingPreview.confirmRoute button.primary{font-size:11.5px}
+}
 #starHUD #hud-map {position:relative}
 #starHUD #hud-map[data-outside]:not([data-outside=""])::after {
   content:attr(data-outside);position:absolute;bottom:-5px;right:-5px;min-width:17px;
@@ -36,9 +52,11 @@
 }
 #moveParty:after {content:'';flex:1;height:1px;background:linear-gradient(90deg,#e9cf9680,#ecdea032)}
 #moveParty i {width:10px;height:15px;background:radial-gradient(circle,currentColor 1px,transparent 1.4px) 0 0/5px 5px}
+#starHUD #moveParty:disabled {cursor:default;opacity:1;touch-action:auto}
+#moveParty:disabled i {display:none}
 #company.dragging #moveParty {cursor:grabbing;color:#a1ffe4}
 #company.dragging #companions {border-color:#a1ffe488}
-@media(min-width:760px) and (min-height:551px) {
+@media(min-width:1160px) and (min-height:680px) {
   #company.floating {
     right:auto;bottom:auto;left:calc(10px + (100% - 20px)*var(--panel-x));top:calc(68px + (100% - 78px)*var(--panel-y));
     transform:translate(calc(-100% * var(--panel-x)),calc(-100% * var(--panel-y)));
@@ -169,7 +187,7 @@
   #companions .partyGuide svg {width:17px;height:17px}
   #companions .partyGuide.ready:after {display:none}
 }
-@media(min-width:760px) and (max-width:1040px),(min-width:600px) and (max-height:550px) {
+@media(min-width:760px) and (max-width:1040px),(min-width:540px) and (max-height:550px) {
   #company .partyGuide svg {display:none}
 }
 @media(max-width:940px),(max-height:680px) {
@@ -187,7 +205,7 @@
 
 /* A short landscape window retains the roster. In portrait, all four
    travelers share a bottom strip and the sky keeps the full width. */
-@media(min-width:600px) and (max-height:550px) {
+@media(min-width:540px) and (max-height:550px) {
   .is-world {
     --rail-width:clamp(134px,19vw,159px);
     --rail-right:max(12px,env(safe-area-inset-right));
@@ -212,24 +230,16 @@
   .is-world #table .stage .turnReadout {height:43px;gap:0}
   .is-world #table .stage .turnReadout:has(.landingTip) {height:41px}
   .is-world #table .stage .turnReadout:has(.landingTip) .sub {font-size:11px}
-  .is-world #table .stage .dice {position:static}
   .is-world #table .table .stage {
     width:min(660px,calc(100% - var(--stage-right) - var(--end-controls)));
     left:calc((100% + var(--end-controls) - var(--stage-right)) / 2);gap:4px;
     bottom:max(5px,env(safe-area-inset-bottom));
   }
-  /* Put the dice alongside actions so both rows fit below the islands. */
-  .is-world #table.hasRoute[data-state=after]:not(.learning) .stage:has(#turnTools:not([hidden])) {
-    display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;justify-items:center;column-gap:10px;
-  }
-  .is-world #table.hasRoute .stage .dice {grid-area:1/1}
-  .is-world #table.hasRoute .stage #turnTools {grid-area:1/2}
-  .is-world #table.hasRoute .stage .turnReadout {grid-column:1/-1}
   .is-world #table .stage .turnReadout .sub {font-size:11.5px;line-height:1.18}
   .is-world #table .stage .landingTip {font-size:11px;line-height:1.16}
 
 }
-@media(max-width:759px) and (min-height:551px),(max-width:599px) {
+@media(max-width:759px) and (min-height:551px),(max-width:539px) {
   #company {--portrait:29px;bottom:calc(env(safe-area-inset-bottom) + 7px);top:auto;left:2vw;right:2vw;width:auto;transform:none}
   #company .reader svg,#company .pipsHeld,#company .partyGuide.ready::after {display:none}
   #company #companions {border-radius:10px}
@@ -254,10 +264,9 @@
 }
 @media(max-width:759px) and (min-height:551px) and (max-height:760px) {
   #company {--portrait:25px}
-  .is-world #table .stage .dice {position:static}
   .is-world #table .table .stage {bottom:calc(115px + env(safe-area-inset-bottom));gap:3px}
 }
-@media (max-width:599px) and (max-height:550px) {
+@media (max-width:539px) and (max-height:550px) {
   #company .lineHand {display:none}
   #company .travelerLine {gap:1px;padding-block:2px}
   .is-world #table .table .stage {bottom:calc(72px + env(safe-area-inset-bottom))}
@@ -292,7 +301,7 @@
   .is-world main:has(#company:is([data-layout=row],[data-layout=grid])) #table .table .stage {
     --right-limit:calc(100vw - max(176px,var(--roster)) - clamp(16px,2.4vw,48px) - 13px);
     --tray:min(42vw,840px,calc(var(--right-limit) - 80px));
-    width:var(--tray);left:min(50vw,calc(var(--right-limit) - var(--tray) / 2))
+    width:var(--tray);min-width:0;left:min(50vw,calc(var(--right-limit) - var(--tray) / 2))
   }
   #company[data-layout=grid] .travelerLine {padding-inline:clamp(8px,.8vw,15px);gap:clamp(7px,.75vw,15px)}
   #company:is([data-layout=grid],[data-layout=row]) .reader b {font-size:clamp(15px,1.15vw,21px)}
@@ -311,7 +320,7 @@
   #company #partyLayout span {display:none}
   #company[data-layout=row] .travelerLine {gap:5px;padding:6px 2px 4px}
 }
-@media(min-width:600px) and (max-height:550px) {
+@media(min-width:540px) and (max-height:550px) {
   main:has(#company[data-layout=row]) {--rail-width:max(136px,calc(clamp(67px,9.5vw,108px) * var(--travelers)))}
   main:has(#company[data-layout=grid]) {--rail-width:clamp(200px,30vw,320px)}
   main:has(#company) {--stage-right:calc(var(--rail-width) + var(--rail-right) + 10px)}
@@ -323,7 +332,7 @@
   #company:is([data-layout=grid],[data-layout=row]) .partyGuide {font-size:clamp(10px,1.28vw,12px)}
   #company[data-layout=row] .partyGuide span {font-family:var(--serif)}
 }
-@media(max-width:759px) and (min-height:551px),(max-width:599px) {
+@media(max-width:759px) and (min-height:551px),(max-width:539px) {
   #company {right:calc(2vw + 34px)}
   #company .partyHeading {position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%)}
   #company:not([data-layout=row]) .travelerLine {
@@ -337,12 +346,105 @@
   #company[data-layout=stack] .partyGuide {min-width:0}
   .is-world main:has(#company:not([data-layout=row])) #table .table .stage {bottom:calc(144px + env(safe-area-inset-bottom))}
 }
-@media(max-width:599px) and (max-height:550px) {
+@media(max-width:539px) and (max-height:550px) {
   #company[data-layout=row] .travelerLine {padding-block:2px;gap:1px}
   #company:not([data-layout=row]) .travelerLine {padding-block:1px}
   .is-world main:has(#company[data-layout=grid]) #table .table .stage {bottom:calc(70px + env(safe-area-inset-bottom))}
 }
 
+@media(min-width:410px) and (max-height:550px) {
+  /* Put the dice alongside actions so both rows fit below the islands. */
+  .is-world #table.hasRoute[data-state=after]:not(.learning) .stage:has(#turnTools:not([hidden])) {
+    display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;justify-items:center;column-gap:10px;
+  }
+  .is-world #table.hasRoute .stage .dice {grid-area:1/1}
+  .is-world #table.hasRoute .stage #turnTools {grid-area:1/2}
+  .is-world #table.hasRoute .stage .turnReadout {grid-column:1/-1}
+}
+
+/* Leave the whole strip for names when there is no layout switch. */
+@media(max-width:459px),(max-width:539px) and (max-height:550px) {
+  #company {right:2vw}
+}
+@media(min-width:540px) and (max-width:719px) and (max-height:550px) {
+  .is-world {--rail-width:clamp(112px,20vw,134px);--rail-right:max(6px,env(safe-area-inset-right));
+    --end-controls:max(8px,env(safe-area-inset-left))}
+  #starHUD #routeLens {bottom:auto;top:27%;left:max(5px,env(safe-area-inset-left))}
+  #company {--portrait:24px}
+  #company #companions .travelerLine {gap:3px;padding-inline:4px}
+  #company .reader b {font-size:13px}
+  .is-world #table .stage .dice {--mdWidth:40px;--mdSpacer:8px}
+  .is-world #table .stage .turnReadout {height:34px}
+  .is-world #table .stage .turnReadout:has(.landingTip) {height:32px}
+}
+@media(max-width:539px) and (max-height:550px), (max-width:459px) and (max-height:640px) {
+  #turnTools {--cellHeight:32px;--space:3px}
+  #turnTools button.turnOption {font-size:12px}
+  #turnTools .turnOption small {font-size:9px}
+  .is-world #table .table .stage {width:96vw;gap:2px}
+  .is-world #table.hasRoute .stage .turnReadout:has(#landingPreview) {height:47px}
+  .is-world #table .stage .turnReadout .sub,.is-world #table .stage .landingTip {font-size:11px}
+}
+@media(max-width:539px) and (max-height:550px) {
+  #starHUD #routeLens {bottom:auto;top:26%;left:5px}
+  .is-world #table .stage .dice {--mdWidth:41px;--mdSpacer:8px}
+  .is-world #table.hasRoute .stage .turnReadout:has(#landingPreview) {height:32px}
+  #company {--portrait:22px;bottom:max(4px,env(safe-area-inset-bottom))}
+  #company[data-layout=row] .reader {flex-direction:row;column-gap:4px}
+  #company[data-layout=row] .reader .travelerStatus {width:auto}
+  .is-world #table .table .stage {bottom:calc(54px + env(safe-area-inset-bottom))}
+}
+
+/* The invitation sits in the open sky. Setup stays within thumb reach. */
+.is-world #table.debut .table .stage {
+  inset:0;width:100%;height:100%;transform:none;justify-content:flex-start;pointer-events:none;
+}
+.is-world #table .starPrompt {
+  position:absolute;top:25%;left:50%;transform:translate(-50%,-50%);width:max-content;
+  max-width:92vw;display:grid;justify-items:center;gap:5px;pointer-events:none;
+  text-shadow:0 2px 6px #03091d,0 2px 20px #071024;
+}
+.is-world #table .starPrompt :is(h2,.sub) {margin:0;pointer-events:none}
+.is-world #table.debut .stage .openingWays {
+  position:absolute;bottom:max(4svh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  width:max-content;max-width:94vw;
+}
+.is-world #table.debut .stage .openingWays button {white-space:nowrap}
+@media(max-width:759px) and (min-height:551px) {
+  .is-world #table.debut .stage .openingWays {bottom:calc(136px + env(safe-area-inset-bottom))}
+}
+@media(max-width:699px) and (min-height:551px){
+  .is-world #table .starPrompt {top:max(28%,152px)}
+}
+@media(max-height:550px) {
+  .is-world #table .starPrompt {top:24%;gap:2px}
+  .is-world #table.debut .stage .openingWays {left:38%;bottom:max(9px,env(safe-area-inset-bottom))}
+}
+@media(max-width:539px) and (max-height:550px){
+  .is-world #table.debut .stage .openingWays {left:50%;bottom:calc(54px + env(safe-area-inset-bottom))}
+}
+/* Leave the two outer stars reachable in short landscape windows. */
+@media(max-height:550px) and (max-width:1000px), (min-width:700px) and (max-width:1150px) and (min-height:551px) and (max-height:735px){
+  #starHUD #upperEast {display:grid;grid-template-columns:30px 30px;gap:5px}
+  #starHUD #upperEast button,.is-world #skySound {width:30px;height:30px}
+  #starHUD #upperEast #hud-menu {grid-area:1/2;margin:0}
+  #starHUD #upperEast #hud-map {grid-area:2/1}
+  #starHUD #upperEast :is(#hud-view,#undoFlight) {grid-area:2/2}
+  #starHUD #upperEast:has(#undoFlight:not([hidden])) #hud-view {display:none}
+  .is-world #skySound {right:calc(max(var(--edge),env(safe-area-inset-right)) + 35px)}
+}
+@media(max-width:459px) and (min-height:551px) and (max-height:640px){
+  .is-world #table.debut .stage .openingWays {bottom:calc(105px + env(safe-area-inset-bottom))}
+}
+@media(max-width:370px){
+  .is-world #table.debut .stage .openingWays {gap:4px}
+  .is-world #table.debut .stage .openingWays button {font-size:11.5px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .is-world #table .skyRow,.is-world #starHUD :is(#company,#routeLens,#upperWest,#upperEast),.is-world #skySound {transition:opacity .3s}
+  .is-world.starFlight #table .skyRow,.is-world.starFlight #starHUD :is(#company,#routeLens,#upperWest,#upperEast),.is-world.starFlight #skySound {opacity:0}
+  .is-world.starFlight #vista .space,.is-world.starFlight #table .skyRow *,.is-world.starFlight #starHUD button,.is-world.starFlight #skySound {pointer-events:none!important}
+}
 /* A miniature of the board stays visible when zoomed in. Its controls move
    the lens only. The bright diamond is the active traveler's real position. */
 #routeLens {
@@ -399,7 +501,6 @@
   font:500 clamp(12px,.94vw,14px)/1.2 var(--sans);
   background:transparent;border:0;border-radius:0;
 }
-.is-world #modal .pathPager button+button {border-inline-start:1px solid #efd59b40}
 .is-world #modal .pathPager button:enabled:hover {background:#243650}
 .is-world #modal .pathPager button:focus-visible {outline-offset:-3px}
 #modal .pathReading,#modal .atlasSteps {
@@ -449,4 +550,87 @@
   .is-world #modal:has(.pathPager) {padding-block:11px}
   #modal .pathActions button {font-size:13px;padding:.5em .66em}
   #modal #commitPath {padding:.52em .72em}
+}
+
+/* The board and the original twelve stars stay on screen for the last roll. */
+.is-world.epilogue #starHUD :is(#company,#placeLabel,#routeLens,#hud-view,#hud-map,#routeTag,#editSkyward,#undoFlight),
+.is-world.epilogue #table .stage .controls.extra {display:none!important}
+.is-world.epilogue #vista .space {pointer-events:none}
+.is-world.epilogue #vista:after {
+  background:linear-gradient(#03091d77,transparent 30%,transparent 65%,#040d2366 75%,#030b1ce8 100%);
+}
+.is-world.epilogue #table .table .stage {
+  inset:0!important;width:100%!important;height:100%;transform:none;gap:0;
+  padding-bottom:max(1.3svh,env(safe-area-inset-bottom));pointer-events:none;
+}
+.is-world.epilogue #table .stage .starPrompt {opacity:0;visibility:hidden;top:25%}
+.is-world.epilogue #table .stage.home .starPrompt {opacity:1;visibility:visible}
+.is-world.epilogue #table .stage .starPrompt h2 {
+  display:block!important;color:#fff2d5;line-height:1.16;max-width:92vw;
+  text-shadow:0 1px 6px #170f23,0 2px 23px #130e1e,0 1px 3px #070717;
+}
+.epilogue #table .starPrompt h2 span {display:block}
+.is-world.epilogue #table .rollOfGuides {
+  order:1;width:min(94vw,1500px);text-align:center;display:grid;gap:clamp(4px,.84svh,12px);
+  font:400 clamp(14px,min(1.38vw,2.16svh),23px)/1.25 var(--serif);
+  color:#ffedc9;text-shadow:0 1px 5px #030a1a,0 2px 18px #020a20;
+}
+.rollOfGuides .counts {
+  color:#f1d099;display:flex;align-items:center;justify-content:center;gap:.85em;
+  font:500 clamp(10px,min(1vw,1.57svh),15px)/1.25 var(--sans);letter-spacing:.15em;text-transform:uppercase;
+}
+.rollOfGuides .counts:before,.rollOfGuides .counts:after {
+  content:'';width:clamp(24px,6vw,108px);height:1px;background:linear-gradient(90deg,transparent,#eac983a8)
+}
+.rollOfGuides .counts:after {transform:rotate(180deg)}
+.rollOfGuides .counts i {color:#fff3c8;font:1.15em var(--serif)}
+.rollOfGuides .names {display:flex;justify-content:center;flex-wrap:wrap;gap:3px 1.4em;text-wrap:balance}
+.rollOfGuides .names span {position:relative;white-space:nowrap;color:#cbc5d9;opacity:.68}
+.rollOfGuides .names span:before {
+  content:'';position:absolute;width:.25em;height:.25em;top:50%;left:-.7em;
+  transform:translate(-50%,-50%) rotate(45deg);background:#d5b581;
+}
+.rollOfGuides .names span:first-child:before {display:none}
+.rollOfGuides .names span.seen {color:#ffeac2;opacity:1}
+.rollOfGuides .names span.lit {color:#fff9df;transform:translateY(-.12em);text-shadow:0 0 .45em #ffd676,0 0 1em #ffc55a}
+.is-world.epilogue #table .stage .controls:not(.extra) {
+  order:3;justify-content:center;flex-wrap:nowrap;gap:clamp(14px,2vw,42px);
+  margin-top:clamp(3px,.7svh,11px);opacity:0;visibility:hidden
+}
+.is-world.epilogue #table .stage .sub {order:2;font-size:12px;margin-top:4px;visibility:hidden}
+.is-world.epilogue #table .stage.settled :is(.sub,.controls:not(.extra)) {opacity:1;visibility:visible}
+.is-world.epilogue #table .stage .controls:not(.extra) button,.is-world.epilogue #table #skipEnding {
+  min-height:34px;min-width:0;background:none;border:0;box-shadow:none;color:#f4d397;
+  padding:5px 2px;white-space:nowrap;text-shadow:var(--noon);letter-spacing:.02em;
+  font:400 clamp(14px,2svh,21px)/1.2 var(--serif);
+}
+.is-world.epilogue #table .stage .controls:not(.extra) button:hover,.is-world.epilogue #table #skipEnding:hover {
+  color:#fff7d6;text-decoration:underline;text-underline-offset:4px;
+}
+.is-world.epilogue #table #skipEnding {position:absolute;bottom:max(1.3svh,env(safe-area-inset-bottom));right:var(--edge)}
+.epilogue #table .settled #skipEnding {display:none}
+@media(prefers-reduced-motion:no-preference) {
+  .epilogue #table .stage.home .starPrompt {transition:opacity 1.4s ease}
+  .epilogue #table .stage.settled .controls {transition:opacity .95s ease}
+  .rollOfGuides .names span {transition:color .42s,text-shadow .42s,transform .42s,opacity .42s}
+}
+@media(prefers-reduced-motion:reduce) {
+  .epilogue #table :is(#skipEnding,#replayEnding) {display:none!important}
+}
+@media(max-width:699px) and (min-height:551px) {
+  .is-world.epilogue #table .stage .starPrompt {top:29%}
+  .is-world.epilogue #table .rollOfGuides {width:96vw;font-size:clamp(12px,3.42vw,16px)}
+  .rollOfGuides .names {gap:3px 0;max-width:23.7em;width:100%;justify-self:center}
+  .rollOfGuides .names span {flex:0 0 33%}
+  .rollOfGuides .names span:before {display:none}
+  .rollOfGuides .counts {letter-spacing:.07em;gap:.52em}
+}
+@media(max-height:550px) {
+  .is-world.epilogue #table .stage .starPrompt {top:26%}
+  .is-world.epilogue #table .rollOfGuides {font-size:clamp(11px,1.48vw,14px);gap:3px}
+  .rollOfGuides .names {gap:0 .94em}
+  .rollOfGuides .names span:before {left:-.47em}
+  .is-world.epilogue #table .table .stage {padding-bottom:max(1px,env(safe-area-inset-bottom))}
+  .is-world.epilogue #table .stage .controls:not(.extra) {margin:0}
+  .is-world.epilogue #table .stage .sub {margin:0;font-size:10px}
 }

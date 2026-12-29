@@ -8,10 +8,78 @@ const drawTraveler = (() => {
     ['352046 513086 8449c0 ac73f9 f9acff', '1a4669 147d94 32e0d3 a3ffda', '603653 9c5f79 d49c9d ffddbf fff3dc', 'ad535e e67b69 ffb787 ffdfad'],
     ['4a3c62 846f84 bdaba4 f6deab fff7de', '342348 553271 a24895 f7899d', '5b212e 912e34 da4530 ff7638 ffc359', '672c39 924345 c8674b f59558']
   ].map(r=>r.map(s=>s.split(' ').map(c=>'#'+c)));
-  function frame(style, wind, breath, blink, step, sway, brace) {
+  // Rotate the shoulder and forearm in the sprite plane. The short segments
+  // match the resting jacket. Snap to pixels only after solving both joints.
+  function arm(x,y,upper,lower) {
+    const rad=Math.PI/180;
+    const ex=x+3.6*Math.cos(upper*rad),ey=y+3.6*Math.sin(upper*rad);
+    const hx=ex+4.3*Math.cos(lower*rad),hy=ey+4.3*Math.sin(lower*rad);
+    return [ex,ey,hx,hy,x,y].map(Math.round);
+  }
+  function gesture(kind,u) {
+    const smooth=(lo,hi)=>{
+      const t=Math.min(1,Math.max(0,(u-lo)/(hi-lo)));
+      return t*t*(3-2*t);
+    };
+    const arc=(start,end)=>u<=start||u>=end?0:4*(u-start)*(end-u)/(end-start)**2;
+    const k=smooth(0,kind==='ohno'?.1:.23)*(1-smooth(.70,.96));
+    if(!k)return null;
+    const g={kind,k,lean:0,nod:0,jump:0,breath:0};
+    const turn=(start,end)=>start+(end-start)*k;
+    const near=(upper,lower,lift=0)=>arm(19,29+g.breath-lift*k,turn(103,upper),turn(45,lower));
+    const far=(upper,lower,lift=0)=>arm(29+k,28+g.breath-lift*k,turn(31,upper),turn(-26,lower));
+    switch(kind) {
+      case 'thanks': {
+        const bow=smooth(.09,.32)*(1-smooth(.51,.82));
+        g.lean=4*bow;
+        g.nod=2*bow;
+        g.breath=Math.round(2*bow);
+        g.near=near(49,-66);
+        break;
+      }
+      case 'cheer':
+        g.jump=Math.round(7*arc(.08,.32)+6*arc(.37,.62));
+        g.breath=Math.round(2*(arc(0,.09)+arc(.31,.38)+arc(.61,.70)));
+        g.near=near(181+g.jump*3,256,1);
+        g.far=far(-4-2*g.jump,-66,1);
+        break;
+      case 'ohno': {
+        const recoil=arc(0,.24);
+        g.lean=-k*(2+2*recoil);
+        g.nod=-k;
+        g.near=near(1,-74,1);
+        g.far=far(22-16*recoil,-40);
+        break;
+      }
+      case 'phew': {
+        const wipe=smooth(.27,.62);
+        g.breath=Math.round(2*k*wipe);
+        // Brush the temple, then let the shoulders drop on the exhale.
+        g.near=near(-29-28*wipe,-80-45*wipe,2);
+        g.nod=2*k;
+        break;
+      }
+      case 'help':
+        g.nod=-k;
+        g.lean=k;
+        g.near=near(33,-24-17*arc(.34,.71));
+        break;
+      case 'withyou':
+        g.near=near(44,-60);
+        g.far=far(6,-65,1);
+        break;
+      default:return null;
+    }
+    return g;
+  }
+  function frame(style, wind, breath, blink, step, sway, brace, g) {
     const [c,s,h,f] = cast[style];
     const a = Array.from({length:48},()=>Array(48));
-    const dot=(color,x,y)=>{ if(a[y] && x>=0 && x<48) a[y][x]=color };
+    let head=false;
+    const dot=(color,x,y)=>{
+      if(head)y+=Math.round(g.nod*(x-17)/17);
+      if(a[y] && x>=0 && x<48) a[y][x]=color;
+    };
     function box(color,x,y,w=1,t=1){
       for(let row=y;row<y+t;row++)for(let i=x;i<x+w;i++)dot(color,i,row);
     }
@@ -72,12 +140,26 @@ const drawTraveler = (() => {
     poly(ink,19,21+b,15,25+b,10,25+b,5,22-w,1,23-w,3,20-w,7,19-w,13,22,17,20+b);
     poly(s[1],18,22+b,14,24+b,10,24+b,6,21-w,3,21-w,7,20-w,13,23);
     line(s[2],4,21-w,7,20-w,11,23,14,23+b,17,22+b);line(s[3],6,20-w,8,21-w);
+    // The full shoulder tapers to a folded sleeve and a gold cuff.
+    function sleeve([ex,ey,hx,hy,x,y],open=false) {
+      const pal={'#':ink,a:c[0],b:c[1],c:c[2],d:c[3],e:c[4],g:gold,l:leather,r:boot,i:f[2],j:f[3]};
+      stamp(x-3,y-3,pal,['..###..','.#ded#.','#cdddc#','#bcccb#','#bbbaa#','.#aaa#.','..###..']);
+      stamp(ex-2,ey-2,pal,['.###.','#cdc#','#bcb#','#aba#','.###.']);
+      line(c[2],x,y,ex,ey);
+      line(c[1],x,y+1,ex,ey+1);
+      const cx=Math.round((ex+hx)/2),cy=Math.round((ey+hy)/2);
+      stamp(cx-2,cy-2,pal,['.###.','#ggg#','#bab#','#aba#','.###.']);
+      if(open)stamp(hx-2,hy-2,pal,['.#..##','#i##ji','#riii#','#llr#.','.###..']);
+      else stamp(hx-2,hy-2,pal,['.###.','#jii#','#irr#','#lll#','.###.']);
+    }
     // Traveler's jacket, far arm, hand and lantern held clear of the silhouette.
-    stamp(28,26+b,{'#':ink,a:c[0],d:c[2],e:c[3],f:c[4],b:leather,g:gold,i:f[2],j:f[3]},[
+    if(g?.far)sleeve(g.far);
+    else stamp(28,26+b,{'#':ink,a:c[0],d:c[2],e:c[3],f:c[4],b:leather,g:gold,i:f[2],j:f[3]},[
       '####......','aed##...##','aeefd##jji','daeeeg#ii#','#addaib##.','.##aab#...','...###....'
     ]);
-    const X=37+sway,Y=32+b-t;
-    line(ink,36,28+b,X+3,Y-2,X+5,Y,X+5,Y+2);line(gold,37,28+b,X+3,Y-3);
+    const palmX=g?.far?.[2]??36,palmY=g?.far?.[3]??28+b;
+    const X=palmX+1+sway,Y=palmY+4-t;
+    line(ink,palmX,palmY,X+3,Y-2,X+5,Y,X+5,Y+2);line(gold,palmX+1,palmY,X+3,Y-3);
     stamp(X,Y,{'#':ink,a:leather,b:metal,c:gold,d:glint,e:'#fffde1',f:'#ff8224'},[
       '..###..','.##.##.','.cbcc#.','##ddd##','#bcdcb#','#fdeef#','#deeed#','#feeed#','#bcddb#','.##c##.','..#b#..','...#...'
     ]);
@@ -89,10 +171,11 @@ const drawTraveler = (() => {
       poly(c[1],18,26,x,y-1,x,y+2,17,30);
       line(c[4],17,26,x,y-1);
       stamp(x-2,y-3,{'#':ink,a:boot,b:edge,c:gold},['.###.','#baa#','#baa#','#aaa#','#ccc#','.###.']);
-    }else stamp(16,26+b,{'#':ink,a:c[0],d:c[1],e:c[2],f:c[3],g:c[4],h:gold,i:f[2],j:leather,k:boot},[
+    }else if(!g)stamp(16,26+b,{'#':ink,a:c[0],d:c[1],e:c[2],f:c[3],g:c[4],h:gold,i:f[2],j:leather,k:boot},[
       '..#####..','.#fggfe#.','#dfffefd#','#dfefed##','#deeeda#.','#dddee#..','.#adeh#..','.#hahj#..','..#kkji#.','..#kjji#.','...####..'
     ]);
     // Silhouettes for alternate hairstyles.
+    head=!!g;
     if(style===1) {
       poly(ink,18,11+b,12,8+b,9,4+b,10,1+b,15,0+b,19,1+b,22,5+b,21,9+b);
       poly(h[1],17,10+b,12,7+b,10,4+b,12,2+b,16,1+b,19,3+b,20,7+b);
@@ -134,7 +217,27 @@ const drawTraveler = (() => {
       '........##oorrrrs##.....',
       '..........#######.......'
     ]);
-    if(blink) {
+    if(g && g.k>.45 && g.kind!=='help') {
+      const joy=g.kind==='cheer';
+      if(g.kind==='ohno') {
+        for(const x of [23,30]){
+          box(eye,x-1,16+b,3,4);
+          box('#fffbe1',x-1,16+b,2,1);
+          dot(glint,x+1,19+b);
+          line(eye,x-1,15+b,x+1,14+b);
+        }
+        box(eye,26,21+b,3,2);
+      }else if(g.kind==='withyou'){
+        line(eye,26,20+b,27,21+b,28,21+b,29,20+b);
+      }else{
+        for(const x of [23,30]){
+          box(f[2],x,17+b,2,3);
+          line(eye,x-1,18+b,x,joy?17+b:19+b,x+1,joy?17+b:19+b,x+2,18+b);
+        }
+        if(joy){box(eye,26,20+b,3,3);box('#ff8771',26,22+b,3)}
+        else line(eye,26,20+b,27,21+b,28,21+b,29,20+b);
+      }
+    }else if(blink) {
       box(f[2],23,17+b,2,3);box(f[2],30,17+b,2,3);
       box(eye,22,19+b,3);box(eye,30,19+b,2);
     }
@@ -159,6 +262,7 @@ const drawTraveler = (() => {
       line(h[4],22,6+b,25,4+b,28,5+b);line(h[3],30,8+b,33,9+b,33,11+b);
       line(gold,14,17+b,17,14+b,19,14+b);box(glint,16,15+b,2);
     }
+    head=false;
     // The collar sits in front of the chin.
     stamp(15,21+b,{'#':ink,a:s[0],b:s[1],d:s[2],e:s[3],g:gold,w:glint},[
       '.###..............',
@@ -170,17 +274,38 @@ const drawTraveler = (() => {
       '....##gg#######...',
       '......##..........'
     ]);
+    if(g)sleeve(g.near,g.kind==='help');
     const runs=[];
     for(let y=0;y<48;y++)for(let x=0;x<48;) {
       const color=a[y][x];let end=x+1;
       while(end<48&&a[y][end]===color)end++;
-      if(color)runs.push([color,x,y,end-x]);
+      if(color){
+        const offset=g?Math.round(g.lean*Math.max(0,(41-y)/35)):0;
+        runs.push([color,x+offset,y,end-x]);
+      }
       x=end;
     }
     return runs;
   }
   const cache=new Map();
-  return function drawTraveler(ctx,x,y,height,seconds,walk,facing,style,pose=null) {
+  // Use a bounded cache separate from idle/walking frames. One full
+  // reaction is 40 pixel poses, independent of screen refresh rate.
+  const gestures=new Map();
+  function reactionFrame(style,{kind,u}) {
+    if(!(u>0 && u<1))return null;
+    const tick=Math.round(u*40);
+    const key=style+':'+kind+':'+tick;
+    if(gestures.has(key))return gestures.get(key);
+    const g=gesture(kind,tick/40);
+    if(!g)return null;
+    const wind=Math.round(Math.sin(tick*.67));
+    const runs=frame(style,wind,g.breath,false,g.jump>3?1:0,0,0,g);
+    const result={runs,jump:g.jump,light:kind==='withyou'?g.far:null,strength:g.k};
+    if(gestures.size>=80)gestures.delete(gestures.keys().next().value);
+    gestures.set(key,result);
+    return result;
+  }
+  return function drawTraveler(ctx,x,y,height,seconds,walk,facing,style,pose=null,enlightened=false,reaction=null) {
     style=(style|0)&3;
     const time=seconds*(window.CelestialProfile.data.idle/6)+style*.38, inAir=walk>0 && walk<1;
     const wind=[0,1,1,0,-1,-1][Math.floor(time*6)%6]||0;
@@ -189,12 +314,28 @@ const drawTraveler = (() => {
     const step=inAir?Math.round(1.6*Math.sin(walk*Math.PI)):0;
     const brace=pose?.brace>.32?(pose.backward?-1:1):0;
     const sway=brace?2*brace:inAir?-1:Math.round(.72*Math.sin(time*2.7));
-    const key=[style,wind,breath,blink,step,sway,brace].join();
-    if(!cache.has(key))cache.set(key,frame(style,wind,breath,blink,step,sway,brace));
+    const action=reaction && !inAir && !pose && reactionFrame(style,reaction);
+    let runs=action?.runs;
+    if(!runs){
+      const key=[style,wind,breath,blink,step,sway,brace].join();
+      if(!cache.has(key))cache.set(key,frame(style,wind,breath,blink,step,sway,brace));
+      runs=cache.get(key);
+    }
     const scale=height/48;
     ctx.save();
     ctx.translate(x,y);
     ctx.scale(facing===-1?-1:1,1);
+    if(action?.jump)ctx.translate(0,-Math.round(action.jump*scale));
+    if(action?.light) {
+      const lx=(action.light[2]+4-24)*scale,ly=(action.light[3]+10-48)*scale,r=height*.34;
+      const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,r);
+      glow.addColorStop(0,'#fff5bc');glow.addColorStop(.4,'#ffd0559e');glow.addColorStop(1,'#ffa32200');
+      ctx.save();
+      ctx.globalAlpha*=action.strength;
+      ctx.fillStyle=glow;
+      ctx.fillRect(lx-r,ly-r,r*2,r*2);
+      ctx.restore();
+    }
     if(pose){
       // Pivot around the planted boot. Compress into the impact before rising.
       const tilt=Math.sin(pose.angle);
@@ -203,7 +344,25 @@ const drawTraveler = (() => {
       ctx.scale(1,1-(pose.hard?.21:.14)*pose.compression);
     }
     ctx.imageSmoothingEnabled=false;
-    for(const [color,i,j,n] of cache.get(key)) {
+    if(enlightened){
+      // Cast one golden rim from this exact pose, including the scarf and
+      // lantern. Drawing the usual colors over it leaves the face untouched.
+      const rim=Math.max(1,scale*.56);
+      ctx.save();
+      ctx.beginPath();
+      for(const [,i,j,n] of runs){
+        ctx.rect((i-24)*scale-rim,(j-48)*scale-rim,n*scale+2*rim,scale+2*rim);
+      }
+      ctx.fillStyle='#fff4ae';
+      ctx.shadowColor='#ffaa28';
+      ctx.shadowBlur=height*.108;
+      ctx.fill();
+      ctx.shadowColor='#ffe071';
+      ctx.shadowBlur=height*.038;
+      ctx.fill();
+      ctx.restore();
+    }
+    for(const [color,i,j,n] of runs) {
       const left=Math.round((i-24)*scale),top=Math.round((j-48)*scale);
       ctx.fillStyle=color;
       ctx.fillRect(left,top,Math.round((i+n-24)*scale)-left,Math.round((j-47)*scale)-top);

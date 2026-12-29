@@ -25,7 +25,11 @@ function lab() {
           ) +
           '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
         : '') +
-      '<h3>Jump to a situation</h3><p class="muted">Each preset uses Departure with the same players and all nine unique Guides. Your journey stays saved.</p><div class="controls">' +
+      '<h3>Jump to a situation</h3><p class="muted">Try the final roll of any journey. Your saved journey stays untouched.</p><div class="controls">' +
+      '<button onclick="preset(50)">Departure · final roll</button>' +
+      '<button onclick="preset(49)">Awakening · final roll</button>' +
+      '<button onclick="preset(48)">Transcendence · final roll</button></div>' +
+      '<h3>Other situations · Departure</h3><div class="controls">' +
       '<button onclick="preset(42)">Summit and Precipice · both thresholds</button>' +
       '<button onclick="preset(43)">Natural 6 · five steps toward Light</button>' +
       '<button onclick="preset(1)">Long Fall · five platforms</button>' +
@@ -117,8 +121,34 @@ function placeGuide() {
     log('Playtest · ' + gname(k) + ' accompanies ' + who() + '.');
   });
 }
+function practiceFinalRoll(journey, positions) {
+  const names = arr(journey === '9/9' ? 4 : s.p.length, j => s.p[j]?.name ?? 'Traveler ' + (j + 1));
+  fresh(names, journey);
+  // Keep the shuffled Paths. Only Departure leaves any Guides in Darkness.
+  const watchers = [...Object.values(s.slot), ...s.p.flatMap(p => p.h)];
+  s.slot = {};
+  for (let n = 1; n <= lightLimit(); n++) s.slot[n] = watchers.shift();
+  for (let n = -1; watchers.length; n--) s.slot[n] = watchers.shift();
+  for (const n of boardNums()) {
+    s.seen[n] = true;
+    if (n < 0) s.known[n] = true;
+  }
+  s.p.forEach((p, j) => {
+    p.x = positions[j];
+    p.h = [];
+  });
+  s.turn = 1 + (lightLimit() === 5 ? 11 : 21) * s.p.length;
+  s.revealed = [Sky.Radiance, Sky.Undertow, Sky.Communion, Sky.Eclipse, Sky.Providence];
+  s.sky = s.revealed.at(-1);
+  s.stats.draws = s.revealed.length;
+  begin();
+  roll([5, 2]);
+}
 function preset(i) {
   practiceAction(() => {
+    if (i === 48) return practiceFinalRoll('9/9', [9, 0, 5, -3]);
+    if (i === 49) return practiceFinalRoll('5/9', [9, 3, -2, 6]);
+    if (i === 50) return practiceFinalRoll('5/5', [5, -1, 3, 0]);
     fresh(s.p.map((p) => p.name));
     s.log = [];
     overrideSky(-1);

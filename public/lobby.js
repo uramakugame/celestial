@@ -5,6 +5,9 @@ let tutorialFromHome = false, sending = null, feedbackTimer;
 const skywardEdition = document.body.hasAttribute('data-standalone');
 const offlineFile = location.protocol === 'file:' || skywardEdition;
 const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-play');
+// Only a playtest can opt out of saving. Public room links always use the
+// normal journey labels, room status and remembered view.
+const journeyPreview = localPlayEnabled && location.search === '?preview=1';
 const mainTable = document.querySelector('main');
 const tabKey = skywardEdition ? 'celestial-skyward-tab' : 'celestial-tab';
 function readTab() {
@@ -19,6 +22,17 @@ function writeTab(value) {
 function controls(i) {
   return !online || online.seats[i] === online.you;
 }
+// Reactions are transient. Never enqueue them with decisions or replay
+// them when reconnecting. The sending tab immediately draws its own choice.
+function sendRoomReaction(i, kind) {
+  if (!session?.ready || !session.socket?.connected || !online?.match ||
+      online.match.game.phase === 'end' || !Number.isInteger(i) || !controls(i)) return false;
+  const time = performance.now();
+  if (time < session.nextReaction) return false;
+  session.nextReaction = time + 750;
+  session.socket.emit('reaction', i, kind);
+  return true;
+}
 function controllerName(i) {
   return online.players.find(p => p.id === online.seats[i]).name;
 }
@@ -26,9 +40,13 @@ function mayPlay() {
   return !online || (online.match && !online.match.prompt && controls(online.match.decision));
 }
 function tableNavigation() {
-  $('returnJourney').hidden = !lesson && (!practice || !!online);
+  const local = localGame();
+  $('returnJourney').hidden = !lesson && !(local && practice);
   $('returnJourney').textContent = lesson ? 'Exit tutorial' : 'Return to journey';
-  for (const id of ['playtest', 'setup', 'goHome', 'learnGame']) $(id).hidden = !!(online || lesson);
+  for (const id of ['playtest', 'setup', 'goHome', 'learnGame']) {
+    const control = $(id);
+    if (control) control.hidden = !local;
+  }
   $('roomButton').hidden = !online;
   if (online) $('roomButton').textContent = 'Room · ' + online.code;
 }
@@ -188,7 +206,10 @@ function signalAction({name, args}, request) {
   stage.setAttribute('aria-busy', 'true');
   const cast = castFor(name, args);
   request.cue = journeyAudio.input(name, args, cast);
-  if (cast !== null) stage.dataset.casting = cast;
+  if (cast !== null) {
+    stage.dataset.casting = cast;
+    window.CelestialReactions?.sync();
+  }
   const target = name === 'move' ? document.querySelector('.tile[data-x="' + args[0] + '"]')
     : ['reveal', 'quiet'].includes(name) ? document.querySelector('.spread').children[args[0]]
     : document.activeElement;
@@ -196,6 +217,7 @@ function signalAction({name, args}, request) {
   return () => {
     stage.removeAttribute('aria-busy');
     delete stage.dataset.casting;
+    if (cast !== null) window.CelestialReactions?.sync();
     target?.classList.remove('submitted');
   };
 }
@@ -416,6 +438,10 @@ function connectRoom(auth = null) {
   });
   socket.on('evicted', e => {
     if (client === session) clearRoom(e.error);
+  });
+  socket.on('reaction', (i, kind) => {
+    if (client === session && client.ready && online?.match && online.match.game.phase !== 'end' &&
+        !document.hidden && !controls(i)) window.CelestialReactions?.receive(i, kind);
   });
   socket.on('state', next => acceptUpdate(client, next));
 }

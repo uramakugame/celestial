@@ -57,6 +57,7 @@ class Element {
     if(mode==='beforebegin')for(const child of tmp.children)this.before(child);else this.append(...tmp.children);
   }
   matches(s) {
+    if(s===':popover-open')return false;
     const nth=s.match(/:nth-child\((\d+)\)/);if(nth && this.parentNode?.children.indexOf(this)!==Number(nth[1])-1)return false;
     if(s.includes(':enabled')&&this.disabled)return false;
     for(const m of s.matchAll(/\[data-([\w-]+)(?:="([^"]+)")?\]/g)) {
@@ -99,25 +100,45 @@ test('An offline lobby with a collapsed title never draws a skyline at zero scal
   assert.equal(skyline.firstChild.width,undefined);
   assert.doesNotMatch(read('world.css'),/^#foyer:has\(#offlineIntro|^#offlineIntro/m);
 });
-function boot(local=storage()){
+function boot(local=storage(),reduceMotion=false){
   const html=read('index.html').replace('<body>','<body data-local-play>');
   const search='',session=storage();
   const document=new Element('html');
   document.innerHTML=html.slice(html.indexOf('<body'),html.indexOf('<script'));
   const $=id=>document.querySelector('#'+id);
   document.getElementById=$;document.createElement=t=>new Element(t);document.body=document.querySelector('body');document.documentElement=document;
+  const resizeEvents=[],keyCapture=[];
   let queue=[],now=1000;
-  const context={structuredClone,document,console,performance:{now:()=>now},ResizeObserver:class{observe(){}},matchMedia:()=>({matches:false}),
+  const context={structuredClone,document,console,performance:{now:()=>now},ResizeObserver:class{observe(){}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
     localStorage:local,sessionStorage:session,location:{search,protocol:'https:',href:'https://example.test/'},URL,
-    requestAnimationFrame:f=>queue.push(f),setTimeout(){},clearTimeout(){},addEventListener(){},innerWidth:1450,innerHeight:890,devicePixelRatio:1};
+    requestAnimationFrame:f=>queue.push(f),setTimeout(){},clearTimeout(){},innerWidth:1450,innerHeight:890,devicePixelRatio:1,
+    addEventListener(name,fn,opt){
+      if(name==='resize')resizeEvents.push(fn);
+      if(name==='keydown'&&(opt===true||opt?.capture))keyCapture.push(fn);
+    }};
   context.Option=class extends Element{
     constructor(label,id){super('option');this.textContent=label;this.value=id}
   };
   context.window=context;vm.createContext(context);
-  function flush(){const list=queue;queue=[];now+=650;for(const fn of list)fn(now)}
+  function flush(ms=650){const list=queue;queue=[];now+=ms;for(const fn of list)fn(now)}
   const run=source=>vm.runInContext(source,context);Element.trigger=run;
   for(const m of html.matchAll(/<script src="([\w.-]+)"><\/script>/g))run(read(m[1]));
-  return {context,document,$,run,flush};
+  function resize(w,h){
+    context.innerWidth=w;context.innerHeight=h;
+    for(const fn of resizeEvents)fn();
+    flush();
+  }
+  function press(key,extra={}){
+    const modal=$('modal');
+    const e={key,target:modal.open?modal:document.body,preventDefault(){this.defaultPrevented=true},
+      stopPropagation(){this.stopped=true},...extra};
+    for(const fn of keyCapture)fn(e);
+    if(!e.stopped)document.capture.keydown?.(e);
+    if(!e.stopped&&modal.open)modal.onkeydown?.(e);
+    if(!e.stopped)document.handlers.keydown?.(e);
+    return !!e.defaultPrevented;
+  }
+  return {context,document,$,run,flush,resize,press};
 }
 function choose(client,which) {
   const pick=client.document.querySelector('.viewPicker [data-view="'+which+'"]');
@@ -196,6 +217,10 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   assert.ok(b.document.body.classList.contains('is-world'));
   assert.ok(!a.document.body.classList.contains('is-world'));
   assert.equal(b.run('mayPlay()'),false);
+  b.$('hud-menu').click();
+  b.document.querySelector('.wayChoices [data-way="0"]').click();
+  assert.ok(b.$('leaveRoom'),'Room opens from the first menu slot');
+  b.run('closeDialog()');
   assert.equal(b.run('Object.keys(s.map).length'),0);
   assert.equal(b.run('CelestialScene.snapshot([]).nodes.filter(p=>p.watcher==="?").length'),5);
   async function act(name,...args){
@@ -217,4 +242,341 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   await update(a,host);await update(b,guest);
   assert.equal(a.run('JSON.stringify(s)'),b.run('JSON.stringify(s)'));
   assert.equal(b.run('s.p[1].h.length'),2);
+});
+
+test('Travelers dock without losing desktop layout or position when a screen gets smaller',()=>{
+  const client=boot();
+  const {context,$,run,resize,flush}=client;
+  run('playLocal();setup()');
+  choose(client,'skyward');
+  run('closeDialog()');
+  run('preset(45)');flush();
+  const before=run('JSON.stringify(s)'),panel=$('company'),toggle=$('partyLayout'),grip=$('moveParty');
+  const pref=()=>context.sessionStorage.getItem('skyward-party-layout');
+  const position=()=>context.sessionStorage.getItem('skyward-party-position');
+  toggle.click();
+  grip.handlers.keydown({key:'ArrowLeft',preventDefault(){}});
+  const saved=position();
+  assert.ok(saved);
+  function check(w,h,layout,next,drag){
+    resize(w,h);
+    assert.equal(panel.dataset.layout,layout);
+    assert.equal(toggle.hidden,!next);
+    if(next)assert.ok(toggle.title.endsWith('Switch to '+next));
+    assert.equal(grip.disabled,!drag);
+    assert.equal(panel.classList.contains('floating'),drag);
+    assert.equal(pref(),'row');
+    assert.equal(position(),saved);
+    assert.equal(run('JSON.stringify(s)'),before);
+  }
+  const pointer={isPrimary:true,button:0,pointerId:1,clientX:400,clientY:310};
+  grip.setPointerCapture=()=>{};
+  grip.handlers.pointerdown(pointer);
+  grip.handlers.pointermove({...pointer,clientX:485});
+  assert.ok(panel.classList.contains('dragging'));
+  check(667,375,'stack',null,false);
+  assert.ok(!panel.classList.contains('dragging'));
+  grip.handlers.pointerdown(pointer);
+  grip.handlers.pointermove({...pointer,clientX:460});
+  grip.handlers.pointerup(pointer);
+  assert.ok(!panel.classList.contains('dragging'));
+  grip.handlers.keydown({key:'Home',preventDefault(){}});
+  grip.handlers.dblclick();
+  check(740,360,'stack','grid',false);
+  check(844,390,'row','grid',false);
+  check(568,320,'stack',null,false);
+  check(390,844,'row',null,false);
+  check(480,320,'row',null,false);
+  check(768,600,'stack',null,false);
+  check(940,600,'row','grid',false);
+  check(1024,768,'row','grid',false);
+  check(1159,900,'row','grid',false);
+  check(1440,679,'row','grid',false);
+  check(1160,680,'row','grid',true);
+  check(1440,900,'row','grid',true);
+  toggle.click();
+  resize(390,844);assert.equal(panel.dataset.layout,'row');
+  resize(1440,900);assert.equal(panel.dataset.layout,'grid');
+});
+
+
+test('Journey menu keeps the introduction short and shows camera shortcuts without commands',()=>{
+  const client=boot(),{run,$,document}=client;
+  run('playLocal();const show=pop;let page;pop=(title,html)=>{page={title,html};show(title,html)}');
+  for(const view of ['table','skyward']){
+    run('setup()');choose(client,view);
+    run('closeDialog();rules()');
+    const content=run('page.html');
+    assert.match(content,view==='skyward'?/highlighted island/:/highlighted Path/);
+    assert.match(content,/For any other pair, reveal a Celestial[.]<\/p>/);
+    assert.doesNotMatch(content,/Communion|Reversal|Harmony|Duality|<details/);
+    run('closeDialog()');
+  }
+  $('hud-menu').click();
+  const choices=Array.from(run('page.html').matchAll(/data-way="(\d+)">([^<]+)/g),m=>m[2]);
+  assert.ok(choices.includes('How to play'));
+  assert.ok(!choices.includes('Resume')&&!choices.includes('Journey log'));
+  const camera=choices.indexOf('Camera controls');
+  document.querySelector('[data-way="'+camera+'"]').click();
+  const sheet=run('page.html');
+  assert.match(sheet,/<kbd>M<\/kbd>/);assert.match(sheet,/<kbd>V<\/kbd>/);
+  assert.doesNotMatch(sheet,/<button/);
+});
+
+test('Number keys switch travelers inside the Guide book, and G toggles only that book',()=>{
+  const client=boot(),{run,document,$,flush,press}=client;
+  run('playLocal();setup()');choose(client,'skyward');
+  run('closeDialog();preset(45)');flush();
+  const modal=$('modal'),before=run('JSON.stringify(s)');
+  const traveler=() => +[...modal.querySelectorAll('[data-person]')].find(b=>b['aria-pressed']==='true').dataset.person;
+  assert.ok(press('g'));assert.equal(traveler(),run('s.a'));
+  for(const n of [2,4,1,3]){assert.ok(press(String(n)));assert.equal(traveler(),n-1)}
+  assert.ok(!press('g',{repeat:true}));assert.ok(!press('2',{metaKey:true}));
+  assert.equal(traveler(),2);assert.ok(modal.open);
+  assert.ok(press('G'));assert.ok(!modal.open);
+  assert.ok(press('4'));assert.equal(traveler(),3);
+  assert.ok(press('g'));assert.ok(!modal.open);
+  $('pinGuide').click();modal.querySelector('[data-way="2"]').click();
+  assert.ok(press('g'));assert.equal(traveler(),1);
+  assert.ok(press('g'));assert.ok(!modal.open);
+  $('routeTag').click();
+  assert.ok(!press('1'));assert.ok(!press('g'));assert.ok(modal.open&&modal.querySelector('.atlasSteps'));
+  assert.equal(run('JSON.stringify(s)'),before);
+});
+
+test('Reactions pair six gestures with speech and borrow traveler keys only while open in both views',()=>{
+  const {run,$,flush,press}=boot();
+  run('playLocal();preset(45)');flush();
+  const menu=$('reactionMenu'),layer=$('reactionLayer');
+  const snapshot=()=>run('JSON.stringify([s,historyStack])');
+  const before=snapshot();
+  const choices={thanks:'Thank you!',cheer:'Well played!',ohno:'Oh no!',phew:'That was close!',help:'A little help?',withyou:'I’m with you.'};
+  for(const sky of [false,true]){
+    if(sky){run('CelestialWorld.setView(true)');flush()}
+    const button=$(sky?'hud-react':'tableReact');
+    button.click();
+    assert.equal(menu.hidden,false);
+    assert.deepEqual(menu.querySelectorAll('[data-react]').map(b=>b.dataset.react),Object.keys(choices));
+    for(const n of [4,2,3,1]){
+      const b=menu.querySelector('[data-speaker="'+(n-1)+'"]');
+      assert.equal(b['aria-keyshortcuts'],String(n));
+      assert.equal(b.querySelector('kbd'),null);
+      assert.ok(press(String(n)));
+      assert.equal(b['aria-pressed'],'true');
+      assert.equal($('reactionWho').textContent,run('who('+(n-1)+')'));
+      assert.ok(!menu.hidden&&!$('modal').open);
+    }
+    const highlighted=()=>menu.querySelector('.selectedReaction')?.dataset.react;
+    assert.equal(highlighted(),'thanks');
+    for(const [key,kind] of [['s','phew'],['d','help'],['w','cheer'],['a','thanks'],['ArrowLeft','ohno'],['ArrowDown','withyou']]){
+      assert.ok(press(key));
+      assert.equal(highlighted(),kind);
+      assert.equal(menu.querySelectorAll('.selectedReaction').length,1);
+    }
+    press('4');
+    assert.ok(press('f',{repeat:true}));assert.ok(!menu.hidden);
+    assert.ok(press('f'));flush(200);assert.ok(menu.hidden);
+    assert.equal(layer.firstChild['aria-label'],run('who(3)')+' says '+choices.withyou);
+    flush(2700);assert.equal(layer.children.length,0);
+    assert.ok(press('r'));assert.ok(press('Escape'));assert.ok(menu.hidden);
+    for(const [kind,text] of Object.entries(choices)){
+      assert.ok(press('r'));assert.ok(!menu.hidden);
+      assert.ok(press('3'));
+      menu.querySelector('[data-react="'+kind+'"]').click();
+      flush(300);
+      assert.ok(menu.hidden);
+      assert.equal(layer.children.length,1);
+      assert.equal(layer.firstChild['aria-label'],run('who(2)')+' says '+text);
+      assert.equal(run('CelestialReactions.pose(2).kind'),kind);
+      flush(2700);
+      assert.equal(layer.children.length,0);
+      assert.equal(run('CelestialReactions.pose(2)'),null);
+      assert.equal(snapshot(),before);
+    }
+  }
+  press('3');assert.ok($('modal').classList.contains('guideBook'));
+});
+
+test('A guest can react off-turn only as their own travelers, using the full board numbers',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Ada'});
+  const guest=await rooms.request('join',{name:'Kai',code:host.code});
+  const auth=({code,token})=>({code,token});
+  await rooms.request('start',auth(host));
+  const {run,$,flush,context,press}=boot();
+  context.received=await rooms.request('state',auth(guest));
+  const sent=[];
+  context.socket={connected:true,emit:(...args)=>sent.push(args)};
+  run('session={outbox:[],ready:true,socket};receiveRoom(received,true)');flush();
+  assert.equal(run('mayPlay()'),false);
+  const before=run('JSON.stringify(online)');
+  press('r');
+  const menu=$('reactionMenu');
+  assert.deepEqual(menu.querySelectorAll('[data-speaker]').map(b=>b['aria-keyshortcuts']),['2','4']);
+  press('4');press('1');press('3');
+  assert.equal($('reactionWho').textContent,run('who(3)'));
+  menu.querySelector('[data-react="withyou"]').click();
+  assert.deepEqual(sent,[['reaction',3,'withyou']]);
+  assert.equal(run('JSON.stringify(online)'),before);
+});
+
+function reactionGate({run,$,press},blocked){
+  const button=$(run('CelestialWorld.isSkyward()')?'hud-react':'tableReact');
+  const menu=$('reactionMenu');
+  assert.equal(button.disabled,blocked);
+  assert.ok(menu.hidden);
+  if(blocked)run('CelestialReactions.receive(1,"help")');
+  assert.equal($('reactionLayer').children.length,0);
+  assert.equal(run('CelestialReactions.pose(1)'),null);
+  button.click();assert.equal(menu.hidden,blocked);
+  if(!blocked)press('Escape');
+  press('r');assert.equal(menu.hidden,blocked);
+  if(!blocked)press('Escape');
+}
+test('A Skyward trip dismisses reactions and drops incoming gestures through the landing and recovery',()=>{
+  const client=boot(),{run,$,press,flush}=client;
+  run('playLocal();preset(47);CelestialWorld.setView(true)');flush();
+  run('CelestialReactions.receive(1,"cheer")');
+  assert.ok(run('CelestialReactions.pose(1)'));
+  press('r');assert.ok(!$('reactionMenu').hidden);
+  run('play("move",-5)');
+  reactionGate(client,true);
+  const deadline=run('CelestialScene.hopMotion([0,0,0],0,-5,0,s.landingFall).end');
+  flush(deadline-1);reactionGate(client,true);
+  flush(700);flush(16);reactionGate(client,false);
+});
+test('Skyward suppresses reactions for both star flights, Shepherd and Architect, skipping reduced motion',()=>{
+  for(const reduced of [false,true]){
+    const client=boot(storage(),reduced),{run,flush}=client;
+    run('playLocal();CelestialWorld.setView(true)');flush();
+    const reveal='play("reveal",s.spread.findIndex(k=>!s.revealed.includes(k)))';
+    for(const [preset,action,duration] of [
+      [null,reveal,3120],[6,reveal,2200],
+      [46,'play("requestGuide",1,Guide.Weaver)',run('CelestialProfile.data.giftTime')+900],
+      [5,'play("swap",-2,-1)',1050]
+    ]){
+      if(preset!=null){run('preset('+preset+')');flush(3000);flush(16)}
+      assert.equal(run('CelestialWorld.scriptedAnimation()'),false);
+      run(action);
+      reactionGate(client,!reduced);
+      flush(duration-1);reactionGate(client,!reduced);
+      flush(1);flush(16);reactionGate(client,false);
+    }
+  }
+});
+
+test('Skyward holds Guide choices through five hops and recovery without queuing early actions',()=>{
+  const {run,flush,document,$}=boot();
+  run('playLocal();CelestialWorld.setView(true)');
+  const stage=document.querySelector('.stage');
+  for(const preset of [1,47]){
+    run('preset('+preset+')');flush();
+    run('play("move",-5)');
+    const landing=run('JSON.stringify(s)');
+    assert.equal(run('s.phase'),'discover');
+    assert.equal(stage.style.visibility,'hidden');
+    assert.ok($('companions').inert);
+    const deadline=run('CelestialScene.hopMotion([0,0,0],0,-5,0,s.landingFall).end');
+    flush(480);
+    document.querySelector('.stage .controls button').click();
+    $('openGuides').click();
+    assert.equal($('modal').open,false);
+    assert.equal(run('JSON.stringify(s)'),landing);
+    flush(deadline-481);
+    run('play("discover",s.a)');
+    assert.equal(run('JSON.stringify(s)'),landing);
+    assert.equal(run('travelPending()'),true);
+    flush(1);
+    assert.equal(run('travelPending()'),false);
+    assert.equal(stage.style.visibility,'');
+    assert.equal($('companions').inert,false);
+    assert.equal(run('JSON.stringify(s)'),landing);
+    document.querySelector('.stage .controls button').click();
+    assert.ok(run('s.phase==="done" && hand().includes(Guide.Alchemist)'));
+  }
+});
+
+test('Skyward keeps offers available before travel and cancels its wait on Undo or a view change',()=>{
+  const client=boot(),{run,flush,document}=client;
+  run('playLocal();CelestialWorld.setView(true);preset(43)');flush();
+  run('play("move",3)');
+  assert.ok(run('s.phase==="offer" && !travelPending()'));
+  run('play("offer",s.a,hand()[0])');
+  assert.ok(run('s.phase==="done" && travelPending()'));
+  const turn=run('s.turn');
+  run('play("nextTurn")');
+  assert.equal(run('s.turn'),turn);
+  run('undo()');
+  assert.ok(run('s.phase==="offer" && !travelPending()'));
+  flush(700);flush(16);reactionGate(client,false);
+  const trip=run('CelestialScene.hopMotion([0,0,0],here(),3,0)');
+  run('play("offer",s.a,hand()[0])');flush(trip.end);
+  assert.equal(run('travelPending()'),false);
+  // The traveler can act again while their offered Guide is still in flight.
+  flush(run('CelestialProfile.data.giftTime')-trip.pause-1);
+  reactionGate(client,true);
+  flush(1);flush(16);reactionGate(client,false);
+  run('preset(1);play("move",-5)');
+  assert.ok(run('travelPending()'));
+  run('CelestialWorld.setView(false)');
+  assert.equal(run('travelPending()'),false);
+  assert.equal(document.querySelector('.stage').style.visibility,'');
+});
+test('Beacon arrivals delay only this decision and reduced motion permits immediate input',()=>{
+  for(const reduced of [false,true]){
+    const {run,flush}=boot(storage(),reduced);
+    run('playLocal();CelestialWorld.setView(true);preset(45)');flush();
+    run('play("beacon",2)');
+    assert.ok(run('s.beaconUsed && s.p[2].x===here()'));
+    assert.equal(run('travelPending()'),!reduced);
+    if(!reduced){
+      flush(300);run('play("move",0)');
+      assert.equal(run('here()'),-1);
+      flush(350);
+    }
+    run('play("move",0)');
+    assert.equal(run('here()'),0);
+    assert.equal(run('travelPending()'),!reduced);
+    flush(650);
+    assert.equal(run('travelPending()'),false);
+  }
+});
+test('Table waits for the actual token flight, ignores stale completion and skips reduced motion',()=>{
+  const client=boot(),{run,document,context}=client;
+  run('playLocal()');
+  let trip;
+  const token=Element.prototype;
+  token.cloneNode=()=>new Element('span');
+  token.animate=function(){
+    if(this.classList.contains('flight'))return trip={currentTime:0};
+    return {};
+  };
+  try{
+    run('preset(1);CelestialReactions.receive(1,"cheer")');
+    client.press('r');
+    run('play("move",-5)');
+    const first=trip;
+    assert.ok(run('travelPending()'));
+    reactionGate(client,true);
+    run('undo()');reactionGate(client,false);
+    run('play("move",-5)');
+    assert.notEqual(first,trip);
+    first.onfinish();
+    reactionGate(client,true);
+    run('play("discover",s.a)');
+    assert.ok(run('travelPending() && s.phase==="discover"'));
+    trip.onfinish();
+    assert.ok(run('!travelPending()'));
+    reactionGate(client,false);
+    document.querySelector('.stage .controls button').click();
+    assert.ok(run('s.phase==="done"'));
+    context.matchMedia=()=>({matches:true});
+    run('preset(1);play("move",-5)');
+    assert.ok(run('s.phase==="discover" && !travelPending()'));
+    reactionGate(client,false);
+  }finally{
+    delete token.cloneNode;
+    delete token.animate;
+  }
 });

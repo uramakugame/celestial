@@ -91,6 +91,58 @@ test('Removal revokes the subscription and presence updates omit unchanged game 
   assert.equal((await guest.send('state', auth(b))).status, 401);
 });
 
+test('Reactions are off-turn, scoped to a player’s current seats and invisible to state and logs',
+    { timeout: 10000 }, async t => {
+  let clock = 0;
+  const connect = await table(t, { now: () => clock });
+  const host = await connect(), guest = await connect('polling'), other = await connect();
+  const a = await host.send('create', {name: 'Ana'});
+  const hostSaw = [], guestSaw = [], otherSaw = [];
+  for (const [client, seen] of [[host, hostSaw], [guest, guestSaw], [other, otherSaw]])
+    client.socket.on('reaction', (...args) => seen.push(args));
+  await other.send('create', {name: 'Ana'});
+  await other.send('start');
+  const b = await guest.send('join', {code: a.code, name: 'Bea'});
+  guest.socket.emit('reaction', 1, 'ohno'); // Still in the lobby.
+  await guest.send('state');
+  await host.send('start');
+  const before = await host.send('state');
+  const events = [];
+  host.socket.on('state', data => events.push(data));
+  assert.equal(before.match.decision, 0);
+  const send = (i, kind) => guest.socket.emit('reaction', i, kind);
+  send(0, 'thanks'); // Host seat.
+  send('1', 'thanks');
+  send(1, 'arbitrary text');
+  send(1, {kind:'cheer'});
+  send(3, 'help');
+  send(1, 'ohno'); // Another seat shares the same cooldown.
+  await guest.send('state');
+  const twin = await connect();
+  await twin.send('state', auth(b));
+  twin.socket.emit('reaction', 1, 'cheer');
+  await twin.send('state');
+  assert.deepEqual(await host.send('state'), before);
+  assert.deepEqual(hostSaw, [[3, 'help']]);
+  clock += 750;
+  send(1, 'withyou');
+  await guest.send('state');
+  host.socket.emit('reaction', 2, 'phew');
+  assert.deepEqual(await host.send('state'), before);
+  await guest.send('state');
+  await other.send('state');
+  assert.deepEqual(hostSaw, [[3, 'help'], [1, 'withyou']]);
+  assert.deepEqual(guestSaw, [[2, 'phew']]);
+  assert.deepEqual(otherSaw, []);
+  assert.deepEqual(events, []);
+  await guest.send('leave');
+  clock += 750;
+  send(1, 'cheer');
+  assert.equal((await guest.send('state', auth(b))).status, 401);
+  await host.send('state');
+  assert.equal(hostSaw.length, 2);
+});
+
 test('Log updates preserve duplicates and the 200-entry limit, with a full fallback if history differs', () => {
   const view = (version, log) => ({ version, revision: version, match: {game: { log }} });
   const before = Array.from({length: 200}, (_, i) => [200 - i, 'Action']);

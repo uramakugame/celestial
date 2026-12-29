@@ -34,7 +34,7 @@ function expected(key){
 
 // Load the real controls and handlers. Only the browser and Web Audio are
 // simulated. A stopped source can still deliver its ended event later.
-function soundPanel(saved=new Map()){
+function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:async()=>file})){
   const elements={},voices=[],themes=[];
   for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)){
     elements[id]={
@@ -76,7 +76,7 @@ function soundPanel(saved=new Map()){
   }
   const api=script.runInNewContext({
     document,window:{AudioContext,addEventListener:noop},Option,performance:{now:()=>0},
-    fetch:async file=>({ok:true,arrayBuffer:async()=>file}),
+    fetch,
     localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
   });
   const close=()=>elements.soundPanel.beforetoggle({newState:'closed'});
@@ -227,4 +227,57 @@ test('Closing before decode, muting and setting Effects to zero silence previews
   assert.equal(ui.effectPlay.disabled,true);
   ui.effectNext.onclick();await settle();
   assert.equal(voices.length,1);
+});
+
+
+test('A failed effects download retries on the next action without replaying missed cues',async()=>{
+  let attempts=0;
+  const {api,ui,voices}=soundPanel(undefined,async file=>{
+    if(file==='effects.mp3' && ++attempts===1)return {ok:false};
+    return {ok:true,arrayBuffer:async()=>file};
+  });
+  api.setJourney('light');
+  await Promise.all([api.play(['roll']),api.play(['move'])]);
+  assert.equal(attempts,1);
+  assert.equal(voices.length,0);
+  assert.equal(ui.soundNotice.hidden,false);
+  await api.play(['give']);
+  assert.deepEqual(voices.map(v=>v.slice),expected('give'));
+  assert.equal(ui.soundNotice.hidden,true);
+  assert.equal(ui.soundNotice.textContent,'');
+  await api.play(['roll']);
+  assert.equal(attempts,2);
+});
+
+test('Failed previews restore music and wait for a fresh choice before retrying',async()=>{
+  let attempts=0;
+  const {api,ui,voices,themes}=soundPanel(undefined,async file=>{
+    if(file==='effects.mp3' && ++attempts<=2)throw Error('offline');
+    return {ok:true,arrayBuffer:async()=>file};
+  });
+  api.setJourney('light');await settle();
+  assert.equal(attempts,1);
+  await ui.effectPlay.onclick();await settle();
+  assert.equal(attempts,2);
+  assert.equal(ui.soundNotice.hidden,false);
+  assert.equal(voices.length,0);
+  assert.ok(themes.at(-1).output.output.gain.value>0);
+  assert.equal(ui.effectPlay.textContent,'Play');
+  await ui.effectNext.onclick();
+  assert.equal(attempts,3);
+  assert.equal(ui.soundNotice.hidden,true);
+  assert.deepEqual(voices.map(v=>v.slice),expected('reroll'));
+});
+
+test('Recovering effects leaves an unrelated music error visible',async()=>{
+  let attempts=0;
+  const {api,ui,voices}=soundPanel(undefined,async file=>{
+    if(file!=='effects.mp3'||++attempts===1)throw Error('offline');
+    return {ok:true,arrayBuffer:async()=>file};
+  });
+  await api.play(['roll']);
+  await api.play(['take']);
+  assert.deepEqual(voices.map(v=>v.slice),expected('take'));
+  assert.equal(ui.soundNotice.hidden,false);
+  assert.match(ui.soundNotice.textContent,/unavailable/);
 });

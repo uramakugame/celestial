@@ -112,24 +112,33 @@ const journeyAudio = (() => {
   const silentHint = channel => prefs.muted ? 'Unmute to listen'
     : 'Raise ' + (prefs.master ? channel : 'Master') + ' to listen';
   const theme = () => preview?.name ?? score ?? 'journey';
-  function unavailable() {
+  const unavailable = new Set();
+  function audioStatus(name, failed) {
+    if (failed) unavailable.add(name);
+    else if (!unavailable.delete(name)) return;
     const notice = byId('soundNotice');
-    notice.textContent = 'Some audio is unavailable. Play can continue.';
-    notice.hidden = false;
+    notice.hidden = !unavailable.size;
+    notice.textContent = notice.hidden ? '' : 'Some audio is unavailable. Play can continue.';
   }
   async function decode(name) {
-    try {
-      const embedded = byId('embedded-' + name);
-      const response = await fetch(embedded ? 'data:audio/mpeg;base64,' + embedded.textContent : name + '.mp3');
-      if (!response.ok) throw Error('Audio unavailable');
-      return await context.decodeAudioData(await response.arrayBuffer());
-    } catch {
-      unavailable();
-      return null;
-    }
+    const embedded = byId('embedded-' + name);
+    const response = await fetch(embedded ? 'data:audio/mpeg;base64,' + embedded.textContent : name + '.mp3');
+    if (!response.ok) throw Error('Audio unavailable');
+    return context.decodeAudioData(await response.arrayBuffer());
   }
   function buffer(name) {
-    const next = buffers.get(name) ?? decode(name);
+    let next = buffers.get(name);
+    if (!next) {
+      next = decode(name).then(track => {
+        audioStatus(name, false);
+        return track;
+      }, () => {
+        // Drop the missed cues. The next action or preview can try again.
+        if (name === 'effects') buffers.delete(name);
+        audioStatus(name, true);
+        return null;
+      });
+    }
     // A full-length decoded cue is much larger than its MP3. Keep the two
     // most recent themes for quick returns, plus the short effects.
     buffers.delete(name);
@@ -157,7 +166,8 @@ const journeyAudio = (() => {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
     fade(musicGain, audition ? 0 : level('music') * (score || preview ? 1 : .6), audition ? .008 : transition);
-    if (score) prepareEffects();
+    // Ending a failed audition restores the mix without immediately retrying.
+    if (score && !unavailable.has('effects')) prepareEffects();
     const name = theme();
     const request = preview;
     const current = () => level('music') && !request?.paused && request === preview &&
@@ -313,7 +323,7 @@ const journeyAudio = (() => {
   // Try autoplay on arrival. If the browser requires a gesture, resume
   // the same context from that gesture without scheduling a second loop.
   function audioError(error) {
-    if (error.name !== 'NotAllowedError') unavailable();
+    if (error.name !== 'NotAllowedError') audioStatus('context', true);
   }
   function unlock() {
     if (document.hidden) return;
@@ -400,6 +410,7 @@ const journeyAudio = (() => {
     voices.clear();
   }
   function showEffect() {
+    if (!effectPicker) return;
     const i = effectPicker.selectedIndex;
     const silent = !level('effects');
     byId('effectCount').textContent = (i + 1) + ' / ' + samples.length;
@@ -438,12 +449,14 @@ const journeyAudio = (() => {
     showEffect();
     mix(.08);
   }
-  for (const [key, title] of samples) effectPicker.append(new Option(title, key));
-  effectPicker.selectedIndex = 0;
-  effectPicker.onchange = effectPlay.onclick = () => listen(effectPicker.selectedIndex);
-  effectPrevious.onclick = () => listen((effectPicker.selectedIndex + samples.length - 1) % samples.length);
-  effectNext.onclick = () => listen((effectPicker.selectedIndex + 1) % samples.length);
-  effectStop.onclick = endAudition;
+  if (effectPicker) {
+    for (const [key, title] of samples) effectPicker.append(new Option(title, key));
+    effectPicker.selectedIndex = 0;
+    effectPicker.onchange = effectPlay.onclick = () => listen(effectPicker.selectedIndex);
+    effectPrevious.onclick = () => listen((effectPicker.selectedIndex + samples.length - 1) % samples.length);
+    effectNext.onclick = () => listen((effectPicker.selectedIndex + 1) % samples.length);
+    effectStop.onclick = endAudition;
+  }
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', unlock, true);
   document.addEventListener('keydown', e => {
@@ -454,7 +467,7 @@ const journeyAudio = (() => {
       if (!context) return;
       endAudition();
       stopVoices();
-      context.suspend().catch(unavailable);
+      context.suspend().catch(() => audioStatus('context', true));
     } else if (context || level('music')) unlock();
   });
 

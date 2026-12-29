@@ -300,75 +300,17 @@ function showCards(index, focus = true) {
 }
 function rules() {
   const skyward = window.CelestialWorld?.isSkyward?.() ?? false;
-  const boardHelp = skyward ? `
-<p>Choose a star above the islands to awaken a Celestial. Select a revealed symbol to read its effect. A burning star is active and a faded one is blocked.</p>
-<p>Select a traveler’s row or press 1 through 4 to open their Guide book. Switch travelers with the portraits, A and D, or the left and right arrow keys. Select a highlighted Guide card to use its ability. The camera stays with the traveler you last viewed. Select the pin to choose which hand G opens.</p>
-<p>Use the layout button beside Travelers to switch between one row, a grid and a stack. On desktop, drag the heading to move the panel. Double-click the heading to reset its position.</p>
-<p>Each light above a traveler is one Guide they carry. Lost travelers have none, Guided travelers have one and Attuned travelers have two. A jewel over a Path marks a waiting Guide. Violet jewels watch Dark Paths and gold jewels watch Light Paths. Select the jewel or its name to inspect the Path without moving.</p>
-<p>Click the journey name at the upper left to open the Path atlas. W or A moves back, and S or D moves forward. The arrow keys work too. Press Enter to open the selected Path. Use the same keys or the buttons below the card to browse. Select Path atlas to return to the list. If you came from a Guide book, the button at the bottom takes you back to that traveler.</p>
-<p>Available actions appear above the main turn button. The camera widens to show your options. Select a highlighted island or its ring to move. A numbered label like Light I moves you directly to an undiscovered Path. To preview a known Path, select its name below the island or press I while the destination has keyboard focus. The preview shows how far you’ll travel and any required offering. Choose the move button to proceed or close the preview to keep deciding.</p>
-<p>Press M to see the whole journey. Origin, the Summit and the Precipice start face up. Faint circles mark undiscovered Paths. Landing reveals a Path and any Guide waiting there. Leaping over one leaves it face down.</p>
-<p>Drag to turn and scroll to zoom. Right-drag, Shift-drag or use WASD to pan. Select the moon or sun to view a threshold. Double-click the board or press F to focus the active traveler. V opens cinematic view. J opens the journal and Escape opens the menu.</p>` : `
-<p>Choose a face-down Celestial above the Paths to begin. Select a revealed card to read its effect.</p>
-<p>Each numbered token marks a traveler. Check their Guides beside their name. Select a highlighted Guide or die to use an ability.</p>
-<p>Choose a highlighted Path card to move. The arrow shows the distance and a star marks a move that uses the Wanderer. Select the <b>i</b> on a revealed destination to inspect it. You can also use the left and right arrow keys to browse destinations and Enter to move.</p>`;
-  pop(
-    'How to play',
-    `
-<p>Leave a Guide at every Light Path, offer the last one at the Summit and win the Enlightenment Roll. One to four people lead four travelers in token order. Any one traveler can win or lose for the entire group.</p>
-<details open><summary>Reading the board</summary>${boardHelp}</details>
-<details open><summary>On your turn</summary>
-<p>Roll both dice. Tap a glowing die to see which Guide, Path or Celestial can change it. Choose an effect to use it. You may pick up, leave or swap Guides while deciding the roll. The result updates as your hand changes. Select a highlighted Path to move. Finish your landing choices, then choose End turn.</p>
-<p><b>Matching faces</b> · Stay where you are. Double ones turn all Celestials face down in place. For any other pair, reveal a Celestial. Communion lets you quiet one instead. Matching faces come before bonuses for everyone, even at a threshold.</p>
-<p><b>Different faces</b> · Count the Guides in your hand. Lost (none) adds 1 to Dark. Guided (one) gives no bonus. Attuned (two) adds 1 to Light. Higher wins unless Reversal is active.</p>
-<p><b>Balance</b> · Different die faces with equal totals usually mean you stay in place. Mercy’s Well and Harmony each give a Light win. The Fault Line gives a Dark win.</p>
-<p><b>Card effects</b> · Apply compatible effects together. When effects conflict, active Paths take precedence over Celestials.</p>
-<p><b>Light wins</b> · Choose one step in either direction. If the Light die shows 6, you may add a step either way. Movement bonuses stack. A voluntary descent can stop on an empty Dark space.</p>
-<p><b>Fall</b> · A Dark win forces one step toward Dark. You can still use eligible abilities. Select the highlighted destination to commit, even when there’s only one.</p>
-<p><b>Hard Fall</b> · If Dark wins outright with a 6 showing on the Dark die, fall two steps. Use the final faces after all rerolls and flips. A 5 with a bonus, double sixes and threshold tests don’t qualify. After either fall, you may manage Guides and use available abilities before ending your turn.</p></details>
-<details><summary>Starting the journey</summary>
-<p>In Departure and Awakening, each traveler starts with one Guide. In Transcendence, everyone starts Lost and all nine Guides wait in Darkness.</p>
-<p>Everyone starts at Origin. Only Origin, the Summit and the Precipice are face up. Land on a Path to reveal it and any waiting Guide. Skipped Paths stay hidden. Once revealed, a Path stays visible to everyone.</p>
-<p>Anyone can enter Origin without a Guide. Celestials apply here from the first roll.</p></details>
-<details><summary>Guides and cooperation</summary>
-<p>Carry up to two Guides per traveler. Swap a companion with the Guide watching your space as often as you like. Every occupied Light space must stay guarded. In Darkness you can pick up a waiting Guide if you have room, or leave one at an empty location to catch a fall.</p>
-<p><b>Give Guide</b> · On your turn, give a Guide to a willing traveler on your space, including Origin. They need room in hand. You may give before rolling, while deciding a roll or after landing. Changing your hand can change the result. Isolation blocks giving, requesting and offering the Martyr.</p>
-<p><b>The Shepherd</b> · At those same times, send another Guide or request one across any distance. The traveler you ask chooses which Guide to send or declines. Once a Guide changes hands through the Shepherd, its ability is spent for the turn. With Transcendence, even a Lost traveler can ask through a watching Shepherd.</p>
-<p><b>The Hidden Valley</b> · You cannot receive Guides here, even through the Shepherd. You may swap with the watching Guide. The Martyr can still watch the Valley as you enter or another Light Path as you leave.</p>
-<p><b>Using Guides</b> · Each active ability works once per turn, even if you exchange Guides. You can give the Shepherd itself through Give Guide.</p>
-<p><b>Helping someone</b> · The Guardian can catch a traveler at the first empty Dark landing after counting forced steps. The Martyr can volunteer to watch a Light destination. Their owner decides whether to help.</p>
-<p><b>Transcendence</b> · Use the Guide watching your space without taking it. Your status stays the same. While at the Temple of Silence, you cannot invoke carried or watching Guides. The Guardian and Martyr must leave someone’s hand to intervene.</p>
-<p><b>The Fool</b> · Ignore helpful and harmful Path and Celestial effects while traveling with the Fool. A watching Fool does the same while Transcendence reaches you. Hand bonuses and the need for a Guide on a Light landing still apply.</p></details>
-<details><summary>Travel and discovery</summary>
-<p><b>Light win</b> · The Wanderer and a Light 6 can each add one step either way. Choose a longer route directly on the board to use the Wanderer. Sunrise Pass and Radiance can each add one toward Light. Choose your total distance from your starting space. A star marks the Wanderer. You may cross empty Light spaces, but you must offer a Guide if you land on one. If blocked you may stay.</p>
-<p><b>Retrace</b> · On a Light win, you may travel toward Dark along a continuous stretch of discovered spaces, even through Origin. If the Light space directly behind you has no Guide, you can return across the gap to the nearest lower guided Light space or Origin. That return uses the whole move.</p>
-<p><b>Temple of Return</b> · On a Light win from Origin or Light, you can go directly to a revealed, guided Temple, even across gaps. This takes your entire move and unlocks only that destination.</p>
-<p><b>Beacon Hill</b> · Once per turn while standing here, even on arrival, call a willing traveler from deeper in Darkness, including the Precipice. They bring their companions. You keep your move. The Fool and Eclipse block the call.</p>
-<p><b>Falls</b> · Glass Ridge and Undertow each add one required step to a Fall or Hard Fall. Count all required steps first. From Origin, a Hard Fall with Undertow reaches Dark III. If it’s empty, the Guardian can catch you there.</p>
-<p>Empty Light spaces drop you to the next Guide or Origin. Empty Dark spaces drop you to the next waiting Guide or the Precipice. The Ledge lets you stop after the required steps.</p>
-<p><b>The Architect</b> · Once per turn, even after arrival, select two revealed Paths on the same side of the board to swap them. Ongoing effects change immediately. Completed rolls stand. Travelers and watching Guides stay in place.</p></details>
-<details><summary>Thresholds</summary>
-<p>Every ordinary Light Path must have a Guide before anyone enters the Summit. You can place the final Guide on the Summit as you enter. End your turn. On your next turn, Light brings Enlightenment to everyone. Dark sends you back one space.</p>
-<p>At the Precipice, you can swap, take or leave a Guide. Face the Abyss Roll on the turn after arrival. Dark brings the Abyss. Light returns you one space toward Origin.</p>
-<p>At either threshold, matching faces change the sky and keep you here until your next turn. On Balance, you stay here unless Harmony gives you a Light win. Celestials, Guides and hand bonuses still apply. Movement bonuses cannot extend a test. You may manage Guides after stepping back.</p></details>
-<details><summary>Celestials and dice timing</summary>
-<p>Shuffle the Celestials once at setup and reveal one to begin. Each revealed card stays in effect until quieted. Double ones bring Quiet Skies. Turn all Celestials face down in place. Remember their positions to awaken them again. Hallowed Grove blocks Dark Celestials, including Eclipse. Sunless Court blocks Light Celestials.</p>
-<p><b>Benevolence</b> · ${skies[Sky.Benevolence][1]} Sunless Court blocks Benevolence.</p>
-<p><b>Harmony</b> · ${skies[Sky.Harmony][1]}</p>
-<p><b>Communion</b> · When you could reveal a card, you may quiet a face-up Celestial instead, including Communion itself. Select the card and choose Quiet. It turns face down in place. You can do this even if all twelve are revealed.</p>
-<p><b>Duality</b> · Rerolls and flips affect both dice. Providence still requires a Light 1. Under Duality the Alchemist can flip double sixes to double ones for Quiet Skies, or double ones to reveal a Celestial.</p>
-<p><b>The Observatory</b> · While someone stands here, any traveler revealing a Celestial selects two face-down cards. Awaken one and return the other face down. If only one remains, reveal it as usual. Decide whether to use Communion before looking.</p>
-<p><b>Oppression</b> · If your first roll shows a Light 6, even on double sixes, press Reroll Light before taking any other action. Under Duality, reroll both dice. Oppression only triggers once.</p>
-<p><b>Shrine of Vows</b> · Neither die can be rerolled or flipped here, including by Oppression. Hand bonuses, Reversal and abilities unrelated to changing dice still work.</p>
-<p><b>The Weeping Willow</b> · With different faces, add 1 to Light. This stacks with Attuned for a total of +2. Only a 6 showing on the die grants extra movement.</p>
-<p><b>The Rampart</b> · Stay on a Dark win if either die shows 6. Under Reversal, Light 6 and Dark 2 can give you that choice.</p>
-<p><b>The Alchemist</b> · Without Duality, flip only the higher face before bonuses, even under Reversal. Matching faces prevent a flip.</p>
-<p>Tap a highlighted die to see every applicable effect. The Weaver can reroll either die. Echo Cave lets you reroll Dark. Each optional reroll works once per turn. A reroll can give the same face.</p></details>
-<p class="muted">${online
-    ? 'Open the room menu to change your view. Other players keep their own view.'
-    : 'Local games support Undo. Use ' + (skyward ? 'Practice' : 'Playtest') +
-      ' to try a separate game. Choose Return to journey to resume your game.'}</p>`,
-  );
+  const start = skyward ? 'Choose a star in the sky' : 'Choose a face-down Celestial above the Paths';
+  const move = skyward
+    ? 'Select a highlighted island to move. Select a known Path’s name to read it first.'
+    : 'Select a highlighted Path to move. Select the <b>i</b> on a known Path to read it first.';
+  pop('How to play', `
+<p>Work together to leave a Guide on every Light Path and reach the Summit. One traveler can win for everyone.</p>
+<p><b>At Origin</b> · ${start} to begin.</p>
+<p><b>Roll both dice</b> · A Light win lets you choose a direction. A Dark win sends you toward the Precipice. Tap a glowing die to see your options.</p>
+<p><b>Matching faces</b> · Stay where you are. Double ones turn all Celestials face down in place. For any other pair, reveal a Celestial.</p>
+<p><b>Move</b> · ${move} Landing reveals a hidden Path.</p>
+<p><b>Guides</b> · Look for Guides in Darkness. Each traveler can carry two. Select a highlighted Guide to use its ability.</p>`);
 }
 function historyView() {
   pop(
@@ -409,7 +351,7 @@ function localSeats(count, extra) {
   return travelerSeats(arr(count, i => i), extra);
 }
 function setup() {
-  if (online || lesson) return;
+  if (!localGame()) return;
   const count = s.localPlayers?.length ?? s.p.length;
   const extra = s.localExtra ?? 0;
   pop(
@@ -464,7 +406,7 @@ function setup() {
   $('count').onchange();
 }
 function newJourney() {
-  if (online || lesson) return;
+  if (!localGame()) return;
   const names = defaults(4).map((fallback, i) => $('name' + i).value.trim() || fallback);
   const players = arr(+$('count').value, i => 'Player ' + (i + 1));
   closeDialog();

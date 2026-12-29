@@ -7,6 +7,7 @@ const randomCode = () => Array.from({ length: 4 }, () => alphabet[randomInt(alph
 const secret = (size) => randomBytes(size).toString('base64url');
 const offlineAfter = 30_000;
 const takeoverAfter = 60_000;
+const reactions = new Set(['thanks', 'cheer', 'ohno', 'phew', 'help', 'withyou']);
 
 class RoomError extends Error {
   constructor(status, message) {
@@ -131,7 +132,7 @@ function createRooms({
 
   // Socket heartbeats keep a seat present, even on a quiet table. A closed
   // connection leaves its seat available to resume with the same credential.
-  function subscribe({ code, token }, onState, onError) {
+  function subscribe({ code, token }, onState, onError, onReaction) {
     const room = rooms.get(code);
     requireRoom(room, 404, 'That room is no longer available.');
     const player = room.players.find(p => p.token === token);
@@ -158,9 +159,22 @@ function createRooms({
       player.lastSeen = room.updated = time;
       refreshPresence(room, time);
     }
+    // The authenticated player may speak for any traveler they lead, even
+    // off-turn. Keep one cooldown across their tabs and no history to replay.
+    function react(i, kind) {
+      if (!room.listeners.has(update) || !room.match || room.match.ended() ||
+          !Number.isInteger(i) || room.seats[i] !== player.id || !reactions.has(kind)) return;
+      const time = now();
+      if (time < player.nextReaction || time - room.updated >= idleMs) return;
+      player.nextReaction = time + 750;
+      for (const listener of room.listeners) {
+        if (listener.player !== player) listener.onReaction?.(i, kind);
+      }
+    }
     update.player = player;
+    update.onReaction = onReaction;
     room.listeners.add(update);
-    return { detach, heartbeat };
+    return { detach, heartbeat, react };
   }
 
   async function request(command, data, signal, receiptOnly = false) {

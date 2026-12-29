@@ -116,7 +116,7 @@
   color:var(--glimmer);
   filter:drop-shadow(0 0 3px color-mix(in srgb,var(--haze) 76%,transparent));
 }
-.is-world #table .skyRow .firmamentOrbit {transform-origin:center;animation:astralOrbit 58s linear infinite}
+.is-world #table .skyRow .firmamentOrbit {transform-box:fill-box;transform-origin:center;animation:astralOrbit 58s linear infinite}
 .is-world #table .skyRow .back .firmamentOrbit {opacity:.54}
 .is-world #table .skyRow .back:disabled .firmamentBody {opacity:.55}
 .is-world #table .skyRow .back:disabled .firmamentSeal {transform:translate(-50%,-50%) scale(.66);filter:none}
