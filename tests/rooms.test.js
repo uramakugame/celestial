@@ -10,6 +10,7 @@ const action = (player, revision, name, ...args) => ({
   ...auth(player), revision, action: { name, args },
 });
 const join = (request, host, name) => request('join', { code: host.code, name });
+const ready = (request, player, value = true) => request('ready', { ...auth(player), ready: value });
 
 function table(t, options = {}) {
   let clock = 0;
@@ -17,6 +18,147 @@ function table(t, options = {}) {
   t.after(rooms.shutdown);
   return { ...rooms, tick: (ms) => { clock += ms; } };
 }
+
+test('Only the host can list a development room, and the directory exposes only join information', async t => {
+  const { request, subscribe } = table(t, { localPlay: true });
+  const browse = () => request('browse', {});
+  const host = await request('create', { name: 'Luz', listed: true });
+  const guest = await join(request, host, 'Guest');
+  await request('create', { name: 'Private' });
+  assert.equal(host.listed, false);
+  assert.deepEqual(await browse(), { rooms: [] });
+  await assert.rejects(request('listing', { ...auth(guest), listed: true }), { status: 403 });
+  await assert.rejects(request('listing', { ...auth(host), listed: 'true' }), { status: 400 });
+  const updates = [];
+  const sub = subscribe(auth(guest), state => updates.push(state), assert.fail);
+  const receipt = await request('listing', { ...auth(host), listed: true }, undefined, true);
+  sub.detach();
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].listed, true);
+  assert.equal(updates[0].version, receipt.version);
+  await request('journey', { ...auth(host), journey: '9/9' });
+  assert.deepEqual(await browse(), { rooms: [{ code: host.code, hostName: 'Luz', journey: '9/9', count: 2 }] });
+  await request('listing', { ...auth(host), listed: false });
+  assert.deepEqual(await browse(), { rooms: [] });
+});
+
+test('Full, offline and expired rooms disappear and a new host must opt in again', async t => {
+  const { request, tick } = table(t, { localPlay: true, idleMs: 40_000 });
+  const count = async () => (await request('browse', {})).rooms.length;
+  const host = await request('create', { name: 'Luz' });
+  await request('listing', { ...auth(host), listed: true });
+  const guest = await join(request, host, 'Ari');
+  await join(request, host, 'Sol');
+  const fourth = await join(request, host, 'Kai');
+  assert.equal(await count(), 0);
+  await request('leave', auth(fourth));
+  assert.equal(await count(), 1);
+  tick(30_000);
+  await request('state', auth(guest));
+  assert.equal(await count(), 0);
+  await request('state', auth(host));
+  assert.equal(await count(), 1);
+  await request('leave', auth(host));
+  assert.equal(await count(), 0);
+  await request('listing', { ...auth(guest), listed: true });
+  assert.equal(await count(), 1);
+  tick(20_000);
+  assert.equal(await count(), 1);
+  tick(20_000);
+  assert.equal(await count(), 0);
+  await assert.rejects(request('state', auth(guest)), { status: 404 });
+});
+
+test('Starting a journey withdraws its listing through the next room setup', async t => {
+  const { request } = table(t, { localPlay: true, createMatch: () => ({
+    view: () => ({ game: { phase: 'end' } }), ended: () => true,
+  }) });
+  const host = await request('create', { name: 'Luz' });
+  const list = () => request('listing', { ...auth(host), listed: true });
+  await list();
+  assert.equal((await request('start', auth(host))).listed, false);
+  await assert.rejects(list(), { status: 409 });
+  assert.deepEqual(await request('browse', {}), { rooms: [] });
+  assert.equal((await request('reset', auth(host))).listed, false);
+  assert.deepEqual(await request('browse', {}), { rooms: [] });
+});
+
+test('Each guest must personally confirm before a multiplayer journey can start', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ana', requireReady: false });
+  assert.equal(host.players[0].ready, true);
+  const guest = await join(request, host, 'Bo');
+  const third = await request('join', { code: host.code, name: 'Cy', ready: true });
+  const start = () => request('start', { ...auth(host), ready: true, requireReady: false });
+  assert.equal(third.players[2].ready, false);
+  await assert.rejects(start(), { status: 409 });
+  await assert.rejects(ready(request, host), { status: 403 });
+  for (const value of ['true', 1, null, {}]) await assert.rejects(ready(request, guest, value), { status: 400 });
+  const waiting = request('wait', { ...auth(host), version: third.version });
+  const marked = await request('ready', { ...auth(guest), id: third.you, ready: true }, undefined, true);
+  const update = await waiting;
+  assert.deepEqual(marked, { version: update.version });
+  assert.equal(update.players[1].ready, true);
+  assert.equal(update.players[2].ready, false);
+  assert.equal((await ready(request, guest)).version, update.version);
+  await assert.rejects(start(), { status: 409 });
+  await ready(request, third);
+  await ready(request, guest, false);
+  await assert.rejects(start(), { status: 409 });
+  await ready(request, guest);
+  assert.ok((await start()).match);
+  await assert.rejects(ready(request, guest), { status: 409 });
+});
+
+test('Changing journey, seats or roster requires fresh confirmation, unlike listing and appearance', async t => {
+  const { request } = table(t, { localPlay: true });
+  const host = await request('create', { name: 'Ana' });
+  const guest = await join(request, host, 'Bo');
+  const journey = value => request('journey', { ...auth(host), journey: value });
+  const assign = owner => request('assign', { ...auth(host), id: owner.you });
+  const onlyHostReady = room => assert.ok(room.players.every(p => p.ready === (p.id === room.host)));
+  await ready(request, guest);
+  await request('listing', { ...auth(host), listed: true });
+  await request('appearance', { ...auth(guest), seat: 1, look: 2 });
+  assert.equal((await journey(host.journey)).players[1].ready, true);
+  onlyHostReady(await journey('9/9'));
+  await assert.rejects(request('start', auth(host)), { status: 409 });
+  await ready(request, guest);
+  const third = await join(request, host, 'Cy');
+  onlyHostReady(third);
+  await ready(request, guest);
+  await ready(request, third);
+  assert.equal((await assign(host)).players[1].ready, true);
+  onlyHostReady(await assign(guest));
+  const fourth = await join(request, host, 'Dee');
+  await ready(request, guest);
+  onlyHostReady(await request('remove', { ...auth(host), id: fourth.you }));
+  await ready(request, guest);
+  await ready(request, third);
+  await request('leave', auth(host));
+  const inherited = await request('state', auth(guest));
+  assert.equal(inherited.host, guest.you);
+  onlyHostReady(inherited);
+  await assert.rejects(request('start', auth(guest)), { status: 409 });
+  await ready(request, third);
+  assert.ok((await request('start', auth(guest))).match);
+});
+
+test('Concurrent ready clicks allow cosmetic changes but reject outdated seat plans', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ana' });
+  const guest = await join(request, host, 'Bo');
+  const third = await join(request, host, 'Cy');
+  const mark = (person, version) => request('ready', { ...auth(person), ready: true, version });
+  await assert.rejects(mark(guest, guest.version), { status: 409 });
+  await assert.rejects(mark(guest, third.version + 1), { status: 409 });
+  await request('appearance', { ...auth(host), seat: 0, look: 2 });
+  await mark(guest, third.version);
+  const both = await mark(third, third.version);
+  assert.ok(both.players.every(p => p.ready));
+  await request('assign', { ...auth(host), id: guest.you });
+  await assert.rejects(mark(third, both.version), { status: 409 });
+});
 
 test('Seat plans always place four travelers and separate repeated player names', () => {
   const ids = [0, 1, 2, 3];
@@ -48,6 +190,7 @@ test('One to four people can start a real match with four travelers and four uni
       await request('assign', { ...auth(host), id: ids[1] });
     }
     if (count === 4) await assert.rejects(join(request, host, 'Extra'), { status: 409 });
+    for (const guest of group.slice(1)) await ready(request, guest);
     const started = await request('start', auth(host));
     assert.deepEqual(started.seats, travelerSeats(ids, ids[1]));
     const { game, decision } = started.match;
@@ -81,6 +224,7 @@ test('Only the current controller can change each seat in every lobby and match 
     const players = [host];
     while (players.length < count) players.push(await join(request, host, 'Guest ' + players.length));
     if (extra) await request('assign', { ...auth(host), id: players[extra].you });
+    for (const guest of players.slice(1)) await ready(request, guest);
     const seats = travelerSeats(players.map(p => p.you), players[extra].you);
     for (const phase of ['state', 'start']) {
       const before = await request(phase, auth(host));
@@ -126,6 +270,7 @@ test('Only an owner can share a validated look, visible to their room independen
   assert.deepEqual((await pending).looks, updated.looks);
   assert.deepEqual((await request('state', auth(other))).looks, [null, null, null, null]);
   assert.deepEqual(await change(guest, 1, canonical), updated);
+  await ready(request, guest);
   const started = await request('start', auth(host));
   assert.deepEqual(started.looks, updated.looks);
   const changed = await change(guest, 3, 0);
@@ -156,6 +301,7 @@ test('Lobby appearances follow each owner in order and never transfer to a new c
   assert.deepEqual(remaining.looks, [3, 1, null, null]);
   await change(host, 2, 0);
   await change(third, 3, 2);
+  await ready(request, third);
   await request('start', auth(host));
   await request('leave', auth(host));
   const solo = await request('state', auth(third));
@@ -171,6 +317,7 @@ test('Only the assigned player can act and the server rejects duplicate or inval
   const guest = await join(request, host, 'Tara');
   await assert.rejects(request('start', auth(guest)), { status: 403 });
   await assert.rejects(request('assign', { ...auth(host), id: host.you }), { status: 409 });
+  await ready(request, guest);
   const started = await request('start', auth(host));
   const revision = started.revision;
   await assert.rejects(request('start', auth(host)), { status: 409 });
@@ -224,6 +371,7 @@ test('Disconnect, resume and host takeover preserve the board and all seated pla
   const guest = await join(request, host, 'May');
   const friend = await join(request, host, 'Léa');
   const other = await join(request, host, 'Paz');
+  for (const player of [guest, friend, other]) await ready(request, player);
   const start = await request('start', auth(host));
   tick(31_000);
   const interrupted = await request('state', auth(guest));
@@ -265,6 +413,7 @@ test('A departing player leaves their pending decision to the new controller', a
   } });
   const a = await request('create', { name: 'A' });
   const b = await join(request, a, 'B');
+  await ready(request, b);
   const started = await request('start', auth(a));
   const opening = await request('act', action(a, started.revision, 'reveal', 0));
   const game = opening.match.game;
@@ -286,11 +435,16 @@ test('The current host can return a finished group to the lobby', async (t) => {
   }) });
   const a = await request('create', { name: 'A' });
   const b = await join(request, a, 'B');
+  await ready(request, b);
   await request('start', auth(a));
   await assert.rejects(request('reset', auth(b)), { status: 403 });
   const replay = await request('reset', auth(a));
   assert.equal(replay.match, null);
   assert.deepEqual(replay.seats, [a.you, b.you, a.you, b.you]);
+  assert.equal(replay.players[0].ready, true);
+  assert.equal(replay.players[1].ready, false);
+  await assert.rejects(request('start', auth(a)), { status: 409 });
+  await ready(request, b);
   assert.equal((await request('start', auth(a))).revision, replay.revision + 1);
 });
 
@@ -299,8 +453,9 @@ test('Expired lobbies free capacity and disconnected lobby members can reconnect
   const a = await request('create', { name: 'X' });
   await assert.rejects(request('create', { name: 'No room' }), { status: 503 });
   const b = await join(request, a, 'Y');
+  await ready(request, b);
   tick(30_000);
-  await assert.rejects(request('start', auth(a)), { status: 409 });
+  await assert.rejects(request('start', auth(a)), { status: 409, message: /reconnect/ });
   await request('state', auth(b));
   await request('start', auth(a));
   tick(120_000);
@@ -349,6 +504,8 @@ test('HTTP room API uses POST JSON, limits input and never serves private room f
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const a = await response.json();
   const b = await (await post('join', { code: a.code, name: 'Max' })).json();
+  assert.equal((await post('start', auth(a))).status, 409);
+  assert.equal((await post('ready', { ...auth(b), ready: true })).status, 200);
   const started = await (await post('start', auth(a))).json();
   const poll = await post('wait', { ...auth(b), version: b.version });
   assert.equal(poll.status, 200);

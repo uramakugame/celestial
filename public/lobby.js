@@ -8,6 +8,7 @@ const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-p
 // Only a playtest can opt out of saving. Public room links always use the
 // normal journey labels, room status and Skyward view.
 const journeyPreview = localPlayEnabled && location.search === '?preview=1';
+const roomBrowserEnabled = localPlayEnabled && !offlineFile;
 const mainTable = document.querySelector('main');
 const tabKey = skywardEdition ? 'celestial-skyward-tab' : 'celestial-tab';
 function readTab() {
@@ -110,14 +111,18 @@ function invitation(code) {
   url.searchParams.set('room', code);
   return url.href;
 }
-async function copyInvite() {
-  const url = invitation(online.code);
+async function copyInvite(kind = 'link') {
+  const codeOnly = kind === 'code';
+  const value = codeOnly ? online.code : invitation(online.code);
+  const field = $('manualInvite');
+  field.hidden = true;
   try {
-    await navigator.clipboard.writeText(url);
-    if ($('copyInvite')) $('copyInvite').textContent = 'Link copied';
+    await navigator.clipboard.writeText(value);
+    if (field.isConnected) feedback(codeOnly ? 'Code copied' : 'Link copied');
   } catch {
-    const field = $('manualInvite');
-    field.value = url;
+    if (!field.isConnected) return;
+    field.setAttribute('aria-label', codeOnly ? 'Room code' : 'Invitation link');
+    field.value = value;
     field.hidden = false;
     field.focus();
     field.select();
@@ -129,6 +134,9 @@ function peopleList() {
   return '<div class="members">' + join(online.players.map((p) => {
     const owner = p.id === online.you;
     const tags = [owner && 'You', p.id === online.host && 'Host', !p.online && 'Offline'].filter(Boolean);
+    const showReady = !online.match && online.players.length > 1 && p.online;
+    const ready = p.id === online.host || p.ready;
+    if (showReady) tags.push(ready ? '<span class="playerReady">Ready</span>' : 'Not ready');
     const tokens = online.seats.flatMap((id, i) => id === p.id ? [token(i)] : []);
     return '<div class="member"><span class="presence ' + (p.online ? 'online' : '') +
       '"></span><div><b>' + esc(p.name) + '</b> <small>' + tags.join(' · ') + '</small></div>' +
@@ -159,10 +167,24 @@ function viewPicker() {
 function lobbyPanel() {
   const host = online.you === online.host;
   const allOnline = online.players.every(p => p.online);
+  const allReady = online.players.every(p => p.id === online.host || p.ready);
+  const myReady = online.players.find(p => p.id === online.you)?.ready === true;
+  const hint = !allOnline ? 'Waiting for a player to reconnect.'
+    : online.players.length === 1 ? 'Start solo or share the link to invite friends.'
+    : host ? (allReady ? 'Everyone is ready.' : 'Waiting for everyone to mark ready.')
+    : myReady ? 'Good tidings, traveler.' : 'Mark ready when you’re set to begin.';
+  const canList = roomBrowserEnabled && host && typeof online.listed === 'boolean';
   $('lobby').innerHTML =
-    '<div class="between"><h2>Private lobby</h2><small>' + online.players.length + ' / 4 players</small></div>' +
-    '<div class="invite"><div><small>Lobby code</small><strong id="inviteCode">' + online.code +
-    '</strong></div><button id="copyInvite" onclick="copyInvite()">Copy invite link</button></div>' +
+    '<div class="between"><h2 id="roomHeading">' + (online.listed ? 'Listed room' : 'Private room') +
+    '</h2><small>' + online.players.length + ' / 4 players</small></div>' +
+    (canList ? '<label class="roomListing"><input type="checkbox" id="listRoom"' + (online.listed ? ' checked' : '') +
+      '><span>List in Browse rooms<small>Anyone can see your name and room code.</small></span></label>' : '') +
+    '<div class="invite"><button type="button" id="copyCode" title="Copy room code" ' +
+    'aria-label="Copy room code ' + esc(online.code) + '" onclick="copyInvite(\'code\')">' +
+    '<strong id="inviteCode">' + esc(online.code) + '</strong>' +
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">' +
+    '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg></button>' +
+    '<button id="copyInvite" onclick="copyInvite()">Copy invite link</button></div>' +
     '<input id="manualInvite" aria-label="Invitation link" readonly hidden>' +
     peopleList() + journeyField('roomJourney', online.journey, host) + viewPicker() +
     '<div class="allocation" aria-label="Turn order"><div class="between"><small>Turn order</small>' +
@@ -175,18 +197,37 @@ function lobbyPanel() {
         '<canvas width="88" height="84" data-lobbyface="' + i + '" aria-hidden="true"></canvas>' +
         (i + 1) + ' · ' + name + (editable ? '</button>' : '</span>');
     })) + '</div>' +
-    '<p>' + (!allOnline ? 'Waiting for a player to reconnect.'
-      : host ? (online.players.length === 1 ? 'Start solo or share the link to invite friends.' :
-        'Once you start, only these players can return.') : 'The host will start the journey.') +
-    '</p><div class="roomActions"><button id="leaveRoom" onclick="confirmLeave()">Leave lobby</button>' +
+    '<p role="status">' + hint + '</p><div class="roomActions">' +
+    '<button id="leaveRoom" onclick="confirmLeave()">Leave room</button>' +
     (host ? '<button id="startRoom" class="primary" onclick="roomUpdate(\'start\')"' +
-      (allOnline ? '' : ' disabled') + '>Begin journey</button>' : '') + '</div>';
+      (allOnline && allReady ? '' : ' disabled') + '>Begin journey</button>'
+      : '<button type="button" id="readyRoom"' + (myReady
+        ? ' title="Mark yourself as not ready" aria-label="Wait, mark me as not ready">Wait'
+        : ' class="primary">Mark ready') + '</button>') +
+    '</div>';
+  if (!host) {
+    const button = $('readyRoom');
+    const version = online.version;
+    button.onclick = async () => {
+      button.disabled = true;
+      try { await roomUpdate('ready', { ready: !myReady, version }); }
+      finally { button.disabled = false; }
+    };
+  }
   const names = travelerNames(online.players, online.seats);
   $('lobbyLooks').onclick = () => window.CelestialWorld.chooseStyle(names);
   for (const b of $('lobby').querySelectorAll('[data-dress]')) {
     b.onclick = () => window.CelestialWorld.chooseStyle(names, +b.dataset.dress);
   }
   window.CelestialWorld.refreshLooks();
+  if (canList) $('listRoom').onchange = async ({ target }) => {
+    target.disabled = true;
+    await roomUpdate('listing', { listed: target.checked });
+    if (target.isConnected && online) {
+      target.checked = online.listed;
+      target.disabled = false;
+    }
+  };
   if (host) $('roomJourney').onchange = async (event) => {
     $('startRoom').disabled = event.target.disabled = true;
     await roomUpdate('journey', { journey: event.target.value });
@@ -216,7 +257,7 @@ function confirmRemoval(id) {
 }
 async function requestRoom(path, body) {
   const { socket } = session;
-  // Only opening a lobby may wait for its initial connection. Never enqueue
+  // Only opening a room may wait for its initial connection. Never enqueue
   // a game decision to replay against a different board after reconnecting.
   if (!socket.connected && path !== 'create' && path !== 'join') throw Error('Offline');
   const reply = await socket.timeout(12000).emitWithAck('room', path, body);
@@ -561,14 +602,74 @@ function roomAction(name, args) {
   if (sending) session.outbox.push(item);
   else return submitAction(item);
 }
+function browseRooms() {
+  if (!roomBrowserEnabled || session || online) return;
+  pop('Browse rooms', '<div class="roomListBar"><span id="roomListStatus" role="status"></span>' +
+    '<button type="button" id="refreshRooms">Refresh</button></div><div id="roomList"></div>');
+  const refresh = $('refreshRooms'), status = $('roomListStatus'), list = $('roomList');
+  async function loadRooms() {
+    refresh.disabled = true;
+    status.textContent = 'Looking for rooms…';
+    list.replaceChildren();
+    try {
+      const response = await fetch('/api/browse', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        signal: AbortSignal.timeout?.(8000),
+      });
+      if (!response.ok) throw Error();
+      const { rooms } = await response.json();
+      if (!m.open || list !== $('roomList')) return;
+      status.textContent = rooms.length ? 'Choose a room to fill in its code.' : 'No rooms are listed right now.';
+      for (const room of rooms) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = '<span><strong>' + esc(room.hostName) + '</strong><span>' +
+          esc(journeyNames[room.journey]) + ' · ' + esc(room.count) + ' / 4 players</span></span><b>' + esc(room.code) + '</b>';
+        button.onclick = () => {
+          closeDialog();
+          $('roomCode').value = room.code;
+          $('entryError').textContent = '';
+          entryMode();
+          $($('displayName').value.trim() ? 'joinRoom' : 'displayName').focus();
+        };
+        list.append(button);
+      }
+    } catch {
+      status.textContent = 'Couldn’t load rooms. Refresh to try again.';
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.onclick = loadRooms;
+  return loadRooms();
+}
 function entryMode() {
   const joining = $('roomCode').value.trim().length > 0;
   $('entryTitle').textContent = joining ? 'Join your companions' : 'Gather your companions';
   $('entryHint').textContent = joining
-    ? 'Enter your name and confirm the lobby code.'
+    ? 'Enter your name and confirm the room code.'
     : 'Play alone or invite up to three friends.';
   $('joinRoom').classList.toggle('primary', joining);
   $('createRoom').classList.toggle('primary', !joining);
+}
+function pasteInvitation(event) {
+  // Read the complete invite before maxlength would turn the URL into "http".
+  const text = event.clipboardData?.getData('text/plain');
+  const field = $('roomCode');
+  if (!text || text.length < field.maxLength) return;
+  event.preventDefault();
+  let code = text.trim();
+  if (code.length > field.maxLength) {
+    try {
+      const url = new URL(code);
+      code = url.origin === location.origin ? url.searchParams.get('room') || '' : '';
+    } catch { code = ''; }
+  }
+  code = code.trim().toUpperCase();
+  const valid = code.length === field.maxLength;
+  field.value = valid ? code : '';
+  $('entryError').textContent = valid ? '' : 'Paste a four-character code or an invite link for this site.';
+  entryMode();
 }
 let entering = false;
 async function enterLobby(joining) {
@@ -577,7 +678,7 @@ async function enterLobby(joining) {
   const code = $('roomCode').value.trim().toUpperCase();
   const error = $('entryError');
   if (!name || (joining && code.length !== $('roomCode').maxLength)) {
-    error.textContent = !name ? 'Enter a name to play online.' : 'Enter the four-character lobby code.';
+    error.textContent = !name ? 'Enter a name to play online.' : 'Enter the four-character room code.';
     $(!name ? 'displayName' : 'roomCode').focus();
     return;
   }
@@ -650,9 +751,19 @@ function bootTable() {
     }
   }
   $('learnHome').onclick = launchTutorial;
+  if (roomBrowserEnabled && !$('browseRooms')) {
+    const browse = document.createElement('button');
+    browse.id = 'browseRooms';
+    browse.type = 'button';
+    browse.textContent = 'Browse rooms';
+    browse.setAttribute('aria-haspopup', 'dialog');
+    browse.onclick = browseRooms;
+    $('createRoom').after(browse);
+  }
   $('createRoom').onclick = () => enterLobby(false);
   $('joinRoom').onclick = () => enterLobby(true);
   $('roomCode').oninput = entryMode;
+  $('roomCode').onpaste = pasteInvitation;
   $('entry').onkeydown = e => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT')
       enterLobby(e.target.id === 'roomCode' || !!$('roomCode').value);

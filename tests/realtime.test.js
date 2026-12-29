@@ -26,6 +26,31 @@ async function table(t, options) {
 const auth = ({code, token}) => ({code, token});
 const reveal = { revision: 1, action: { name: 'reveal', args: [0] } };
 
+test('Each guest controls their own readiness and the host must wait for everyone',
+    { timeout: 10000 }, async t => {
+  const connect = await table(t);
+  const host = await connect(), guest = await connect(), other = await connect('polling');
+  const { code } = await host.send('create', { name: 'Ana' });
+  const b = await guest.send('join', { code, name: 'Bea' });
+  const c = await other.send('join', { code, name: 'Cam' });
+  const ready = view => [b.you, c.you].map(id => view.players.find(p => p.id === id).ready);
+  assert.deepEqual(ready(c), [false, false]);
+  assert.equal((await host.send('start')).status, 409);
+  // Supplied seat information cannot override the guest's socket identity.
+  assert.equal((await host.send('ready', { ...auth(b), id: b.you, ready: true })).status, 403);
+  assert.deepEqual(await guest.send('ready', { ...auth(c), id: c.you, ready: true }), { version: 4 });
+  assert.deepEqual(ready(await host.send('state')), [true, false]);
+  assert.deepEqual(await guest.send('ready', { ready: true }), { version: 4 });
+  assert.equal((await host.send('start')).status, 409);
+  assert.deepEqual(await other.send('ready', { ready: true }), { version: 5 });
+  assert.deepEqual(await guest.send('ready', { ready: false }), { version: 6 });
+  assert.deepEqual(ready(await other.send('state')), [false, true]);
+  assert.equal((await host.send('start')).status, 409);
+  assert.deepEqual(await guest.send('ready', { ready: true }), { version: 7 });
+  assert.deepEqual(await host.send('start'), { version: 8 });
+  assert.equal((await guest.send('ready', { ready: false })).status, 409);
+});
+
 test('A socket is bound to one seat, with one update per action and full state on reconnect',
     { timeout: 10000 }, async t => {
   const connect = await table(t);
@@ -35,8 +60,9 @@ test('A socket is bound to one seat, with one update per action and full state o
   host.socket.on('state', next => events.push(next));
   const b = await guest.send('join', { code: a.code, name: 'Bea' });
   assert.equal((await guest.send('start', auth(a))).status, 403);
+  assert.deepEqual(await guest.send('ready', { ready: true }), { version: 3 });
   const start = once(guest.socket, 'state');
-  assert.deepEqual(await host.send('start'), {version: 3});
+  assert.deepEqual(await host.send('start'), {version: 4});
   const [view] = await start;
   assert.equal(view.you, b.you);
   assert.equal(view.match.game.spread.every(id => id === -1), true);
@@ -44,13 +70,14 @@ test('A socket is bound to one seat, with one update per action and full state o
   assert.equal(JSON.stringify(view).includes(a.token), false);
   assert.equal((await guest.send('act', { ...auth(a), ...reveal })).status, 403);
   const opening = once(guest.socket, 'state');
-  assert.deepEqual(await host.send('act', reveal), {version: 4});
+  assert.deepEqual(await host.send('act', reveal), {version: 5});
   const [opened] = await opening;
-  assert.equal(opened.base, 3);
+  assert.equal(opened.base, 4);
   assert.equal(opened.match.game.log.length, 1);
   assert.equal(opened.logLength, 2);
   assert.equal((await host.send('act', reveal)).status, 409);
-  assert.deepEqual(events.map(e => e.version), [2, 3, 4]);
+  assert.deepEqual(events.map(e => e.version), [2, 3, 4, 5]);
+  assert.equal(events[1].players.find(p => p.id === b.you).ready, true);
   assert.ok(events.every(e => e.you === a.you && !e.token && !JSON.stringify(e).includes(b.token)));
   guest.socket.disconnect();
   await host.send('act', {revision: 2, action: {name: 'roll', args: []}});
@@ -84,12 +111,13 @@ test('Both clients see room appearances, reconnect restores them and game deltas
   const inLobby = once(host.socket, 'state');
   assert.deepEqual(await guest.send('appearance', { seat: 1, look }), { version: 3 });
   assert.deepEqual((await inLobby)[0].looks, [null, look, null, null]);
+  assert.deepEqual(await guest.send('ready', { ready: true }), { version: 4 });
   const start = once(guest.socket, 'state');
   await host.send('start');
   const [initial] = await start;
   assert.deepEqual(initial.looks, [null, look, null, null]);
   const events = [host, guest].map(c => once(c.socket, 'state'));
-  assert.deepEqual(await guest.send('appearance', { seat: 3, look: 0 }), { version: 5 });
+  assert.deepEqual(await guest.send('appearance', { seat: 3, look: 0 }), { version: 6 });
   for (const [delta] of await Promise.all(events)) {
     assert.equal(delta.base, initial.version);
     assert.equal(delta.revision, initial.revision);
@@ -97,15 +125,15 @@ test('Both clients see room appearances, reconnect restores them and game deltas
     assert.equal(Object.hasOwn(delta, 'match'), false);
   }
   const opening = once(guest.socket, 'state');
-  assert.deepEqual(await host.send('act', reveal), { version: 6 });
+  assert.deepEqual(await host.send('act', reveal), { version: 7 });
   const [delta] = await opening;
-  assert.equal(delta.base, 5);
+  assert.equal(delta.base, 6);
   assert.equal(Object.hasOwn(delta, 'looks'), false);
   guest.socket.disconnect();
   const reconnected = await connect();
   const full = await reconnected.send('state', auth(b));
   assert.deepEqual(full.looks, [null, look, null, 0]);
-  assert.equal(full.version, 6);
+  assert.equal(full.version, 7);
   assert.equal(full.revision, 2);
   assert.equal(full.base, undefined);
 });
@@ -117,16 +145,17 @@ test('Removal revokes the subscription and presence updates omit unchanged game 
   const host = await connect(), guest = await connect();
   const a = await host.send('create', { name: 'Ana' });
   const b = await guest.send('join', { code: a.code, name: 'Bea' });
+  await guest.send('ready', { ready: true });
   await host.send('start');
   clock = 61000;
   const presence = once(host.socket, 'state');
   await host.send('state');
   const [change] = await presence;
-  assert.equal(change.base, 3);
+  assert.equal(change.base, 4);
   assert.equal(Object.hasOwn(change, 'match'), false);
   assert.equal(change.players[1].canRemove, true);
   const evicted = once(guest.socket, 'evicted');
-  assert.deepEqual(await host.send('remove', {id: b.you}), {version: 5});
+  assert.deepEqual(await host.send('remove', {id: b.you}), {version: 6});
   const [error] = await evicted;
   assert.equal(error.status, 401);
   assert.equal((await guest.send('state', auth(b))).status, 401);
@@ -146,6 +175,7 @@ test('Reactions are off-turn, scoped to a player’s current seats and invisible
   const b = await guest.send('join', {code: a.code, name: 'Bea'});
   guest.socket.emit('reaction', 1, 'ohno'); // Still in the lobby.
   await guest.send('state');
+  await guest.send('ready', { ready: true });
   await host.send('start');
   const before = await host.send('state');
   const events = [];

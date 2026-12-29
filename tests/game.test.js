@@ -724,7 +724,46 @@ test('Quieting Benevolence immediately restores the Temple of Silence after a pa
     assert.ok(!canUse(Guide.Shepherd));
     assert.equal(path(), Path.TempleOfSilence);
   }));
-test('The Observatory stays available with Benevolence unless the Fool silences it', () =>
+test('The Fool keeps the revealing traveler from using an occupied Observatory', () =>
+  check(() => {
+    for (const watching of [false, true]) {
+      stage({ x: 4, tile: Path.TempleOfReturn, h: watching ? [Guide.Seer, Guide.Guardian] : [Guide.Fool],
+        celestial: Sky.Transcendence });
+      s.slot[4] = watching ? Guide.Fool : Guide.Seer;
+      s.map[2] = Path.Observatory;
+      s.p[1].x = 2;
+      s.slot[2] = Guide.Wanderer;
+      roll([3, 3]);
+      assert.ok(protectedByFool());
+      commands.reveal(s.spread.indexOf(Sky.Radiance));
+      assert.deepEqual(s.preview, []);
+      assert.deepEqual(s.revealed, [Sky.Transcendence, Sky.Radiance]);
+      assert.equal(s.stats.draws, 1);
+      assert.equal(s.phase, 'done');
+    }
+  }));
+test('A traveler with the Fool still occupies the Observatory for companions elsewhere', () =>
+  check(() => {
+    for (const watching of [false, true]) {
+      stage({ celestial: Sky.Transcendence });
+      s.map[2] = Path.Observatory;
+      s.p[1].x = 2;
+      s.p[1].h = watching ? [Guide.Seer] : [Guide.Fool];
+      s.slot[2] = watching ? Guide.Fool : Guide.Wanderer;
+      roll([4, 4]);
+      const first = s.spread.indexOf(Sky.Eclipse);
+      const second = s.spread.indexOf(Sky.Radiance);
+      commands.reveal(first);
+      commands.reveal(second);
+      assert.deepEqual(s.preview, [first, second]);
+      assert.equal(s.stats.draws, 0);
+      commands.reveal(second);
+      assert.deepEqual(s.revealed, [Sky.Transcendence, Sky.Radiance]);
+      assert.equal(s.stats.draws, 1);
+      assert.equal(s.phase, 'done');
+    }
+  }));
+test('Benevolence keeps the Observatory available to a traveler without the Fool', () =>
   check(() => {
     for (const guide of [Guide.Seer, Guide.Fool]) {
       stage({ tile: Path.Observatory, h: [guide], celestial: Sky.Benevolence });
@@ -3108,7 +3147,21 @@ test('The Temple cannot bypass a fall and does not spend the Wanderer when both 
     assert.ok(!usedGuide(Guide.Wanderer));
   }));
 
-test('A watching Fool under Transcendence prevents the Temple shortcut even on a Light win', () =>
+test('The Fool watching the Temple of Return counts as a Guide and takes effect on arrival', () =>
+  check(() => {
+    stage({ celestial: Sky.Transcendence });
+    s.map[4] = Path.TempleOfReturn;
+    s.seen[4] = true;
+    s.slot[4] = Guide.Fool;
+    roll([5, 2]);
+    assert.ok(!protectedByFool());
+    assert.ok(routes().some(r => r.x === 4 && r.travel === pathName(Path.TempleOfReturn)));
+    commands.move(4);
+    assert.equal(here(), 4);
+    assert.ok(protectedByFool());
+  }));
+
+test('A Fool watching the starting Path under Transcendence prevents the Temple shortcut', () =>
   check(() => {
     stage({ tile: Path.Observatory });
     s.map[4] = Path.TempleOfReturn;

@@ -116,7 +116,7 @@ ${JSON.stringify(sample,null,2)}`;
         '<div class="outfitChoices"><div class="outfitCaption">Originals</div>'+
         '<div class="outfitGrid">'+originalLooks.map(look=>tile(look,'look',look)).join('')+'</div>'+
         '<div class="outfitCaption">Saved <span id="outfitCount"></span></div><div id="outfitList" class="outfitGrid"></div>'+
-        '<div class="outfitRow">'+button('outfitCreate','＋ Create traveler')+button('outfitImportJSON','Import')+'</div>'+
+        '<div class="outfitRow">'+button('outfitCreate','＋ Create traveler')+button('outfitImportJSON','Import')+button('outfitExportJSON','Export')+'</div>'+
         '</div></div><div class="outfitFooter"><span id="outfitContext"></span><div class="outfitRow">'+
         button('outfitEdit','Edit')+button('outfitDelete','Delete')+'</div></div></div>');
       loadSaved();
@@ -170,7 +170,9 @@ ${JSON.stringify(sample,null,2)}`;
       $('outfitCreate').onclick=()=>editor(sample);
       for(const b of list.querySelectorAll('[data-empty]'))b.onclick=$('outfitCreate').onclick;
       $('outfitImportJSON').onclick=importDesign;
-      $('outfitEdit').onclick=()=>editor(typeof selection==='number'?drawTraveler.asDesign(selection,title(selection)):selection,
+      const selectedDesign=()=>typeof selection==='number'?drawTraveler.asDesign(selection,title(selection)):selection;
+      $('outfitExportJSON').onclick=()=>exportDesign(selectedDesign());
+      $('outfitEdit').onclick=()=>editor(selectedDesign(),
         saved.find(row=>same(row,selection)));
       remove.onclick=()=>{
         const prior=saved.find(row=>same(row,selection));
@@ -238,6 +240,29 @@ ${JSON.stringify(sample,null,2)}`;
         b.onclick=()=>confirmChange('Replace '+esc(prior.name)+'?','Save '+esc(record.name)+' in this slot? The previous saved copy will be removed.',
           'Replace',()=>commit(record,prior),()=>replace(record,choices));
       }
+    }
+    function exportDesign(design){
+      const alive=page('Export '+esc(design.name),'<section class="outfitImport">'+
+        '<label for="outfitText">Paste this JSON into Import in your other browser.</label>'+
+        '<textarea id="outfitText" readonly rows="7" spellcheck="false"></textarea>'+
+        '<div class="outfitFooter">'+button('outfitBack','Back')+button('outfitCopy','Copy JSON',true)+'</div></section>');
+      const text=$('outfitText');
+      // Older saves can have longer names. Keep the original intact.
+      const name=[...design.name.normalize('NFC')].slice(0,8).join('').trim();
+      text.value=identity(validate(identity({...design,name})));
+      if(name!==design.name)status('The exported name is '+name+'. Your saved traveler is unchanged.');
+      $('outfitBack').onclick=()=>{gallery();$('outfitExportJSON').focus()};
+      $('outfitCopy').onclick=async()=>{
+        try{
+          await navigator.clipboard.writeText(text.value);
+          if(alive())status('Traveler JSON copied.');
+        }catch{
+          if(!alive())return;
+          text.focus();text.select?.();
+          status('Use Copy to copy the selected JSON.');
+        }
+      };
+      $('outfitCopy').focus();
     }
     function importDesign(){
       const alive=page('Import traveler','<section class="outfitImport"><div class="outfitRow">'+

@@ -86,6 +86,8 @@ def open_two_tab_game(browser, url):
     guest.locator("#roomCode").fill(host.locator("#inviteCode").inner_text())
     guest.locator("#joinRoom").click()
     expect(host.locator("#lobby .member")).to_have_count(2)
+    expect(host.locator("#startRoom")).to_be_disabled()
+    guest.locator("#readyRoom").click()
     host.locator("#startRoom").click()
     for tab in (host, guest):
         tab.wait_for_function("online?.match && s.phase === 'spread'")
@@ -239,9 +241,14 @@ def delayed_join_and_reconnect(browser, url):
     }""")
     guest.locator("#joinRoom").click()
     guest.wait_for_function("!!window.releaseJoin")
-    host.locator("#startRoom").click()
+    # A host setting change can arrive before the join acknowledgement.
+    expect(host.locator("#startRoom")).to_be_disabled()
+    host.locator("#roomJourney").select_option(label="Transcendence")
     guest.wait_for_function("session.pending.length > 0")
     guest.evaluate("releaseJoin()")
+    expect(guest.locator("#roomJourneyName")).to_have_text("Transcendence")
+    guest.locator("#readyRoom").click()
+    host.locator("#startRoom").click()
     for page in (host, guest):
         page.wait_for_function("online?.match && s.phase === 'spread'")
         page.keyboard.press("Escape")
@@ -311,6 +318,7 @@ def journey_lengths(browser, url):
     }""")
     host.locator("#roomJourney").select_option(label="Transcendence")
     expect(guest.locator("#roomJourneyName")).to_have_text("Transcendence")
+    guest.locator("#readyRoom").click()
     host.locator("#startRoom").click()
     for tab in (host, guest):
         expect(tab.locator(".board .tile")).to_have_count(19)
@@ -399,6 +407,7 @@ def exercise(browser, url):
     assert first != second
     for page in (host, guest):
         assert page.evaluate("online.seats") == [first, second, first, second]
+    guest.locator("#readyRoom").click()
     host.locator("#startRoom").click()
     for page in (host, guest):
         page.wait_for_function("online?.match && s.phase === 'spread'")
@@ -520,6 +529,8 @@ def exercise(browser, url):
             third.wait_for_function("online?.seats[0]===online?.you && !!online && online.seats[2]===online.you")
             host.wait_for_function("!sending && online.seats[0]!==online.you")
     expect(host.locator("#extraTraveler")).to_have_count(0)
+    for person in (guest, third, fourth):
+        person.locator("#readyRoom").click()
     host.locator("#startRoom").click()
     for person in (host, guest, third, fourth):
         expect(person.locator(".seat.mine")).to_have_count(1)

@@ -52,6 +52,31 @@ test('Railway health, home and linked assets work without serving private source
     assert.equal((await get(file)).status, 404);
 });
 
+test('The room directory is available only on the development server', async t => {
+  for (const localPlay of [false, true]) {
+    const app = createApp({ localPlay });
+    await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
+    t.after(() => app.close());
+    const post = (route, data) => fetch('http://127.0.0.1:' + app.address().port + '/api/' + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    });
+    const host = await (await post('create', { name: 'Luz' })).json();
+    const listing = await post('listing', { code: host.code, token: host.token, listed: true, localPlay: true });
+    const browse = await post('browse', { localPlay: true });
+    if (!localPlay) {
+      assert.ok(!Object.hasOwn(host, 'listed'));
+      assert.equal(listing.status, 404);
+      assert.equal(browse.status, 404);
+      continue;
+    }
+    assert.equal(listing.status, 200);
+    assert.equal(browse.status, 200);
+    assert.equal(browse.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await browse.json(), { rooms: [{ code: host.code, hostName: 'Luz', journey: '5/5', count: 1 }] });
+    assert.equal((await post('join', { code: host.code, name: 'Ari' })).status, 200);
+  }
+});
+
 test('Development keeps both sound previews in the same panel alongside room transport', async (t) => {
   const app = createApp({ localPlay: true });
   await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));

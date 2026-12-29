@@ -121,10 +121,12 @@
     g.lineTo(split,y);g.closePath();g.fill();
   }
 
-  function flecks(g,v,node,t) {
+  function flecks(g,v,node,t,framed=false) {
     const {pt,n}=node;
     const unit=pt.q, pixel=v.pixel, h=v.height;
-    const scale=sat((unit/pixel-14)/29);
+    // The title is a tight crop with no HUD. Keep particles visible below
+    // the stone even when the title shrinks to a short landscape strip.
+    const scale=framed ? 1 : sat((unit/pixel-14)/29);
     if (!node.found || scale<=0 || pt.y>h*.77 || pt.x<-unit*2.7 || pt.x>v.width+unit*2.7) return;
     const palette=stoneColors[1+Math.sign(n)];
     const strength=scale*(node.primary || node.kind==='summit' || node.kind==='precipice' ? .96 : .56);
@@ -143,8 +145,12 @@
       const q=v.focal/depth;
       const x=v.cx+(pt.x-v.cx)*(q/unit)+bit.distance*cos(a)*q;
       const y=v.cy+(pt.y-v.cy)*(q/unit)-(rise*cp+away*sp)*q;
-      if (y>h*.75 || y<h*.23 || x<0 || x>v.width) continue;
-      const visible=sat((y/h-.23)*15)*sat((.75-y/h)*17)*sat((abs(x-pt.x)/unit-1.03)*2.5);
+      if (x<0 || x>v.width || y<0 || y>h) continue;
+      // Keep the same clear center on the title. Only open it below the rock.
+      const side=sat((abs(x-pt.x)/unit-1.03)*2.5);
+      const visible=framed
+        ? sat(min(x,v.width-x,y,h-y)/(unit*.36))*max(side,sat(((y-pt.y)/unit-1.1)*2.5))
+        : sat((y/h-.23)*15)*sat((.75-y/h)*17)*side;
       const alpha=strength*visible;
       if(alpha<.04) continue;
       if(rock) {
@@ -220,5 +226,5 @@
       g.restore();
     }
   }
-  window.CelestialAir={paint};
+  window.CelestialAir={paint,flecks};
 })();

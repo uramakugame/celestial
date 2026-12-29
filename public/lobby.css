@@ -81,7 +81,24 @@
 .viewPicker button:focus-visible { outline-offset:1px; }
 #roomCode { min-width:0; text-transform:uppercase; font-variant-numeric: tabular-nums; letter-spacing:.13em; }
 #roomCode::placeholder { text-transform:none; letter-spacing:0; }
-#createRoom { display:block; width:100%; margin-top:.82em; }
+.roomChoices { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.65em; margin-top:.82em; }
+.roomChoices button { min-width:0; padding-inline:.3em; }
+#lobby .roomListing {
+  display:flex; align-items:center; gap:.65em; margin-top:.7em; min-height:44px; cursor:pointer;
+  font-size:.95em; font-weight:500; letter-spacing:normal; text-transform:none; color:var(--action);
+}
+#lobby .roomListing input { flex:none; width:1.2em; min-height:0; height:1.2em; margin:0; padding:0; accent-color:var(--action); }
+#lobby .roomListing small { margin-top:.12em; font-size:.85em; font-weight:400; letter-spacing:normal; text-transform:none; }
+#modal:has(#roomListStatus) { width:min(92vw,32em); font-size:clamp(15px,1.1vw,19px); padding:1.2em; }
+#modal .roomListBar { display:flex; gap:1em; align-items:center; justify-content:space-between; }
+#roomListStatus { color:#bfcae0; font-size:.94em; }
+#refreshRooms { flex:none; color:var(--action); min-height:44px; }
+#roomList:not(:empty) { display:grid; gap:.5em; margin-top:.8em; max-height:53svh; overflow:auto; padding:4px; }
+#roomList button { display:flex; justify-content:space-between; align-items:center; text-align:left; gap:.6em; }
+#roomList button > span { min-width:0; overflow-wrap:anywhere; }
+#roomList button span span { display:block; font-size:.88em; color:#bfcae0; }
+#roomList button b { letter-spacing:.12em; font-family:var(--serif); font-size:1.1em; }
+@media (max-width:365px) { .roomChoices button { font-size:.91em; min-height:44px; } }
 #foyer .primary:hover { color:#251b11; background:linear-gradient(110deg,#ffe7bb,#efba75); }
 .codeRow, .frontLinks, .invite, .roomActions { display:flex; align-items:center; gap:.65em; }
 .codeRow button { flex:none; padding-inline:1.25em; }
@@ -98,16 +115,16 @@
 .frontLinks button:hover { color:#ffe3ad; }
 #entryError:not(:empty) { color: #ffba9a; margin-top:.86em; }
 #lobby .between { gap:.4em; }
-#lobby .invite {
-  background: linear-gradient(110deg,#6c618830,#595e7715);
-  border:1px solid var(--line);
-  margin-top:1.3em;
-  padding:.8em 1em;
-  border-radius:.65em;
-  justify-content:space-between;
+#lobby .invite { margin-top:1.3em; align-items:stretch; }
+#copyCode {
+  flex:1; display:flex; align-items:center; justify-content:space-between;
+  gap:.65em; padding:.45em .95em; background-color:#0a122280;
 }
-#inviteCode { display:block; margin-top:.1em; font:bold 1.65em/1.15 Georgia,serif; letter-spacing:.14em; color:#ffdfaa; }
-#copyInvite { font-size:.87em; }
+#copyCode:enabled:hover { background-color:#222f47; }
+#inviteCode { font:bold 1.45em/1.15 Georgia,serif; letter-spacing:.14em; color:#ffdfaa; }
+#copyCode svg { flex:none; width:1.2em; height:1.2em; color:#bbcade; }
+#copyCode:is(:hover,:focus-visible) svg { color:var(--action); }
+#copyInvite { font-size:.9em; padding-inline:1em; }
 .members { margin:.9em 0; }
 .member {
   display:flex; gap:.7em; align-items:center; padding:.7em 0; min-height:3.45em;
@@ -115,6 +132,7 @@
 }
 .member small { display:block; font-size:.68em; letter-spacing:.09em; }
 .member b { font-weight:500; }
+.member .playerReady { color:var(--action); }
 .presence { width:.55em; height:.55em; border-radius:50%; background:#817a86; flex:none; }
 .presence.online {background:var(--action); box-shadow:0 0 10px #81efdc66;}
 .stones {display:flex; margin-left:auto; gap:.3em; font-size:.92em; }
@@ -128,6 +146,7 @@
 .allocation button[data-dress]:is(:hover,:focus-visible) {background:#b2ddff14; border-color:var(--c);}
 .allocation canvas {position:static; flex:none; width:2.6em; height:auto; image-rendering:pixelated;}
 .roomActions {justify-content:space-between; }
+.roomActions :is(#startRoom,#readyRoom) { min-width:min(10em,55%); }
 #lobby #leaveRoom { background:transparent; border-color:transparent; color:#c7d0e4; padding-inline:.24em; }
 #networkMessage {
   position:fixed; z-index:10; bottom:1.4em; left:50%; transform:translateX(-50%);
@@ -177,12 +196,15 @@
   .divider {margin:1.6em 0;}
   .frontLinks {margin-top:1.2em;padding-top:.6em;}
   .frontLinks button {font-size:.9em;}
-  #lobby .invite {padding:.7em;}
+  #copyCode {padding-inline:.7em;}
+  #copyInvite {padding-inline:.65em;}
   .roomActions button {padding-inline:.6em;}
   #inviteCode {font-size:1.25em;}
   .member {gap:.4em;}
 }
 @media (max-width: 365px) {
+  #copyCode {gap:.4em;padding-inline:.5em;}
+  #copyInvite {font-size:.84em;}
   .arrival {padding:1.25em;}
   .codeRow button {padding-inline:.6em;}
   .frontLinks button {font-size:.81em;}
@@ -238,7 +260,7 @@
   #entry p {font-size:.91em;margin:.3em 0 .65em;}
   #entry input,#entry button {min-height:40px;padding:.48em .7em;}
   #entry #displayName {margin-top:.22em;}
-  #entry #createRoom {margin-top:.5em;}
+  #entry .roomChoices {margin-top:.5em;}
   #entry .divider {margin:1em 0;}
   #entry .frontLinks {margin-top:.6em;padding-top:.2em;}
   #entry .frontLinks button {padding-inline:0;}
@@ -249,10 +271,51 @@
   #entry .divider {margin:.6em 0;}
 }
 
-/* Keep the stone and both layers of its cast together as it floats. */
+/* Anchor each flight to the open sky above the compass, even on narrow screens. */
+.shootingStars {display:none;}
 @media (prefers-reduced-motion:no-preference) {
-  #haven {animation:havenDrift 6.8s ease-in-out infinite;}
   #foyer .frontTitle {position:relative;}
+  .front:has(#home:not([hidden]) #titleActions:not([hidden])) .shootingStars {
+    display:block; position:absolute; inset:auto 0 100%; height:20svh;
+    overflow:clip; pointer-events:none;
+  }
+  /* The board shares the flight, behind the canvases and Celestial controls. */
+  #vista .shootingStars {
+    display:block; position:absolute; inset:0 0 auto; height:24svh;
+    overflow:clip; pointer-events:none;
+  }
+  #vista .shootingStars i {display:none; animation-delay:0s; animation-iteration-count:1;}
+  #vista[data-streak="1"] .shootingStars i:nth-child(1),
+  #vista[data-streak="2"] .shootingStars i:nth-child(2),
+  #vista[data-streak="3"] .shootingStars i:nth-child(3) {display:block;}
+  .shootingStars i {
+    --direction:1; --angle:19deg;
+    position:absolute; right:52%; bottom:10%; width:min(23vw,17svh,180px); height:2px;
+    transform-origin:right center; opacity:0;
+    background:linear-gradient(90deg,transparent,#92c6ff44 42%,#d3eeffac 82%,#fff6d2);
+    border-radius:100% 0 0 100%;
+    /* Start gaps of 12.5, 17.5 and 14 seconds. The flight takes 1.32s. */
+    animation:shootingStar 44s linear 1s infinite;
+  }
+  .shootingStars i::after {
+    content:''; position:absolute; right:-2px; top:-1px;
+    width:4px; height:4px; border-radius:50%; background:#fffde8;
+    box-shadow:0 0 5px 1px #ffe7a9,0 0 13px 3px #aedfffaa;
+  }
+  .shootingStars i:nth-child(2) {
+    --direction:-1; --angle:24deg; right:43%; bottom:17%;
+    width:min(20vw,13svh,145px); animation-delay:13.5s;
+  }
+  .shootingStars i:nth-child(3) {
+    --angle:14deg; right:19%; bottom:24%;
+    width:min(24vw,18svh,190px); animation-delay:31s;
+  }
+  /* A shallow strip of sky remains above the title in phone landscape. */
+  @media (max-height:550px) {
+    .shootingStars i {--angle:10deg;bottom:4%;}
+    .shootingStars i:nth-child(2) {--angle:13deg;bottom:5%;}
+    .shootingStars i:nth-child(3) {--angle:8deg;bottom:4%;}
+  }
   #foyer .frontTitle::before, #foyer .frontTitle::after,
   #foyer .frontTitle h1::before, #foyer .frontTitle h1::after {
     content:''; position:absolute; pointer-events:none;
@@ -261,18 +324,21 @@
       radial-gradient(ellipse 11% 50%,#ffffea,transparent),
       radial-gradient(ellipse 50% 11%,#fff8d7,transparent),
       radial-gradient(ellipse 48% 42%,#ffedbc99,transparent);
-    animation:havenGlint 29s ease-in-out infinite;
+    /* Start gaps of 9, 10.5, 8.5 and 10 seconds. Each glint lasts 2.32s. */
+    animation:havenGlint 38s ease-in-out infinite;
   }
   #foyer .frontTitle::before {left:18%;top:1.4svh;animation-delay:1.1s;}
-  #foyer .frontTitle::after {right:28%;top:-3svh;animation-delay:8s;}
-  #foyer .frontTitle h1::before {left:38%;top:-5svh;animation-delay:16.5s;}
-  #foyer .frontTitle h1::after {right:12%;top:1.7svh;animation-delay:22s;}
+  #foyer .frontTitle::after {right:28%;top:-3svh;animation-delay:10.1s;}
+  #foyer .frontTitle h1::before {left:38%;top:-5svh;animation-delay:20.6s;}
+  #foyer .frontTitle h1::after {right:12%;top:1.7svh;animation-delay:29.1s;}
 }
-@keyframes havenDrift {
-  0%,100% {transform:translateY(1.3%);}
-  50% {transform:translateY(-1.3%);}
+@keyframes shootingStar {
+  0% {opacity:0;transform:scaleX(var(--direction)) rotate(var(--angle)) translateX(-210%) scaleX(.12);}
+  0.825% {opacity:.95;transform:scaleX(var(--direction)) rotate(var(--angle)) translateX(-146%) scaleX(1);}
+  1.875% {opacity:.85;}
+  3%,100% {opacity:0;transform:scaleX(var(--direction)) rotate(var(--angle)) translateX(0) scaleX(.04);}
 }
 @keyframes havenGlint {
-  0%,8%,100% {opacity:0;transform:scale(.3);}
-  3% {opacity:.9;transform:scale(1.1);}
+  0%,6.10526%,100% {opacity:0;transform:scale(.3);}
+  2.28947% {opacity:.9;transform:scale(1.1);}
 }

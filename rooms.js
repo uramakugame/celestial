@@ -24,20 +24,29 @@ function makePlayer(value) {
   const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/ +/g, ' ') : '';
   requireRoom(name && [...name].length <= 16 && !/[<>\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u.test(name),
     400, 'Enter a name of up to 16 characters.');
-  return { id: secret(8), name, token: secret(24), lastSeen: 0, online: true, absent: false };
+  return { id: secret(8), name, token: secret(24), lastSeen: 0, online: true, absent: false, ready: false };
 }
 
 function canRemove(room, caller, player) {
   return player !== caller && ((!room.match && room.host === caller.id) || player.absent);
 }
 
-// Lobby seats move as people join. Follow each player's first, second, etc.
+function clearReady(room) {
+  // The next publication is the first snapshot of the changed setup.
+  // Later cosmetic updates and other guests' confirmations stay compatible.
+  room.readySince = room.version + 1;
+  for (const player of room.players) player.ready = false;
+}
+
+// Room seats move as people join. Follow each player's first, second, etc.
 // traveler and leave any newly acquired seats at their own default.
 function reseat(room, doubleId = room.host) {
   const byOwner = new Map(room.players.map(({ id }) => [id,
     room.looks.filter((_, i) => room.seats[i] === id),
   ]));
-  room.seats = travelerSeats(room.players.map((p) => p.id), doubleId);
+  const seats = travelerSeats(room.players.map((p) => p.id), doubleId);
+  if (seats.some((id, i) => id !== room.seats[i])) clearReady(room);
+  room.seats = seats;
   room.looks = room.seats.map(id => byOwner.get(id).shift() ?? null);
 }
 
@@ -75,10 +84,12 @@ function snapshot(room, caller) {
     host: room.host,
     players: room.players.map((p) => ({
       id: p.id, name: p.name, online: p.online, canRemove: canRemove(room, caller, p),
+      ready: !room.match && (p.id === room.host || p.ready),
     })),
     seats: [...room.seats],
     looks: [...room.looks],
     journey: room.journey,
+    ...(room.listed === undefined ? {} : { listed: room.listed }),
     version: room.version,
     revision: room.revision,
     match: room.match?.view() ?? null,
@@ -124,6 +135,7 @@ function waitForUpdate(room, caller, duration, signal) {
 // One registry per HTTP server. The room code is an invitation. Only an
 // individual session token grants control over an existing player's seats.
 function createRooms({
+  localPlay = false,
   createMatch = (names, journey) => require('./match').createMatch(names, null, journey),
   now = Date.now,
   waitMs = 12_000,
@@ -144,8 +156,11 @@ function createRooms({
   function depart(room, player) {
     room.players.splice(room.players.indexOf(player), 1);
     if (!room.players.length) return expire(room);
-    if (player.id === room.host)
+    if (player.id === room.host) {
       room.host = (room.players.find((p) => p.online) ?? room.players[0]).id;
+      // The departing host's decision to be listed cannot carry over.
+      if (localPlay) room.listed = false;
+    }
     if (room.match) {
       reassign(room, player.id);
       room.revision++;
@@ -204,6 +219,19 @@ function createRooms({
     requireRoom(!stopped, 503, 'Server restarting. Please reconnect.');
     requireRoom(data && typeof data === 'object' && !Array.isArray(data), 400, 'Invalid request.');
     const time = now();
+    if (command === 'browse' || command === 'listing')
+      requireRoom(localPlay, 404, 'Unknown room request.');
+    if (command === 'browse') {
+      // A read must neither refresh presence nor disclose private room data.
+      const entries = [];
+      for (const room of rooms.values()) {
+        if (!room.listed || room.match || room.players.length >= 4 || time - room.updated >= idleMs) continue;
+        const host = room.players.find(p => p.id === room.host);
+        if (time - host.lastSeen >= offlineAfter) continue;
+        entries.push({ code: room.code, hostName: host.name, journey: room.journey, count: room.players.length });
+      }
+      return { rooms: entries };
+    }
     if (command === 'create') {
       const caller = makePlayer(data.name);
       if (rooms.size >= capacity) clean(time);
@@ -213,8 +241,9 @@ function createRooms({
       caller.lastSeen = time;
       const room = {
         code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
+        listed: localPlay ? false : undefined,
         looks: Array(4).fill(null),
-        version: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
+        version: 1, readySince: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
       };
       rooms.set(code, room);
       return { ...snapshot(room, caller), token: caller.token };
@@ -267,7 +296,18 @@ function createRooms({
       depart(room, player);
       return receiptOnly ? { version: room.version } : snapshot(room, caller);
     }
-    if (command === 'appearance') {
+    if (command === 'ready') {
+      requireRoom(!room.match, 409, 'This journey has already started.');
+      requireRoom(caller.id !== room.host, 403, 'The host confirms by starting the journey.');
+      requireRoom(typeof data.ready === 'boolean', 400, 'Choose whether you are ready.');
+      if (data.ready && data.version !== undefined) {
+        requireRoom(Number.isSafeInteger(data.version) && data.version >= room.readySince && data.version <= room.version,
+          409, 'The room setup changed. Review it and mark ready again.');
+      }
+      if (caller.ready === data.ready)
+        return receiptOnly ? { version: room.version } : snapshot(room, caller);
+      caller.ready = data.ready;
+    } else if (command === 'appearance') {
       const { seat } = data;
       requireRoom(Number.isInteger(seat) && seat >= 0 && seat < room.seats.length, 400, 'Choose a traveler.');
       requireRoom(room.seats[seat] === caller.id, 403, 'Choose a traveler you lead.');
@@ -291,7 +331,7 @@ function createRooms({
       }
       room.revision++;
     } else {
-      requireRoom(['assign', 'journey', 'start', 'reset'].includes(command), 404, 'Unknown room request.');
+      requireRoom(['assign', 'journey', 'listing', 'start', 'reset'].includes(command), 404, 'Unknown room request.');
       requireRoom(room.host === caller.id, 403, 'Only the host can do that.');
       if (command === 'reset') {
         requireRoom(room.match?.ended(), 409, 'Finish this journey first.');
@@ -300,8 +340,12 @@ function createRooms({
         room.revision++;
       } else {
         requireRoom(!room.match, 409, 'This journey has already started.');
-        if (command === 'journey') {
+        if (command === 'listing') {
+          requireRoom(typeof data.listed === 'boolean', 400, 'Choose whether to list this room.');
+          room.listed = data.listed;
+        } else if (command === 'journey') {
           requireRoom(journeys.includes(data.journey), 400, 'Choose a journey.');
+          if (room.journey !== data.journey) clearReady(room);
           room.journey = data.journey;
         } else if (command === 'assign') {
           requireRoom(room.players.length === 3 && room.players.some((p) => p.id === data.id),
@@ -309,7 +353,10 @@ function createRooms({
           reseat(room, data.id);
         } else {
           requireRoom(room.players.every((p) => p.online), 409, 'Wait for everyone to reconnect or remove offline players.');
+          requireRoom(room.players.every((p) => p.id === room.host || p.ready), 409, 'Wait for everyone to be ready.');
           room.match = createMatch(travelerNames(room.players, room.seats), room.journey);
+          clearReady(room);
+          if (localPlay) room.listed = false;
           room.revision++;
         }
       }

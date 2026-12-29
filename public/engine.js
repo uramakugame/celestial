@@ -120,8 +120,8 @@ function resetSpread(k = -1) {
   s.revealed = k < 0 ? [] : [k];
   s.sky = k;
 }
-// The Observatory belongs to the board. Another traveler can keep it open
-// while the player rolling the dice decides whether to change the sky.
+// Occupation opens the Observatory. Only the traveler choosing the star
+// needs to be able to benefit from it.
 function observing() {
   return s.rolled && s.spread.length - s.revealed.length >= 2 && !protectedByFool() &&
     s.p.some((p) => at(p.x) === Path.Observatory);

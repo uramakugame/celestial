@@ -624,7 +624,7 @@ function spreadRow() {
 }
 function skyStatus(k = s.sky) {
   if (k < 0 || s.phase === 'end') return '';
-  if (protectedByFool()) return 'The Fool silences the sky.';
+  if (protectedByFool()) return 'The Fool silences the sky for this traveler.';
   if (!active(k)) return pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';
   if (k === Sky.Communion && canQuiet()) return 'Choose a face-up Celestial to quiet it.';
   if (path() === Path.ShrineOfVows && [Sky.Oppression, Sky.Providence, Sky.Duality].includes(k))
@@ -651,7 +651,7 @@ function skyStatus(k = s.sky) {
 }
 function pathStatus(x) {
   if (x !== s.origin || !isPath(x) || !['before', 'after'].includes(s.phase)) return '';
-  if (protectedByFool()) return 'The Fool silences this Path.';
+  if (protectedByFool()) return 'The Fool silences this Path for this traveler.';
   if (at(x) !== path()) return (x > 0 ? 'Benevolence' : 'Eclipse') + ' suppresses this Path.';
   if (s.phase === 'after') {
     let name = paths[path()][0];
@@ -934,7 +934,7 @@ function stage(castIndex, options) {
         here() > 0
           ? 'Light wins the game. Dark returns you to ' + loc(here() - 1) + '.'
           : 'Light returns you to ' + loc(here() + 1) + '. Dark ends the journey.';
-    else if (protectedByFool()) desc = 'The Fool silences Path and sky.';
+    else if (protectedByFool()) desc = 'The Fool silences Path and sky for this traveler.';
     else if (path() >= 0) desc = '<b>' + pathName(path()) + '</b> · ' + paths[path()][1];
     else if (!here()) desc = 'Light lets you choose. Dark pulls you left.';
     else desc = pathStatus(here());
@@ -1049,8 +1049,8 @@ function stage(castIndex, options) {
       note = 'Along the way · ' + arr(lightLimit(), (i) => gname(s.slot[i + 1])).join(' · ');
     if (localGame()) main.push(button('New journey', setup, 'primary'));
     else if (online && online.host === online.you)
-      main.push(button('Return to lobby', () => roomUpdate('reset'), 'primary'));
-    else if (online) desc += ' Wait for the host to return to the lobby.';
+      main.push(button('Return to room', () => roomUpdate('reset'), 'primary'));
+    else if (online) desc += ' Wait for the host to return to the room.';
     if (!skyward) main.push(button('Journey log', historyView));
   }
 

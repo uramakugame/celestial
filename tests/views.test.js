@@ -115,7 +115,7 @@ function boot(local=storage(),reduceMotion=false,fetch,{production=false,search=
   document.getElementById=$;document.createElement=t=>new Element(t);document.body=document.querySelector('body');document.documentElement=document;
   const resizeEvents=[],keyCapture=[];
   let queue=[],now=1000;
-  const context={structuredClone,document,console,fetch,TextEncoder,AbortSignal,performance:{now:()=>now},ResizeObserver:class{observe(){}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
+  const context={structuredClone,document,console,fetch,TextEncoder,AbortSignal,performance:{now:()=>now},ResizeObserver:class{constructor(callback){this.callback=callback}observe(el){if(el.id==='haven')el.onResize=this.callback}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
     localStorage:local,sessionStorage:session,location:{search,protocol:'https:',href:'https://example.test/'},URL,
     requestAnimationFrame:f=>queue.push(f),setTimeout(){},clearTimeout(){},innerWidth:1450,innerHeight:890,devicePixelRatio:1,
     addEventListener(name,fn,opt){
@@ -154,6 +154,97 @@ function choose(client,which) {
   assert.equal(pick['aria-pressed'],'true');
   assert.equal(client.run('CelestialWorld.isSkyward()'),which==='skyward');
 }
+test('The title draws the Origin glow behind the platform in both phone orientations',()=>{
+  const {$,run}=boot(storage(),true,undefined,{production:true});
+  const haven=$('haven'),[frame,base]=haven.querySelectorAll('canvas'),pen=base.getContext('2d');
+  for(const [w,h] of [[359,338],[380,156]]){
+    haven.clientWidth=w;haven.clientHeight=h;
+    const lights=[],points=[];
+    frame.getContext('2d').moveTo=(x,y)=>points.push([x,y]);
+    pen.createRadialGradient=(x,y)=>({addColorStop(stop,color){
+      if(stop===0)lights.push({x,y,color,layer:pen.globalCompositeOperation});
+    }});
+    run('refreshHavenTravelers()');
+    assert.ok(base.painted);
+    assert.ok(points.some(([x,y])=>x>0 && x<w && y>h*.75 && y<h),'Particles extend below the game HUD cutoff');
+    assert.ok(lights.some(({color})=>color==='#57ffca'),'Origin casts its ambient light');
+    assert.ok(lights.some(({x,y,color,layer})=>x>0 && x<w && y>h/2 && y<h &&
+      color==='#70e3ce' && layer==='destination-over'));
+  }
+});
+test('Title particles orbit behind a cached Origin mesh and respect reduced motion',()=>{
+  for(const reduced of [false,true]){
+    const {context,$,flush}=boot(storage(),reduced,undefined,{production:true});
+    const box=$('haven'),[frame,base]=box.querySelectorAll('canvas');
+    let tick=null,paints=0,frames=0;
+    const points=[];
+    context.devicePixelRatio=2;
+    context.setTimeout=callback=>{tick=callback};
+    base.getContext('2d').putImageData=()=>paints++;
+    frame.getContext('2d').moveTo=(x,y)=>points.push([x,y]);
+    frame.getContext('2d').drawImage=(source,x,y)=>{
+      assert.equal(source,base);
+      assert.deepEqual([x,y],[0,0]);
+      assert.equal(base.width,frame.width);
+      assert.equal(base.height,frame.height);
+      assert.ok(points.length,'Flecks are behind the stone');
+      frames++;
+    };
+    box.onResize();
+    assert.equal(frames,1);
+    const initial=points.splice(0);
+    assert.ok(initial.length>0);
+    assert.equal(paints,1);
+    if(reduced){
+      assert.equal(tick,null);
+      assert.equal(box.style.transform,'none');
+      continue;
+    }
+    flush(800);
+    tick();
+    assert.ok(points.length>0);
+    assert.notDeepEqual(points,initial);
+    assert.equal(paints,1);
+    for(let j=0;j<15;j++){
+      points.length=0;
+      flush(730);tick();
+      const shift=parseFloat(box.style.transform.slice('translateY('.length));
+      assert.ok(Number.isInteger(shift*context.devicePixelRatio));
+      assert.ok(points.every(([x,y])=>Math.abs(x-frame.width*.5)>frame.height*.18 ||
+        y>frame.height*.71),'No particles in front of the central compass');
+    }
+    assert.equal(frames,17);
+    assert.equal(paints,1);
+    box.clientWidth=390;box.clientHeight=320;
+    box.onResize();
+    assert.equal(frames,18);
+    assert.equal(paints,2);
+    base.handlers.contextrestored();
+    assert.equal(frames,19);
+    assert.equal(paints,3);
+    context.document.hidden=true;
+    points.length=0;
+    tick();
+    assert.equal(points.length,0);
+  }
+});
+test('Skyward reuses the title trails on a separate one-to-three minute clock',()=>{
+  for(const reduced of [false,true]){
+    const {run,flush,$}=boot(storage(),reduced);
+    run('playLocal();CelestialWorld.setView(true)');
+    const board=$('vista'),sky=board.querySelector('.shootingStars');
+    assert.equal(sky['aria-hidden'],'true');
+    assert.equal(sky.children.length,3);
+    let previous;
+    for(const [gap,pass] of [[60000,1],[135000,2],[90000,3],[180000,1],[105000,2],[60000,3]]){
+      run('render()');flush(gap-1);
+      assert.equal(board.dataset.streak,previous);
+      run('render()');flush(1);
+      previous=reduced?undefined:String(pass);
+      assert.equal(board.dataset.streak,previous);
+    }
+  }
+});
 test('Production keeps hosts, guests, reconnects and the tutorial in Skyward despite saved Table preferences',async t=>{
   const rooms=createRooms();
   t.after(rooms.shutdown);
@@ -196,9 +287,201 @@ test('Production keeps hosts, guests, reconnects and the tutorial in Skyward des
     c.run('closeDialog()');
   }
   await update(a,host);await update(b,guest);
+  await rooms.request('ready',{...auth(guest),ready:true});
   await rooms.request('start',auth(host));
   await update(a,host);await update(b,guest);
   await update(visit(),guest);
+});
+test('Development room selection fills the code, preserves the name and waits for Join room',async t=>{
+  const rooms=createRooms({localPlay:true});
+  t.after(rooms.shutdown);
+  let fail=false;
+  const query=async(route,options)=>{
+    assert.equal(route,'/api/browse');
+    assert.equal(options.method,'POST');
+    assert.equal(options.body,'{}');
+    if(fail)return {ok:false};
+    return {ok:true,json:()=>rooms.request('browse',{})};
+  };
+  const {$,document,run,resize}=boot(storage(),true,query);
+  $('openLobby').click();
+  assert.deepEqual($('createRoom').parentNode.children.map(el=>el.id),['createRoom','browseRooms']);
+  const host=await rooms.request('create',{name:'Luz'});
+  await $('browseRooms').onclick();
+  assert.match($('roomListStatus').textContent,/No rooms/);
+  assert.equal($('roomList').children.length,0);
+  fail=true;
+  await $('refreshRooms').onclick();
+  assert.match($('roomListStatus').textContent,/try again/);
+  assert.equal($('refreshRooms').disabled,false);
+  fail=false;
+  await rooms.request('listing',{code:host.code,token:host.token,listed:true});
+  for(const [w,h,name] of [[390,844,''],[844,390,'Ari']]){
+    resize(w,h);
+    $('displayName').value=name;
+    $('roomCode').value='';
+    if(!$('modal').open)await $('browseRooms').onclick();
+    else await $('refreshRooms').onclick();
+    assert.equal($('roomList').children.length,1);
+    $('roomList').firstChild.click();
+    assert.equal($('modal').open,false);
+    assert.equal($('roomCode').value,host.code);
+    assert.equal($('displayName').value,name);
+    assert.equal(document.activeElement,$(name?'joinRoom':'displayName'));
+    assert.ok($('joinRoom').classList.contains('primary'));
+    assert.equal(run('session'),null);
+  }
+  const production=boot(storage(),true,query,{production:true,search:'?preview=1'});
+  production.$('openLobby').click();
+  assert.equal(production.$('browseRooms'),null);
+  production.run('browseRooms()');
+  assert.equal(production.$('modal').open,false);
+});
+test('Only the development host may change listing from the room setup screen',async t=>{
+  const rooms=createRooms({localPlay:true});
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Luz'});
+  const guest=await rooms.request('join',{name:'Ari',code:host.code});
+  for(const {code,token} of [host,guest]){
+    const {$,context,run}=boot();
+    context.received=await rooms.request('state',{code,token});
+    context.socket={connected:true,timeout(){return this},
+      emitWithAck(event,path,data){return rooms.request(path,{code,token,...data},undefined,true)}};
+    run('session={ready:true,outbox:[],socket};receiveRoom(received,true)');
+    if(token===guest.token){
+      assert.equal($('listRoom'),null);
+      continue;
+    }
+    const sub=rooms.subscribe({code,token},next=>{
+      context.received=next;
+      run('receiveRoom(received)');
+    },assert.fail);
+    assert.equal(run('online.listed'),false);
+    for(const checked of [true,false,true]){
+      const target=$('listRoom');
+      target.checked=checked;
+      await target.onchange({target});
+      assert.equal(run('online.listed'),checked);
+      assert.equal((await rooms.request('browse',{})).rooms.length,Number(checked));
+    }
+    sub.detach();
+  }
+});
+test('Ready and Begin journey share one room action and follow the server for both players',async t=>{
+  for(const production of [true,false]){
+    const rooms=createRooms({localPlay:!production}),connections=[];
+    t.after(()=>{for(const sub of connections)sub.detach();rooms.shutdown()});
+    const host=await rooms.request('create',{name:'Luz'});
+    const guest=await rooms.request('join',{name:'Ari',code:host.code});
+    async function visit({code,token}){
+      const client=boot(storage(),true,undefined,{production});
+      client.context.socket={connected:true,timeout(){return this},
+        emitWithAck(event,path,data){return rooms.request(path,{code,token,...data},undefined,true)}};
+      client.run('session={ready:true,outbox:[],socket}');
+      const update=next=>{client.context.received=next;client.run('receiveRoom(received)')};
+      update(await rooms.request('state',{code,token}));
+      const sub=rooms.subscribe({code,token},update,assert.fail);
+      connections.push(sub);
+      return client;
+    }
+    const a=await visit(host),b=await visit(guest);
+    assert.equal(a.$('readyRoom'),null);
+    assert.equal(b.$('startRoom'),null);
+    assert.equal(a.$('startRoom').disabled,true);
+    assert.equal(a.$('startRoom').parentNode.className,b.$('readyRoom').parentNode.className);
+    for(const ready of [true,false,true]){
+      await b.$('readyRoom').onclick();
+      for(const c of [a,b]){
+        assert.equal(c.run('online.players[1].ready'),ready);
+        assert.equal(c.document.querySelectorAll('.playerReady').length,ready?2:1);
+      }
+      assert.equal(a.$('startRoom').disabled,!ready);
+      assert.equal(b.$('readyRoom').classList.contains('primary'),!ready);
+    }
+    await rooms.request('journey',{code:host.code,token:host.token,journey:'9/9'});
+    assert.equal(a.$('startRoom').disabled,true);
+    assert.equal(b.$('readyRoom').classList.contains('primary'),true);
+    await b.$('readyRoom').onclick();
+    await rooms.request('start',{code:host.code,token:host.token});
+    assert.ok(a.run('online.match') && b.run('online.match'));
+    b.run('roomDetails()');
+    assert.equal(b.$('modal').querySelectorAll('.playerReady').length,0);
+  }
+});
+test('A delayed Mark ready only confirms the setup the guest saw',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Luz'});
+  const {code,token,version}=await rooms.request('join',{name:'Ari',code:host.code});
+  const {$,context,run}=boot(storage(),true,undefined,{production:true});
+  const sent=[];
+  context.received=await rooms.request('state',{code,token});
+  context.socket={connected:true,timeout(){return this},emitWithAck(event,path,data){
+    if(path==='ready')sent.push(data.version);
+    return rooms.request(path,{code,token,...data},undefined,true);
+  }};
+  run('session={ready:true,outbox:[],socket};receiveRoom(received,true)');
+  // The host changes journey before the guest receives the new snapshot.
+  const changed=await rooms.request('journey',{code,token:host.token,journey:'9/9'});
+  await $('readyRoom').onclick();
+  assert.deepEqual(sent,[version]);
+  assert.match($('networkMessage').textContent,/setup changed/);
+  assert.equal(run('online.journey'),'9/9');
+  assert.equal(run('online.players[1].ready'),false);
+  await assert.rejects(rooms.request('start',{code,token:host.token}),{status:409});
+  await $('readyRoom').onclick();
+  assert.deepEqual(sent,[version,changed.version]);
+  assert.ok((await rooms.request('start',{code,token:host.token})).match);
+});
+test('Room code and invite link copy separately and both paste into the four-character field',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Nova'});
+  const {$,context,run}=boot(storage(),true,undefined,{production:true});
+  context.location=new URL('https://example.test/?preview=1#private');
+  context.received=host;
+  run('session={outbox:[]};receiveRoom(received,true)');
+  let copied;
+  context.navigator={clipboard:{writeText:async value=>{copied=value}}};
+  assert.equal($('inviteCode').parentNode,$('copyCode'));
+  assert.equal($('copyCode')['aria-label'],'Copy room code '+host.code);
+  assert.equal($('copyCode').firstElementChild,$('inviteCode'));
+  assert.equal($('copyCode').lastElementChild.tagName,'SVG');
+  assert.equal($('copyCode').lastElementChild['aria-hidden'],'true');
+  await run($('copyCode').onclick);
+  assert.equal(copied,host.code);
+  await run($('copyInvite').onclick);
+  const invite='https://example.test/?room='+host.code;
+  assert.equal(copied,invite);
+
+  context.navigator={};
+  const fallback=$('manualInvite');
+  fallback.select=function(){copied=this.value};
+  for(const [button,expected] of [['copyCode',host.code],['copyInvite',invite]]){
+    await run($(button).onclick);
+    assert.equal(fallback.hidden,false);
+    assert.equal(copied,expected);
+  }
+  const guest=boot(storage(),true,undefined,{production:true});
+  guest.context.location=new URL('https://example.test/');
+  const field=guest.$('roomCode');
+  field.maxLength=Number(field.maxlength);
+  function paste(value){
+    let prevented=false;
+    field.onpaste({clipboardData:{getData:()=>value},preventDefault(){prevented=true}});
+    if(!prevented)field.value=value.slice(0,field.maxLength);
+  }
+  for(const value of [host.code,invite+'#sky',invite.toLowerCase()]){
+    paste(value);
+    assert.equal(field.value,host.code);
+    assert.ok(guest.$('joinRoom').classList.contains('primary'));
+    assert.equal(guest.run('session'),null);
+  }
+  for(const value of [invite+'AB',invite.replace('example.test','other.test'),host.code+'AB']){
+    paste(value);
+    assert.equal(field.value,'');
+    assert.ok(guest.$('entryError').textContent);
+  }
 });
 test('Production offers a retry if the Skyward renderer cannot start',()=>{
   const {run,$,context,document}=boot(storage(),true,undefined,{production:true});
@@ -304,6 +587,7 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   choose(b,'skyward');
   assert.equal(a.run('CelestialWorld.isSkyward()'),false);
   assert.ok(!b.$('startRoom'));
+  await rooms.request('ready',{...auth(guest),ready:true});
   let state=await rooms.request('start',auth(host));
   await update(a,host);await update(b,guest);
   assert.ok(b.document.body.classList.contains('is-world'));
@@ -311,6 +595,11 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   assert.equal(b.run('mayPlay()'),false);
   b.$('hud-menu').click();
   assert.equal(b.document.querySelectorAll('.wayChoices [data-way]').length,6,'Online Journey menu has six choices');
+  b.run('const menuPop=pop;let selectedTitle;pop=(title,html)=>{selectedTitle=title;menuPop(title,html)}');
+  b.document.querySelector('.wayChoices [data-way="1"]').click();
+  assert.equal(b.run('selectedTitle'),'How to play');
+  b.run('closeDialog()');
+  b.$('hud-menu').click();
   b.document.querySelector('.wayChoices [data-way="0"]').click();
   assert.ok(b.$('leaveRoom'),'Room opens from the first menu slot');
   b.run('closeDialog()');
@@ -709,6 +998,7 @@ test('Guests equip only their seats and share a look through the lobby and in-ga
     assert.equal(client.run('CelestialWorld.styleFor(3).name'),'Vega');
     assert.equal(client.run('online.revision'),0);
   }
+  await rooms.request('ready',{code:guest.code,token:guest.token,ready:true});
   const state=await rooms.request('start',{code:host.code,token:host.token});
   const before=a.run('JSON.stringify(s)');
   assert.equal(b.run('mayPlay()'),false);
@@ -872,7 +1162,7 @@ test('Journey menu keeps the introduction short and groups keyboard shortcuts by
   }
   $('hud-menu').click();
   const choices=Array.from(run('page.html').matchAll(/data-way="(\d+)">([^<]+)/g),m=>m[2]);
-  assert.ok(choices.includes('How to play'));
+  assert.equal(choices[1],'How to play');
   assert.ok(!choices.includes('Travelers'));
   assert.ok(!choices.includes('Resume')&&!choices.includes('Journey log'));
   assert.ok(!choices.includes('Camera controls'));
@@ -1022,6 +1312,7 @@ test('A guest can react off-turn only as their own travelers, using the full boa
   const host=await rooms.request('create',{name:'Ada'});
   const guest=await rooms.request('join',{name:'Kai',code:host.code});
   const auth=({code,token})=>({code,token});
+  await rooms.request('ready',{...auth(guest),ready:true});
   await rooms.request('start',auth(host));
   const {run,$,flush,context,press}=boot();
   context.received=await rooms.request('state',auth(guest));
@@ -1297,4 +1588,35 @@ test('Skyward floats only matching faces, keeping winners and Balance still',()=
   check('play("nextTurn")','');
   check('preset(43);play("move",-3)','');
   check('preset(6);play("settleTie")','Dark,Light');
+});
+
+test('Export copies only the selected traveler and preserves accessories on import in another browser',async()=>{
+  const local=storage(),client=boot(local),{$,context}=client;
+  openTravelers(client);
+  $('outfitExportJSON').click();
+  assert.equal(JSON.parse($('outfitText').value).name,'Jade');
+  assert.deepEqual(savedDesigns(local),[]);
+  $('outfitBack').click();
+  const design={...travelerDesign,accessory:{anchor:'crown',colors:['#174C52','#348597','#83BCB1','#F2F3D6'],
+    rows:['.........','....1....','...132...','..13421..','.1234321.','..12341..','...121...','....1....','.........']}};
+  pasteTraveler($,design);
+  $('outfitSave').click();
+  $('outfitExportJSON').click();
+  let copied='';
+  context.navigator={clipboard:{writeText:async text=>{copied=text}}};
+  await $('outfitCopy').onclick();
+  assert.deepEqual(JSON.parse(copied),design);
+  context.navigator={};
+  let selected='';
+  $('outfitText').select=function(){selected=this.value};
+  await $('outfitCopy').onclick();
+  assert.equal(selected,copied);
+  assert.deepEqual(savedDesigns(local),[design]);
+  const otherStorage=storage(),other=boot(otherStorage);
+  openTravelers(other);
+  other.$('outfitImportJSON').click();
+  other.$('outfitText').value=copied;
+  other.$('outfitPreviewText').click();
+  other.$('outfitSave').click();
+  assert.deepEqual(savedDesigns(otherStorage),[design]);
 });

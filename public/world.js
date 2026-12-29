@@ -377,10 +377,29 @@
       if(!busy() && !editing() && !document.body.classList.contains('cleanSky'))activate();
     },320);
   }
+  function cancelDrag() {
+    if(!drag)return;
+    if(drag.tile)editor.drop(drag.tile,true);
+    drag=null;
+    area.style.cursor='grab';
+  }
   function bindCamera() {
+    const span=touches=>{
+      const [a,b]=touches.values();
+      return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+    };
     area.addEventListener('pointerleave',()=>highlight(null));
     area.addEventListener('contextmenu',e=>e.preventDefault());
     area.addEventListener('pointerdown',e=>{
+      // Only pair contacts that started on this board. Lifting either finger
+      // must never turn a pinch into a tap on the island underneath it.
+      if(e.pointerType==='touch' && !e.isPrimary && drag?.touches){
+        area.setPointerCapture(e.pointerId);
+        drag.touches.set(e.pointerId,e);
+        if(drag.tile){editor.drop(drag.tile,true);drag.tile=null}
+        drag.pinching=drag.moved=true;
+        return;
+      }
       if (![0,1,2].includes(e.button) || !e.isPrimary) return;
       highlight(null);
       held.clear();
@@ -394,6 +413,7 @@
         Math.hypot(e.clientX-pendingPick.x,e.clientY-pendingPick.y)<9;
       cancelPick();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,moved:false,key:scene,panning,double};
+      if(e.pointerType==='touch')drag.touches=new Map([[e.pointerId,e]]);
       if(editing() && !drag.panning) {
         const node=hit(e);
         if(node)drag.tile=editor.grab(node,cam,ratio,surface.layers[0]);
@@ -401,6 +421,19 @@
       area.setPointerCapture(e.pointerId);
     });
     area.addEventListener('pointermove',e=>{
+      if(e.pointerType==='touch'){
+        const touches=drag?.touches;
+        if(!touches?.has(e.pointerId))return;
+        const prior=touches.size===2?span(touches):0;
+        touches.set(e.pointerId,e);
+        if(drag.pinching){
+          if(prior>=8 && !busy() && !scene.epilogue){
+            const gap=span(touches);
+            if(gap>=8 && gap!==prior){zoomBy(gap/prior);limitCamera()}
+          }
+          return;
+        }
+      }
       if (!drag) {
         const hitNode=hit(e);
         const node=hitNode?.badge && (architectPick || lesson)?null:hitNode;
@@ -425,8 +458,13 @@
       yaw=drag.yaw+dx*.005; pitch=drag.pitch+dy*.004;
       limitCamera();
     });
-    area.addEventListener('pointerup',e=>{
+    function release(e,canceled){
+      if(drag?.touches){
+        if(!drag.touches.delete(e.pointerId) || drag.touches.size)return;
+        if(drag.pinching)return cancelDrag();
+      }
       if (drag?.id!==e.pointerId) return;
+      if(canceled)return cancelDrag();
       if(editing()){
         if(drag.tile)editor.drop(drag.tile,drag.moved);
         drag=null;area.style.cursor='grab';return;
@@ -435,13 +473,15 @@
       const double=drag.double;
       drag=null; area.style.cursor='grab';
       if(tap && !busy())double?focus():selectAt(e);
-    });
+    }
+    area.addEventListener('pointerup',e=>release(e,false));
+    area.addEventListener('pointercancel',e=>release(e,true));
+    area.addEventListener('lostpointercapture',e=>release(e,true));
     // Respect the browser's double-click tolerance if it is more generous.
     area.addEventListener('dblclick',e=>{
       if(e.button!==0 || !pendingPick || busy() || editing())return;
       e.preventDefault();focus();
     });
-    area.addEventListener('lostpointercapture',()=>{if(drag?.tile)editor.drop(drag.tile,true);drag=null;area.style.cursor='grab'});
     area.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
     area.addEventListener('keydown',cameraKeys);
     area.addEventListener('wheel',e=>{
@@ -477,8 +517,8 @@
     document.addEventListener('keydown',keyPan,true);
     document.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);
     document.addEventListener('focusin',()=>held.clear());
-    document.addEventListener('visibilitychange',()=>{held.clear();cancelPick();if(!document.hidden)wake()});
-    window.addEventListener('blur',()=>{held.clear();cancelPick()});
+    document.addEventListener('visibilitychange',()=>{held.clear();cancelPick();if(document.hidden)cancelDrag();else wake()});
+    window.addEventListener('blur',()=>{held.clear();cancelPick();cancelDrag()});
     // A short object URL also works on engines which cap CSS variable lengths.
     let imageURL=window.CelestialSky;
     try {
@@ -498,8 +538,10 @@
     if (root?.isConnected) return;
     root=document.createElement('section');root.id='vista';
     root.setAttribute('aria-label','Floating journey board');
-    root.innerHTML='<div class="worldSky"></div><div class="space" tabindex="0" role="group" '+
-      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Scroll or use plus and minus to zoom. Zero resets. Select any Path name to preview. Select a highlighted island to move.">'+
+    root.innerHTML='<div class="worldSky"></div>'+
+      '<div class="shootingStars" aria-hidden="true"><i></i><i></i><i></i></div>'+
+      '<div class="space" tabindex="0" role="group" '+
+      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Pinch, scroll or use plus and minus to zoom. Zero resets. Select any Path name to preview. Select a highlighted island to move.">'+
       '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div>'+
       '<div class="lens"><button id="entirePath" aria-pressed="false">View all</button>'+
       '<button id="zoomOut3D" aria-label="Zoom out" title="Zoom out">−</button>'+
@@ -575,6 +617,11 @@
     const prev=scene && scene.journey===next.journey && scene.mode===next.mode &&
       scene.pawns.length===next.pawns.length && next.turn>=scene.turn &&
       (!next.opening || scene.opening) ? scene:null;
+    if(!prev){
+      nextStreak=stamp+streakGaps[0];
+      streakIndex=0;
+      delete root.dataset.streak;
+    }
     next.fromPick=!!prev?.nodes.some(node=>node.picked);
     // Selecting Paths and returning from the swap are pans. Preserve the
     // displayed scale even if a long roll already widened the current view.
@@ -767,7 +814,15 @@
     [v.x,v.y,v.z]=mix3(mix3([a.x,a.y,a.z],[v.x,v.y,v.z],home),anchor,follow);
     v.descent={follow,descent,point,t};
   }
+  // A separate sky clock survives turn changes. Stagger the three trails
+  // without consuming the game's dice randomness or queuing hidden-tab events.
+  const streakGaps=[60_000,135_000,90_000,180_000,105_000];
+  let nextStreak=Infinity,streakIndex=0;
   function paintFrame(now) {
+    if(now>=nextStreak && !reduced.matches && !scene.final && !editing()){
+      root.dataset.streak=String(1+streakIndex%3);
+      nextStreak=now+streakGaps[++streakIndex%streakGaps.length];
+    }
     const w=area.clientWidth,h=area.clientHeight;
     ratio=Math.min(2,devicePixelRatio||1,Math.sqrt(1450000/(w*h)));
     const width=Math.round(w*ratio),height=Math.round(h*ratio);

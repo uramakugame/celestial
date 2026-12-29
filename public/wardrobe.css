@@ -64,6 +64,8 @@
 #outfitGallery .outfitChoices>.outfitRow {margin-top:auto}
 .outfitRow,.outfitFooter {display:flex;align-items:center;gap:10px;min-width:0}
 .outfitChoices .outfitRow button:first-child {flex:1}
+#outfitGallery .outfitChoices>.outfitRow {flex-wrap:wrap;gap:6px}
+#modal #outfitWindow .outfitChoices .outfitRow button {padding-inline:.6em}
 #modal #outfitWindow #outfitCreate {color:var(--aqua);border-color:#8ff3df55;background:#143844}
 .outfitFooter {margin-top:18px;border-top:1px solid var(--line);padding-top:15px;justify-content:space-between}
 #outfitContext {color:var(--dim);font-size:.87em}

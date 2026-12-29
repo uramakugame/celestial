@@ -4,18 +4,19 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 
 ## Start a journey
 
-Choose **Begin journey** to see **Gather your companions**. Enter a name and create a lobby or use a friend's code to join. An invitation opens the form with the code filled in. **Tutorial** on the title or the form opens Skyward. When you exit, the game returns to the screen you came from and keeps the name, code and view preference.
+Choose **Begin journey** to see **Gather your companions**. Enter a name and create a room or use a friend's code to join. An invitation opens the form with the code filled in. **Tutorial** on the title or the form opens Skyward. When you exit, the game returns to the screen you came from and keeps the name, code and view preference.
 
 Production uses Skyward for every journey and for the Tutorial. In development, choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the development default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
 
-In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. On a touchscreen, drag with one finger to orbit and pinch with two to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
 
 In Skyward, press **Space** to roll. Press **Esc** to open the Journey menu, move with **WASD** or the arrow keys, and press **F** to select **Keyboard shortcuts**. On the board, **F** focuses the active traveler.
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
-- **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
+- **Solo play** uses the same room. Start the journey without inviting anyone to lead all four travelers.
 - **Play on this device** is available for development and the offline test export. The public beta leaves local saves untouched and only reconnects to online games.
-- **Create lobby** starts a private online table. Enter a name, then share **Copy invite link** or the four-character code. Friends can use **Join lobby** from another tab or device. Joining reserves a place until someone leaves. When everyone is present, the host chooses **Begin journey**. Everyone must join before play starts.
+- **Browse rooms** is available on the development server. Hosts can list a room to share its code, host name, journey and player count. Rooms start private. Full rooms and rooms without a connected host disappear from the list. Starting a game or changing hosts clears the listing.
+- **Create room** starts a private online table. Enter a name, then select the room code to copy it or choose **Copy invite link**. Friends can paste either into the room code field on the same site and choose **Join room**. Joining reserves a place until someone leaves. Guests choose **Mark ready** and can select **Wait** to withdraw their confirmation. The host is ready by default and can choose **Begin journey** when everyone is online and ready. Changing the journey, group or seat assignment clears guest readiness. Everyone must join before play starts.
 
 | People | Turn order | Travelers per person |
 | --- | --- | --- |
@@ -28,7 +29,7 @@ All four hands are visible. Each traveler keeps a separate hand and position. On
 
 To react in either view, press **R** or select the smile beside Sound. Choose a traveler you control with **1–4** or a portrait. Click an emote, or use **WASD** and **F** to send it. You can react on another person's turn. Reactions pause during scripted animations and disappear after a few seconds. They never enter the journey log.
 
-Choose your journey in local setup or as lobby host.
+Choose your journey in local setup or as room host.
 
 | Journey | Guides in hand at the start | Guides waiting in Darkness | Guides needed on the Light side |
 | --- | --- | --- | --- |
@@ -42,7 +43,7 @@ The server deals cards, rolls dice, validates actions and sends the same visible
 
 Your table immediately shows choices about a visible Guide at your location, the Architect's swap and the Alchemist's flip. You can follow these with another action, including **Roll dice** or **End turn**. The server checks each action in order. Other players see confirmed changes. If a decision is rejected or the connection drops, your table returns to the confirmed board and cancels pending choices.
 
-Refresh in the same tab to recover your place. The invite contains only the lobby code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. A finished group's host can return everyone to the lobby.
+Refresh in the same tab to recover your place. The invite contains only the room code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. A finished group's host can return everyone to the room.
 
 ## Playing at the table
 
@@ -54,7 +55,7 @@ Gold buttons advance the turn. Teal outlines identify available moves, dice chan
 
 Use the speaker on the home screen or at the table to adjust **Master**, **Music** and **Effects** or **Mute all**. This browser remembers your settings. Music starts as the page loads when your browser allows autoplay. Otherwise, a click, tap or keypress starts it. Audio pauses while the tab is hidden.
 
-Origin plays softly on the home screen and in the lobby. The same loop continues through the entire tutorial, including the Summit and ending. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
+Origin plays softly on the home screen and in the room. The same loop continues through the entire tutorial, including the Summit and ending. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
 
 The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Development and offline test builds also include **Animation sounds** to audition individual cues. Listening only affects your browser.
 
@@ -78,10 +79,11 @@ See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
 
 ## Custom travelers
 
-In the lobby, select one of your portraits or **My travelers**. The top row shows the travelers you lead. When you lead just one, the game selects it for you. Select an original or saved design to preview it, then choose **Use for** followed by your traveler’s name. **Equipped** marks the current look.
+In the room, select one of your portraits or **My travelers**. The top row shows the travelers you lead. When you lead just one, the game selects it for you. Select an original or saved design to preview it, then choose **Use for** followed by your traveler’s name. **Equipped** marks the current look.
 
-- **Create traveler** starts a fresh design. **Customize** uses an existing look as your starting point. Name the design in up to eight characters. The name belongs to the design and leaves your lobby name unchanged.
+- **Create traveler** starts a fresh design. **Customize** uses an existing look as your starting point. Name the design in up to eight characters. The name belongs to the design and leaves your room name unchanged.
 - Choose a hairstyle and skin tone, customize your cloak and scarf, and position an accessory. Each color row ends in a custom color picker. **Draw accessory** opens a nine-by-nine pixel grid with four shades and an eraser. Use the arrows or A and D to preview animations.
+- **Export** opens the selected traveler’s JSON. Choose **Copy JSON**, then **Import** in the other browser. Paste the design, choose **Preview**, then **Save**.
 - **Import** lets you copy the prompt for a character image you have permission to use. Paste the JSON response and choose **Preview** to open the same editor. A design can be up to 4 KB.
 - **Save** stores up to four custom designs in this browser on this site. The four originals have their own row. **Edit** updates the selected saved design in place. If all four slots are full, saving a new design asks you to choose and confirm which one to replace. **Delete** asks before removing the saved copy. Clearing site data also clears saved designs.
 - Saving, editing and deleting leave equipped travelers as they are. Select **Use for** to apply your changes. In online play, the server checks ownership and shares the equipped look with the current room. It stays with the room on reconnect. There is no public collection. The local preview keeps choices on this device.
@@ -95,7 +97,7 @@ npm ci
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). To play offline, run `npm run build` and open the versioned HTML file in `dist/`. The export includes local play, the tutorial and practice. Online lobbies need the running server. On a LAN, enter through a server address reachable from every device so the copied invitation works for the group.
+Open [localhost:3000](http://localhost:3000). To play offline, run `npm run build` and open the versioned HTML file in `dist/`. The export includes local play, the tutorial and practice. Online rooms need the running server. On a LAN, enter through a server address reachable from every device so the copied invitation works for the group.
 
 ## Railway
 
@@ -103,7 +105,7 @@ Deploy from the repository root. Railway detects the `Dockerfile`, which starts 
 
 In each environment, set **Healthcheck Path** to `/health` and **Healthcheck Timeout** to **30 seconds** under **Settings → Deploy**. When migrating from `railway.json`, verify these settings before the first Docker deployment.
 
-Deploy the public beta from `main`. The server uses Railway’s `RAILWAY_GIT_BRANCH` to enable local play and practice only on `development`. Production containers without a branch also default to lobbies and Tutorial.
+Deploy the public beta from `main`. The server uses Railway’s `RAILWAY_GIT_BRANCH` to enable local play and practice only on `development`. Production containers without a branch also default to rooms and Tutorial.
 
 Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow WebSocket upgrades and Socket.IO polling on `/socket.io/`. The browser prefers WebSocket and falls back to polling when necessary. On reconnect, the tab authenticates again and fetches the full public board without resending any move.
 
@@ -159,7 +161,7 @@ Shuffle the twelve Celestials once at setup. Choose one face-down Celestial to b
 
 **Communion** lets you quiet a Celestial instead of awakening one on a pair of 2s through 6s. Turn one face-up card face down in its own spot. You can choose Communion itself. This works even under Isolation or with all twelve cards face up. Double ones still clear the entire sky.
 
-**The Observatory** helps the whole group while a traveler stands there. When revealing a Celestial, choose two face-down cards, look at both and awaken one. Return the other face down in its spot. If only one remains, reveal it as usual. Choose whether to use Communion before looking. Double ones still clear the sky.
+**The Observatory** is open while any traveler stands there, including one affected by the Fool. If the Fool affects the traveler revealing a Celestial, they reveal just one card. Otherwise, choose two face-down cards, look at both and awaken one. Return the other face down in its spot. If only one remains, reveal it as usual. Choose whether to use Communion before looking. Double ones still clear the sky.
 
 **Oppression** pauses the turn when the initial Light die shows 6, even on double sixes. The active player must reroll Light once, or both dice under Duality. Then resolve the new roll normally. A later six cannot trigger Oppression again.
 
@@ -195,7 +197,7 @@ On a Light win, choose a step in either direction. A 6 showing on the Light die 
 
 **Retrace** toward Dark along a continuous stretch of discovered locations, even through Origin. If an empty Light space is immediately behind you, you may return directly to the nearest lower guided Light space or Origin. Each option uses your whole move.
 
-**Temple of Return** lets you travel directly to the revealed Temple on a Light win from Origin or Light if a Guide watches it. The trip uses your whole move. You can cross gaps, but you can only land at the Temple. The Fool blocks the shortcut.
+**Temple of Return** lets you travel directly to the revealed Temple on a Light win from Origin or Light if a Guide watches it. The trip uses your whole move. You can cross gaps, but you can only land at the Temple. If the Fool affects you where you start, you cannot take the shortcut. The Fool watching the Temple counts as a Guide and can affect you upon arrival under Transcendence.
 
 **Beacon Hill** lets you call one willing traveler per turn from deeper in Darkness, including the Precipice. You can call while standing there, even on arrival. You keep your move and the traveler brings their companions. Watching Guides stay in place. The Fool and Eclipse block the call.
 
@@ -232,7 +234,7 @@ The board and tutorial checks also accept a file URL for the offline export. The
 - `public/storage.js` validates and migrates saves, manages recovery and separates practice from play.
 - `public/practice.js` contains the playtest controls and presets.
 - `public/index.html` and `public/styles.css` define the layout.
-- `public/lobby.js` runs the home screen, lobby and synchronization. `public/seats.js` maps people to travelers for both modes.
+- `public/lobby.js` runs the home screen, room and synchronization. `public/seats.js` maps people to travelers for both modes.
 - `public/tutorial.js` contains the guided exercises. `public/tutorial.css` styles their instructions.
 - `match.js` runs the bundled rules for each room. `public/actions.js` defines the shared action names.
 - `rooms.js` tracks membership, presence and control. `server.js` handles the room API and public assets.

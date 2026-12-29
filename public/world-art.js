@@ -64,16 +64,19 @@
     }
     g.restore();
   }
+  function islandLight(g,view,node,t) {
+    const {x,y,q}=node.pt;
+    aura(g,view,node,t);
+    light(g,x,y-q*.25,3.2*q,hue(node.n),node.can?.34:.18);
+  }
   function skies(g,view,nodes,t) {
     const w=view.width,h=view.height;
     g.clearRect(0,0,w,h);
     for (const node of nodes) {
       if (node.faceDown) continue;
-      const {x,y,q}=node.pt;
+      const {x,q}=node.pt;
       if (x < -q*4 || x > w+q*4) continue;
-      const color=hue(node.n);
-      aura(g,view,node,t);
-      light(g,x,y-q*.25,3.2*q,color,node.can?.34:.18);
+      islandLight(g,view,node,t);
     }
     for (let i=0;i<bits.length;i++) {
       const [u,v,k]=bits[i],a=(u+.01*sin(t*k*.21+10*i)+.07*view.yaw*k+2)%1;
@@ -1248,5 +1251,5 @@
     }
     return hit;
   }
-  window.CelestialArt = {draw,pick};
+  window.CelestialArt = {draw,pick,islandGlow,islandLight};
 })();

@@ -1041,6 +1041,48 @@ function suite(){
     eq(a.local.get('celestial-3d-view'),'true');
     eq(before(),beforeCamera);
   });
+  test('Pinch uses both fingers to zoom the camera without moving a traveler or changing tilt',()=>{
+    for(const [w,h,firstUp] of [[390,844,7],[844,390,8]]){
+      controlled();roll([5,2]);
+      const a=worldHarness(),camera=window.CelestialWorld;
+      a.area.clientWidth=w;a.area.clientHeight=h;a.sync();
+      const state=before(),lens=camera.camera(),start=a.views.at(-1).distance;
+      const touch=(name,id,x)=>a.event(name,1,0,0,{pointerId:id,isPrimary:id===7,pointerType:'touch',clientX:x,clientY:180});
+      touch('pointerdown',7,120);touch('pointerdown',8,220);
+      touch('pointermove',8,260);a.flush();
+      assert(a.views.at(-1).distance<start);
+      assert(camera.camera().locked);
+      touch('pointermove',7,180);a.flush();
+      assert(a.views.at(-1).distance>start);
+      const zoom=camera.camera().zoom;
+      touch('pointerup',firstUp,160);touch('lostpointercapture',firstUp,160);
+      touch('pointermove',15-firstUp,320);touch('pointerup',15-firstUp,320);a.flush();
+      eq(camera.camera().zoom,zoom);eq(camera.camera().yaw,lens.yaw);eq(camera.camera().pitch,lens.pitch);
+      same(a.taps,[]);eq(before(),state);
+    }
+  });
+  test('Canceled pinches, extra contacts and interrupted touches never select a Path or block a fresh tap',()=>{
+    controlled();roll([5,2]);
+    const a=worldHarness(),camera=window.CelestialWorld;
+    a.sync();
+    const touch=(name,id,x=0)=>a.event(name,1,x,0,{pointerId:id,isPrimary:id===7,pointerType:'touch'});
+    const state=before();
+    touch('pointerdown',7);touch('pointerdown',8,80);touch('pointerdown',9,35);
+    const initial=camera.camera();
+    touch('pointermove',8,120);
+    same(camera.camera(),initial);
+    touch('pointercancel',9);touch('pointermove',8,1200);
+    eq(camera.camera().zoom,180);
+    touch('pointermove',8,16);
+    assert(Math.abs(camera.camera().zoom-28)<1e-8);
+    touch('lostpointercapture',8);touch('pointerup',7);
+    touch('pointerdown',7);touch('pointerdown',8,90);a.blur();touch('pointerup',7);
+    touch('pointerdown',7);touch('pointercancel',7);touch('pointerup',7);
+    touch('pointerdown',7);touch('pointermove',7,30);touch('pointerup',7,30);
+    assert(camera.camera().yaw>initial.yaw);
+    same(a.taps,[]);eq(before(),state);
+    a.key('Home');a.tap(1);same(a.taps,[1]);
+  });
   test('A zoomed-out lens survives dice, a landing, a new traveler, and a new turn',()=>{
     controlled();
     const a=worldHarness();

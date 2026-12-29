@@ -21,10 +21,11 @@
       <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
       <div class="front">
         <div class="frontTitle">
+          <div class="shootingStars" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="skybadge" aria-hidden="true"><svg viewBox="0 0 50 50"><use href="#compass" /></svg></div>
           <h1>Celestial</h1>
           <p>Four travelers. One shared journey.</p>
-          <div id="haven" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
+          <div id="haven" aria-hidden="true"><canvas></canvas><canvas hidden></canvas></div>
         </div>
         <div class="arrival">
           <section id="home">
@@ -37,11 +38,13 @@
               <p id="entryHint">Play alone or invite up to three friends.</p>
               <label for="displayName">Your name</label>
               <input id="displayName" autocomplete="nickname" maxlength="16" placeholder="Enter a name" />
-              <button class="primary" id="createRoom">Create lobby</button>
-              <div class="divider">or join a lobby</div>
+              <div class="roomChoices">
+                <button type="button" class="primary" id="createRoom">Create room</button>
+              </div>
+              <div class="divider">or join a room</div>
               <div class="codeRow">
-                <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Lobby code" placeholder="Room code" />
-                <button id="joinRoom">Join lobby</button>
+                <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Room code" placeholder="Room code" />
+                <button id="joinRoom">Join room</button>
               </div>
               <div class="frontLinks">
                 <button type="button" id="learnEntry">Tutorial</button>
@@ -49,7 +52,7 @@
             </div>
             <div id="entryError" role="alert"></div>
           </section>
-          <section id="lobby" hidden aria-label="Private lobby"></section>
+          <section id="lobby" hidden aria-labelledby="roomHeading"></section>
         </div>
       </div>
     </section>
@@ -72,7 +75,7 @@
           <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
         </div>
         <nav>
-          <button id="roomButton" hidden onclick="roomDetails()">Lobby</button>
+          <button id="roomButton" hidden onclick="roomDetails()">Room</button>
           <button id="returnJourney" hidden onclick="lesson ? exitTutorial() : returnToJourney()">Return to journey</button>
           <button id="goHome" onclick="showHome()">Home</button>
           <button id="learnGame" onclick="launchTutorial()">Tutorial</button>

@@ -263,13 +263,15 @@
   function menu(restore){
     const home=()=>showHome();
     const allowed=localGame();
+    const first=online ? ['Room',roomDetails] : lesson ? ['Exit tutorial',exitTutorial] :
+      allowed && practice ? ['Return to journey',returnToJourney] :
+      allowed && historyStack.length ? ['Undo last action',undo] : null;
+    const paths=['Path atlas',atlas];
     overlay('Journey','v0.12.0 · '+esc(journeyNames[s.journey])+' · Round '+(1+Math.floor((s.turn-1)/s.p.length))+' · '+esc($('saved').textContent),[
-      online && ['Room',roomDetails],
-      lesson ? ['Exit tutorial',exitTutorial] : allowed && practice ? ['Return to journey',returnToJourney] :
-        allowed && historyStack.length ? ['Undo last action',undo]:null,
-      ['Path atlas',atlas],
+      first || paths,['How to play',rules],
+      first && paths,
       ['Celestials',heavens],['Card collection',reference],
-      ['How to play',rules],['Keyboard shortcuts',shortcuts],
+      ['Keyboard shortcuts',shortcuts],
       allowed && ['Tutorial',launchTutorial],allowed && ['Practice',lab],
       allowed && ['New journey',setup],allowed && ['Title screen',home],
       allowed && ['Table view',()=>window.CelestialWorld.setView(false)],
@@ -311,7 +313,7 @@
         ['1–4','Choose a traveler you control'],
         ['W A S D','Choose a reaction'],
         ['F','Send the reaction']
-      ])+'</div><p class="menuLine">Focus the board to turn, zoom or reset. You can also drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
+      ])+'</div><p class="menuLine">Drag with one finger to turn and pinch with two to zoom. With a mouse, drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
     const back=document.createElement('button');
     back.id='backToMenu';
     back.textContent='Back to menu';
@@ -722,7 +724,7 @@
     else title.textContent=s.log[0][1];
     prompt.append(title);
     stage.append(prompt);
-    description.textContent=online && online.host!==online.you?'Waiting for the host to return to the lobby.':'';
+    description.textContent=online && online.host!==online.you?'Waiting for the host to return to the room.':'';
     const skip=document.createElement('button'),replay=document.createElement('button');
     skip.id='skipEnding';skip.textContent='Skip';
     replay.id='replayEnding';replay.textContent='Replay';
