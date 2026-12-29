@@ -10,6 +10,8 @@ def exercise(page):
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_default_timeout(8000)
     page.goto(sys.argv[1] if len(sys.argv) > 1 else "http://localhost:3000")
+    if page.locator("#openLobby").is_visible():
+        page.locator("#openLobby").click()
     page.locator("#localPlay").click()
     page.locator(".stage").wait_for()
     assert page.locator(".seat").count() == 4

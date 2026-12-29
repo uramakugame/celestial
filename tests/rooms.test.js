@@ -73,6 +73,98 @@ test('One to four people can start a real match with four travelers and four uni
   }
 });
 
+test('Only the current controller can change each seat in every lobby and match lineup', async t => {
+  const { request } = table(t);
+  // Exercise all three choices of the player who controls two travelers in a trio.
+  for (const [count, extra] of [[1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [4, 0]]) {
+    const host = await request('create', { name: 'Host' });
+    const players = [host];
+    while (players.length < count) players.push(await join(request, host, 'Guest ' + players.length));
+    if (extra) await request('assign', { ...auth(host), id: players[extra].you });
+    const seats = travelerSeats(players.map(p => p.you), players[extra].you);
+    for (const phase of ['state', 'start']) {
+      const before = await request(phase, auth(host));
+      assert.deepEqual(before.seats, seats);
+      const expected = seats.map((_, i) => phase === 'state' ? i : 3 - i);
+      for (const player of players) {
+        for (const [seat, owner] of seats.entries()) {
+          const change = request('appearance', { ...auth(player), seat, look: expected[seat] });
+          if (owner === player.you) await change;
+          else await assert.rejects(change, { status: 403 });
+        }
+      }
+      for (const player of players) {
+        const after = await request('state', auth(player));
+        assert.deepEqual(after.looks, expected);
+        assert.equal(after.version, before.version + 4);
+        assert.equal(after.revision, before.revision);
+      }
+    }
+  }
+});
+
+test('Only an owner can share a validated look, visible to their room independently of the turn', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ana' });
+  const guest = await join(request, host, 'Bo');
+  const other = await request('create', { name: 'Bo' });
+  const change = (player, seat, look) => request('appearance', { ...auth(player), seat, look });
+  const colors = n => Array(n).fill('#abcdef');
+  const look = { version: 1, name: 'Nova', hairStyle: 'braids', accessory: null,
+    cloak: colors(5), scarf: colors(4), skin: colors(4), hair: colors(5) };
+  await assert.rejects(change({ ...guest, token: other.token }, 1, look), { status: 401 });
+  await assert.rejects(change(host, 1, look), { status: 403 });
+  for (const seat of ['1', -1, 1.5, 4]) await assert.rejects(change(guest, seat, look), { status: 400 });
+  for (const bad of [-1, 2.5, 4, '0', null, [], { ...look, name: 'Astronaut' },
+    { ...look, extra: 'no' }, { ...look, skin: ['bad'] }, { ...look, accessory: {} }])
+    await assert.rejects(change(guest, 1, bad), { status: 400 });
+  assert.equal((await request('state', auth(host))).version, guest.version);
+  const pending = request('wait', { ...auth(host), version: guest.version });
+  const updated = await change(guest, 1, look);
+  const canonical = JSON.parse(JSON.stringify(look).replaceAll('#abcdef', '#ABCDEF'));
+  assert.deepEqual(updated.looks, [null, canonical, null, null]);
+  assert.deepEqual((await pending).looks, updated.looks);
+  assert.deepEqual((await request('state', auth(other))).looks, [null, null, null, null]);
+  assert.deepEqual(await change(guest, 1, canonical), updated);
+  const started = await request('start', auth(host));
+  assert.deepEqual(started.looks, updated.looks);
+  const changed = await change(guest, 3, 0);
+  assert.equal(changed.revision, started.revision);
+  assert.equal(changed.version, started.version + 1);
+  assert.deepEqual(changed.match, started.match);
+  assert.deepEqual(changed.looks, [null, canonical, null, 0]);
+  const opened = await request('act', action(host, started.revision, 'reveal', 0));
+  assert.deepEqual(opened.looks, changed.looks);
+  assert.deepEqual((await change(guest, 1, 2)).looks, [null, 2, null, 0]);
+});
+
+test('Lobby appearances follow each owner in order and never transfer to a new controller', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ana' });
+  const change = (player, seat, look) => request('appearance', { ...auth(player), seat, look });
+  await change(host, 0, 3);
+  await change(host, 1, 0);
+  const guest = await join(request, host, 'Bo');
+  assert.deepEqual(guest.looks, [3, null, 0, null]);
+  await change(guest, 1, 2);
+  const third = await join(request, host, 'Cy');
+  await change(third, 3, 1);
+  const moved = await request('assign', { ...auth(host), id: third.you });
+  assert.deepEqual(moved.looks, [1, 3, null, 2]);
+  await assert.rejects(change(host, 0, 1), { status: 403 });
+  const remaining = await request('remove', { ...auth(host), id: guest.you });
+  assert.deepEqual(remaining.looks, [3, 1, null, null]);
+  await change(host, 2, 0);
+  await change(third, 3, 2);
+  await request('start', auth(host));
+  await request('leave', auth(host));
+  const solo = await request('state', auth(third));
+  assert.deepEqual(solo.seats, Array(4).fill(third.you));
+  assert.deepEqual(solo.looks, [null, 1, null, 2]);
+  await assert.rejects(change(host, 0, 3), { status: 401 });
+  assert.deepEqual((await change(third, 0, 3)).looks, [3, 1, null, 2]);
+});
+
 test('Only the assigned player can act and the server rejects duplicate or invalid actions', async (t) => {
   const { request } = table(t);
   const host = await request('create', { name: 'Bea' });

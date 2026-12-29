@@ -1,12 +1,12 @@
 // The active room credential belongs to this tab. Never put it in an invitation
 // or in the local journey. The server is the only writer of a room's game state.
 let online = null, session = null, localTable = null;
-let tutorialFromHome = false, sending = null, feedbackTimer;
+let tutorialFromHome = false, tutorialFromEntry = false, sending = null, feedbackTimer;
 const skywardEdition = document.body.hasAttribute('data-standalone');
 const offlineFile = location.protocol === 'file:' || skywardEdition;
 const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-play');
 // Only a playtest can opt out of saving. Public room links always use the
-// normal journey labels, room status and remembered view.
+// normal journey labels, room status and Skyward view.
 const journeyPreview = localPlayEnabled && location.search === '?preview=1';
 const mainTable = document.querySelector('main');
 const tabKey = skywardEdition ? 'celestial-skyward-tab' : 'celestial-tab';
@@ -54,6 +54,10 @@ function showTable() {
   $('foyer').hidden = true;
   mainTable.hidden = false;
 }
+function showEntry(open) {
+  $('titleActions').hidden = open;
+  $('entry').hidden = !open;
+}
 function showHome(message = '') {
   if (online || lesson) return;
   window.Skyward?.release();
@@ -63,10 +67,11 @@ function showHome(message = '') {
   $('foyer').hidden = $('home').hidden = false;
   $('lobby').hidden = true;
   $('lobby').innerHTML = '';
+  showEntry(!offlineFile && !!(message || $('roomCode').value));
   $('entryError').textContent = message;
   if (localPlayEnabled) {
     $('localPlay').textContent = practice ? 'Resume practice'
-      : s.rolled || s.turn > 1 || s.revealed.length ? 'Resume local game' : 'Begin journey';
+      : s.rolled || s.turn > 1 || s.revealed.length ? 'Resume local game' : 'Play on this device';
     if ($('homePreview')) $('homePreview').hidden = !!(recovery || practice);
   }
   writeTab(null);
@@ -81,12 +86,16 @@ function playLocal() {
 function launchTutorial() {
   if (online || session || lesson) return;
   tutorialFromHome = mainTable.hidden;
+  tutorialFromEntry = tutorialFromHome && $('titleActions').hidden;
   showTable();
   startTutorial();
 }
 function tutorialReturnHome() {
-  if (tutorialFromHome) showHome();
-  else focusDecision();
+  if (tutorialFromHome) {
+    showHome();
+    showEntry(tutorialFromEntry);
+    $(tutorialFromEntry ? 'learnEntry' : 'learnHome').focus();
+  } else focusDecision();
   tutorialFromHome = false;
 }
 function feedback(message, persistent = false) {
@@ -138,6 +147,7 @@ function journeyField(id, journey, editable = true) {
 }
 // Each player chooses how to see the same board, including guests in a room.
 function viewPicker() {
+  if (!localPlayEnabled) return '';
   const skyward = window.CelestialWorld?.isSkyward?.() ?? false;
   return '<div class="viewPicker" role="group" aria-label="Your view">' +
     '<small aria-hidden="true">Your view</small><div>' +
@@ -155,15 +165,28 @@ function lobbyPanel() {
     '</strong></div><button id="copyInvite" onclick="copyInvite()">Copy invite link</button></div>' +
     '<input id="manualInvite" aria-label="Invitation link" readonly hidden>' +
     peopleList() + journeyField('roomJourney', online.journey, host) + viewPicker() +
-    '<div class="allocation" aria-label="Turn order"><small>Turn order</small>' +
-    join(online.seats.map((id, i) => '<span data-traveler="' + i + '" style="--c:' + colors[i] +
-      '">' + (i + 1) + ' · ' + esc(controllerName(i)) + '</span>')) + '</div>' +
+    '<div class="allocation" aria-label="Turn order"><div class="between"><small>Turn order</small>' +
+    '<button type="button" id="lobbyLooks">My travelers</button></div>' +
+    join(online.seats.map((id, i) => {
+      const editable = controls(i);
+      const name = esc(controllerName(i));
+      return (editable ? '<button type="button" data-dress="'+i+'" aria-label="Change look for '+name+', seat '+(i+1)+'"' : '<span') +
+        ' data-traveler="' + i + '" style="--c:' + colors[i] + '">' +
+        '<canvas width="88" height="84" data-lobbyface="' + i + '" aria-hidden="true"></canvas>' +
+        (i + 1) + ' · ' + name + (editable ? '</button>' : '</span>');
+    })) + '</div>' +
     '<p>' + (!allOnline ? 'Waiting for a player to reconnect.'
       : host ? (online.players.length === 1 ? 'Start solo or share the link to invite friends.' :
         'Once you start, only these players can return.') : 'The host will start the journey.') +
     '</p><div class="roomActions"><button id="leaveRoom" onclick="confirmLeave()">Leave lobby</button>' +
     (host ? '<button id="startRoom" class="primary" onclick="roomUpdate(\'start\')"' +
       (allOnline ? '' : ' disabled') + '>Begin journey</button>' : '') + '</div>';
+  const names = travelerNames(online.players, online.seats);
+  $('lobbyLooks').onclick = () => window.CelestialWorld.chooseStyle(names);
+  for (const b of $('lobby').querySelectorAll('[data-dress]')) {
+    b.onclick = () => window.CelestialWorld.chooseStyle(names, +b.dataset.dress);
+  }
+  window.CelestialWorld.refreshLooks();
   if (host) $('roomJourney').onchange = async (event) => {
     $('startRoom').disabled = event.target.disabled = true;
     await roomUpdate('journey', { journey: event.target.value });
@@ -271,6 +294,11 @@ function receiveRoom(next, resuming = false) {
   if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
+  if (!old || next.looks !== old.looks) window.CelestialWorld.syncLooks(next);
+  if (old && m.open && next.seats.some((id,i)=>old.seats[i]!==id)) {
+    const names = travelerNames(next.players, next.seats);
+    $('outfitWindow')?.updateSeats(names);
+  }
   if (request?.after && next.revision > request.revision) {
     // A successful prediction is already on screen. Keep later gestures,
     // dialogs and animations intact, and advance only on an exact match.
@@ -300,7 +328,7 @@ function receiveRoom(next, resuming = false) {
     return;
   }
   if (old?.revision === next.revision) {
-    if (m.open && $('leaveRoom')) roomDetails();
+    if (m.open && m.querySelector('#leaveRoom')) roomDetails();
     if (next.players.some(p => !p.online)) feedback('A player disconnected. Open Room for details.');
     return;
   }
@@ -310,7 +338,7 @@ function receiveRoom(next, resuming = false) {
     closeDialog();
     m.replaceChildren();
   }
-  if (m.open && !m.classList.contains('reference')) closeDialog();
+  if (m.open && !m.classList.contains('reference') && !$('outfitWindow')) closeDialog();
   s = next.match.game;
   showTable();
   const takeover = old && old.players.length !== next.players.length;
@@ -334,6 +362,7 @@ function clearRoom(message = '') {
   if (last) discardPending();
   if (sending) finishUpdate(sending);
   session = online = null;
+  window.CelestialWorld.syncLooks(null);
   last?.socket.disconnect();
   if (localTable) s = localTable;
   closeDialog();
@@ -384,6 +413,7 @@ function acceptUpdate(client, next) {
   if (next.base !== undefined) {
     // Reconnect with a full snapshot if we ever miss the base for a patch.
     if (next.base !== online.version || !online.match) return client.socket.io.engine.close();
+    next.looks ??= online.looks;
     if (!next.match) next.match = online.match;
     else {
       const game = next.match.game;
@@ -565,20 +595,42 @@ async function enterLobby(joining) {
     clearRoom();
     $('roomCode').value = code;
     entryMode();
+    showEntry(true);
     error.textContent = e.status ? e.message : 'Could not reach the game server. Please try again.';
   } finally {
     entering = false;
     $('home').inert = false;
   }
 }
+// Reloading this tab preserves the credential needed to rejoin a live room.
+function skywardUnavailable() {
+  const prompt = $('skywardFailure');
+  mainTable.hidden = true;
+  if (prompt.open) return;
+  if ($('opening').open) $('opening').close();
+  prompt.oncancel = event => event.preventDefault();
+  $('retrySkyward').onclick = () => location.reload();
+  prompt.showModal();
+}
 function bootTable() {
-  $('entry').hidden = offlineFile;
-  $('offlineIntro').hidden = !offlineFile;
+  if (!localPlayEnabled && (!window.CelestialWorld || !window.Skyward ||
+      !document.querySelector('canvas').getContext('2d'))) return skywardUnavailable();
+  $('openLobby').hidden = offlineFile;
+  $('openLobby').onclick = () => {
+    showEntry(true);
+    $('displayName').focus();
+  };
+  $('learnEntry').onclick = launchTutorial;
   if (localPlayEnabled) {
     const local = document.createElement('button');
     local.id = 'localPlay';
     local.onclick = playLocal;
-    $('learnHome').before(local);
+    if (offlineFile) {
+      local.className = 'primary';
+      $('learnHome').before(local);
+    } else {
+      $('learnEntry').after(local);
+    }
     if (skywardEdition) {
       const custom = document.createElement('button');
       custom.id = 'homeSetup';

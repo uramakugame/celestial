@@ -227,44 +227,98 @@
     $('visitFoot').onclick=()=>inspect(p.x,i);
     for(const b of m.querySelectorAll('[data-hand]')) b.onclick=()=>run(()=>real[+b.dataset.hand]?.click());
   }
-  function overlay(title,info,entries){
+  function overlay(title,info,entries,restore){
     const items=entries.filter(Boolean);
-    pop(title,(info?'<p class="menuLine">'+info+'</p>':'')+'<div class="wayChoices">'+
+    pop(title,(info?'<p class="menuLine">'+info+'</p>':'')+'<div class="wayChoices" role="group" aria-label="WASD or arrows to navigate, F to select">'+
       items.map(([name],i)=>'<button data-way="'+i+'">'+esc(name)+'</button>').join('')+'</div>');
-    for(const b of m.querySelectorAll('[data-way]')) b.onclick=()=>run(items[+b.dataset.way][1]);
+    const buttons=[...m.querySelectorAll('[data-way]')];
+    for(const b of buttons) b.onclick=()=>run(items[+b.dataset.way][1]);
+    const index=items.findIndex(([,fn])=>fn===restore);
+    buttons[Math.max(0,index)]?.focus();
   }
-  function menu(){
+  // Follow the two visible columns, including menus with a short last row.
+  // Native focus also tracks Tab and scrolls the choice into view on phones.
+  function menuKey(e,key){
+    if(e.shiftKey || e.target?.closest?.('#modal')!==m)return;
+    if(key==='f' && e.target.matches('button:enabled')){
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
+    const step={w:-2,arrowup:-2,s:2,arrowdown:2,a:-1,arrowleft:-1,d:1,arrowright:1}[key];
+    if(!step)return;
+    const buttons=[...m.querySelectorAll('[data-way]')];
+    if(!buttons.length)return;
+    e.preventDefault();
+    const index=buttons.indexOf(e.target);
+    if(index<0)return buttons[0].focus();
+    const col=index%2, row=index-col;
+    if(Math.abs(step)===1){
+      buttons[row+1-col]?.focus();
+    }else{
+      const count=Math.ceil((buttons.length-col)/2);
+      buttons[(index+step+count*2)%(count*2)].focus();
+    }
+  }
+  function menu(restore){
     const home=()=>showHome();
     const allowed=localGame();
     overlay('Journey','v0.12.0 · '+esc(journeyNames[s.journey])+' · Round '+(1+Math.floor((s.turn-1)/s.p.length))+' · '+esc($('saved').textContent),[
       online && ['Room',roomDetails],
       lesson ? ['Exit tutorial',exitTutorial] : allowed && practice ? ['Return to journey',returnToJourney] :
         allowed && historyStack.length ? ['Undo last action',undo]:null,
-      ['Travelers',()=>$('looks3D').click()],['Path atlas',atlas],
+      ['Path atlas',atlas],
       ['Celestials',heavens],['Card collection',reference],
-      ['How to play',rules],['Camera controls',cameraHelp],
+      ['How to play',rules],['Keyboard shortcuts',shortcuts],
       allowed && ['Tutorial',launchTutorial],allowed && ['Practice',lab],
       allowed && ['New journey',setup],allowed && ['Title screen',home],
       allowed && ['Table view',()=>window.CelestialWorld.setView(false)],
       allowed && window.CelestialEdition.designer && ['Edit scene',()=>window.CelestialWorld.edit()]
-    ]);
+    ],restore);
   }
-  function cameraHelp(){
-    const keys=[
-      ['W A S D','Pan after the first star lands. You can also right-drag or Shift-drag.'],
-      ['← → ↑ ↓','Turn or tilt the camera. Drag to do the same.'],
-      ['+ −','Zoom in or out, or use the scroll wheel.'],
-      ['F','Focus the active traveler, or double-click the board.'],
-      ['0','Reset the camera.'],
-      ['M','Show or hide the full map.'],
-      ['V','Toggle cinematic view.'],
-      ['R','Open or close reactions. Use WASD to choose an emote and F to send.'],
-      ['1–4','Open a traveler’s Guide book, or switch travelers in Reactions.'],
-      ['G','Open or close the Guide book.']
-    ];
-    pop('Camera controls','<dl class="cameraKeys">'+keys.map(([key,help])=>
-      '<dt><kbd>'+key+'</kbd></dt><dd>'+help+'</dd>').join('')+'</dl>'+
-      '<p class="menuLine">For the arrow, zoom and reset keys, focus the board first.</p>');
+  function shortcuts(){
+    const group=(title,rows)=>'<section><h3>'+title+'</h3><dl>'+rows.map(([keys,text])=>
+      '<dt>'+keys.split(' ').map(k=>'<kbd>'+k+'</kbd>').join('')+'</dt><dd>'+text+'</dd>').join('')+'</dl></section>';
+    pop('Keyboard shortcuts','<div class="shortcutSheet">'+
+      group('Play & menus',[
+        ['Space','Roll the dice'],
+        ['Esc','Open the menu or close a panel'],
+        ['W A S D','Navigate the menu'],
+        ['F','Select the focused button'],
+        ['Tab','Move between controls'],
+        ['Enter','Activate the focused control']
+      ])+
+      group('Camera',[
+        ['W A S D','Pan after the first star lands'],
+        ['F','Focus the active traveler'],
+        ['M','Toggle the full map'],
+        ['V','Toggle cinematic view'],
+        ['← → ↑ ↓','Turn or tilt the camera'],
+        ['+ −','Zoom in or out'],
+        ['0','Reset the camera']
+      ])+
+      group('Paths & Guides',[
+        ['← →','Browse available landings'],
+        ['I','Preview the selected landing'],
+        ['Enter','Move to the selected landing'],
+        ['W A S D','Browse the atlas or Path cards'],
+        ['G','Open or close the Guide book'],
+        ['1–4','Open a traveler’s Guides'],
+        ['A D','Switch travelers in the book']
+      ])+
+      group('Reactions',[
+        ['R','Open or close reactions'],
+        ['1–4','Choose a traveler you control'],
+        ['W A S D','Choose a reaction'],
+        ['F','Send the reaction']
+      ])+'</div><p class="menuLine">Focus the board to turn, zoom or reset. You can also drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
+    const back=document.createElement('button');
+    back.id='backToMenu';
+    back.textContent='Back to menu';
+    back.onclick=()=>menu(shortcuts);
+    $('modalHeading').after(back);
+    back.focus({preventScroll:true});
+    modalStepKeys(step=>m.scrollBy(0,step*m.clientHeight*.6),'both');
   }
   function heavens(){
     const revealed=s.revealed;
@@ -435,6 +489,7 @@
     $('routeTag').setAttribute('aria-label',$('routeTag').title);
     $('returnGame').hidden=!(lesson || (localGame() && practice));
     $('returnGame').textContent=lesson?'Exit tutorial':'Return to journey';
+    $('returnGame').setAttribute('aria-label',$('returnGame').textContent);
     $('returnGame').onclick=()=>lesson?exitTutorial():returnToJourney();
   }
   function enablePartyLayout(){
@@ -578,7 +633,7 @@
     $('viewPrecipice').onclick=()=>window.CelestialWorld.lookAt(-1);
     $('viewSummit').onclick=()=>window.CelestialWorld.lookAt(1);
     document.addEventListener('keydown',e=>{
-      if(document.body.classList.contains('starFlight') || document.body.classList.contains("editing") || !sceneOn() || e.defaultPrevented || $('opening').open || e.repeat || e.isComposing ||
+      if(document.body.classList.contains('starFlight') || document.body.classList.contains("editing") || !sceneOn() || e.defaultPrevented || $('opening').open || (e.repeat && e.key!==' ') || e.isComposing ||
         e.altKey||e.metaKey||e.ctrlKey || e.target?.isContentEditable || e.target?.matches?.('input,select,textarea,[role=textbox]'))return;
       if (typeof $('soundPanel').showPopover==='function' && $('soundPanel').matches(':popover-open')) return;
       const key=e.key.toLowerCase();
@@ -594,13 +649,20 @@
           e.preventDefault();guideBook(+key-1);return;
         }
       }
-      if(m.open)return;
-      const primary=document.querySelector('.stage .controls .primary');
+      if(m.open)return menuKey(e,key);
       if(camera && !['escape','v','m'].includes(key)) return;
+      // Space belongs to Roll on the board. Focus may still be on a HUD
+      // button, or an online decision may have replaced the primary action.
+      if(key===' ' && !e.shiftKey){
+        e.preventDefault();
+        if(e.repeat)return;
+        const roll=$('rollDice');
+        if(roll && !roll.disabled && !travelPending() && mayPlay() && s.phase==='before')roll.click();
+        return;
+      }
       const fn=key==='escape'?camera?()=>showCamera(false):architectPick?cancelArchitect:menu:
         key==='v'?()=>showCamera(!camera):
-        key==='m'?()=>$('entirePath').click():
-        key===' ' && !e.target.closest?.('button') && primary && !primary.disabled && s.phase==='before'?()=>primary.click():null;
+        key==='m'?()=>$('entirePath').click():null;
       if (fn) {e.preventDefault();fn()}
     });
   }
@@ -779,6 +841,9 @@
     if (s.phase==='before' && !architectPick) {
       const roll=stage.querySelector('.controls .primary');
       if(roll && mayPlay()){
+        roll.id='rollDice';
+        roll.setAttribute('aria-keyshortcuts','Space');
+        roll.title='Roll (Space)';
         if(!roll.querySelector('svg'))roll.insertAdjacentHTML('afterbegin',icon.dice);
         // Name the location even on Origin, during a test or under the Fool.
         const subline=stage.querySelector('.sub');
@@ -808,5 +873,5 @@
       document.querySelector('.picking .back:enabled,.picking .preview:enabled') || document.querySelector('.stage .landingRow') || document.querySelector('.stage h2');
     (next?.closest('.travelerLine')||next)?.focus?.({preventScroll:true});
   }
-  window.Skyward={sync,release,awaken,party,guideBook,focus,menu,atlas,extraStep,previewLanding,aimLanding,landingHint,offscreen,endingFrame,unpin(){pins.delete(pinScope())}};
+  window.Skyward={sync,repaintLooks(){if(styles)paintPortraits(document)},release,awaken,party,guideBook,focus,menu,atlas,extraStep,previewLanding,aimLanding,landingHint,offscreen,endingFrame,unpin(){pins.delete(pinScope())}};
 })();

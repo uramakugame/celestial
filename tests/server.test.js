@@ -17,11 +17,18 @@ test('Railway health, home and linked assets work without serving private source
   t.after(() => app.close());
   const get = (path) => fetch('http://127.0.0.1:' + app.address().port + '/' + path);
   assert.equal(await (await get('health')).text(), 'ok');
+  // No anonymous catalog or public submission endpoint.
+  const catalog=await get('api/travelers');
+  assert.equal(catalog.status,405);
+  const submit=await fetch('http://127.0.0.1:' + app.address().port + '/api/travelers', {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+  });
+  assert.equal(submit.status,404);
   const html = await (await get('')).text();
   checkSharedSound(html);
   assert.match(html, /CELESTIAL/);
   assert.match(html, /id="musicVolume"/);
-  assert.doesNotMatch(html, /data-local-play|practice\.js|id="playtest"|onclick="lab\(\)"/);
+  assert.doesNotMatch(html, /data-local-play|id="changeView"|practice\.js|id="playtest"|onclick="lab\(\)"/);
   assert.doesNotMatch(html, /soundLibrary|effectPreview|effectPicker|Animation sounds|soundtrack|previewTrack/);
   assert.equal(await (await get('index.html?preview=1')).text(), html);
   const files = [...html.matchAll(/(?:href|src)="([\w.-]+)"/g)].map((m) => m[1]);
@@ -53,6 +60,7 @@ test('Development keeps both sound previews in the same panel alongside room tra
   const html = await (await fetch(base)).text();
   checkSharedSound(html);
   assert.match(html, /<body data-local-play>/);
+  assert.match(html, /id="changeView"/);
   assert.match(html, /src="\/socket\.io\/socket\.io\.min\.js"/);
   assert.match(html, /id="playtest"/);
   assert.match(html, /src="practice\.js"/);

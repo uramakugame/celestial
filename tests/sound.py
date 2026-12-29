@@ -76,9 +76,9 @@ def exercise(page, url):
 
     page.locator("#learnHome").click()
     page.locator(".lessonTarget").filter(has_text="Begin").first.click()
-    for name in ["Reveal Celestial 6", "Roll dice"]:
+    for control in [page.get_by_role("button", name="Reveal Celestial 6", exact=True), page.locator("#rollDice")]:
         before = page.evaluate("starts.effects")
-        page.get_by_role("button", name=name, exact=True).click()
+        control.click()
         page.wait_for_function("before => starts.effects > before", arg=before)
     page.wait_for_function("starts.music === 1")
     settings()
@@ -210,11 +210,12 @@ def adaptive_music(page, url):
     page.wait_for_function("lesson?.steps.length === 1")
     page.evaluate("lessonFinalClimb(); render()")
     check_level(quiet=True)
-    page.locator("#returnJourney").click()
+    page.locator("#returnGame").click()
     expect(page.locator("#home")).to_be_visible()
     check_level(quiet=True)
     hosted = not url.startswith("file:")
     if hosted:
+        page.locator("#openLobby").click()
         page.locator("#displayName").focus()
         page.keyboard.type("Ada")
         page.locator("#createRoom").click()
@@ -242,6 +243,7 @@ def adaptive_music(page, url):
         page.locator("#roomButton").click()
         page.locator("#leaveRoom").click()
         page.locator("#confirmLeave").click()
+        page.locator("#openLobby").click()
         check_level(quiet=True)
     page.emulate_media(reduced_motion="no-preference")
     page.locator("#localPlay").click()
@@ -401,6 +403,7 @@ def blocked_autoplay(page, url):
     assert event.value.text == "Initial audio state suspended"
     page.keyboard.press("Tab")
     page.wait_for_function("loops[0].context.currentTime > .1")
+    page.locator("#openLobby").click()
     page.locator("#displayName").click()
     assert page.evaluate("loops.length === 1 && loops[0].context.state === 'running'")
     expect(page.locator("#soundNotice")).to_be_hidden()
@@ -414,7 +417,7 @@ def without_audio(page, url):
     page.locator("#learnHome").click()
     page.locator(".lessonTarget").filter(has_text="Begin").first.click()
     page.get_by_role("button", name="Reveal Celestial 6", exact=True).click()
-    page.get_by_role("button", name="Roll dice", exact=True).click()
+    page.locator("#rollDice").click()
     page.wait_for_function("s.rolled")
     page.get_by_role("button", name="Sound settings", exact=True).click()
     expect(page.locator("#soundNotice")).to_be_visible()

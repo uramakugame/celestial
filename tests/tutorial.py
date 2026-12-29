@@ -37,7 +37,8 @@ def exercise(page):
         assert not errors, errors
 
     def start():
-        page.locator("#learnHome:visible, #learnGame:visible").click()
+        page.locator("#learnGame").click()
+        check("!CelestialWorld.isSkyward() && !tutorialFromHome")
         check("lesson.steps.length === 1 && s.p.length === 4 && s.p.every(p => p.x === 0)")
         check("boardNums().every(x => !!s.seen[x] === !isPath(x)) && !s.known[-1]")
         step("Begin")
@@ -111,9 +112,33 @@ def exercise(page):
         step("Confirm Light")
         check("s.phase==='end' && s.end==='Enlightenment'")
 
+    # Both the development lobby and the exported file teach Skyward from
+    # the title, even when the chosen view for local journeys is Table.
     assert page.evaluate("localStorage.getItem(saveKey) === null")
-    start()
+    page.locator("#learnHome").click()
+    page.locator("#vista").wait_for()
+    check("CelestialWorld.isSkyward() && tutorialFromHome && lesson.steps.length === 1")
+    step("Begin")
+    click("Reveal Celestial 6")
+    check("active(Sky.Communion) && !document.querySelector('#opening').open")
+    page.locator("#rollDice.lessonTarget").click()
+    check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
     page.wait_for_function("musicLoops.length > 0")
+    page.locator("#returnGame").click()
+    page.locator("#home").wait_for()
+    assert page.evaluate("!lesson && !CelestialWorld.isSkyward() && musicLoops.length === 1")
+    assert page.locator("#lessonStrip").count() == 0
+    assert page.evaluate("localStorage.getItem(saveKey) === null")
+
+    # The hosted build puts local play on the entry form. The exported file
+    # offers it directly on the title. Run both full routes on the Table.
+    if page.locator("#openLobby").is_visible():
+        page.locator("#openLobby").click()
+    page.locator("#localPlay").click()
+    page.locator("#table").wait_for()
+    snapshot = "[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]"
+    untouched = page.evaluate(snapshot)
+    start()
     click("Previous tutorial step")
     check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
     step("Seer")
@@ -123,23 +148,20 @@ def exercise(page):
     click("Replay")
     check("lesson.steps.length===1 && !s.revealed.length")
     page.locator("#returnJourney").click()
-    page.locator("#home").wait_for()
+    page.locator("#learnGame").wait_for()
     # The climb, Summit, Enlightenment, replay and exit should all leave
     # the lobby's original loop uninterrupted.
     assert page.evaluate("musicLoops.length === 1")
     assert page.locator("#lessonStrip").count() == 0
-    assert page.evaluate("localStorage.getItem(saveKey) === null")
+    assert page.evaluate(snapshot) == untouched
 
     # Re-enter from an in-progress local game. The board, previous moves
     # and saved game must all survive learning and finishing a second time.
-    page.locator("#localPlay").click()
-    page.locator("#table").wait_for()
     if page.locator("#opening").is_visible():
         page.keyboard.press("Escape")
     click("Reveal Celestial 1")
     if page.locator("#opening").is_visible():
         page.keyboard.press("Escape")
-    snapshot = "[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]"
     initial = page.evaluate(snapshot)
     page.set_viewport_size({"width": 390, "height": 844})
     start()

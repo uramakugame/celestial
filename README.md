@@ -4,9 +4,13 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 
 ## Start a journey
 
-In development, choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the development default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
+Choose **Begin journey** to see **Gather your companions**. Enter a name and create a lobby or use a friend's code to join. An invitation opens the form with the code filled in. **Tutorial** on the title or the form opens Skyward. When you exit, the game returns to the screen you came from and keeps the name, code and view preference.
+
+Production uses Skyward for every journey and for the Tutorial. In development, choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the development default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
 
 In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+
+In Skyward, press **Space** to roll. Press **Esc** to open the Journey menu, move with **WASD** or the arrow keys, and press **F** to select **Keyboard shortcuts**. On the board, **F** focuses the active traveler.
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
 - **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
@@ -68,9 +72,19 @@ The music follows the farthest traveler on each side. The midpoint is III on a f
 | Light midpoint | Light | Balance | Undertone |
 | Summit | Summit | Tension | Thresholds |
 
-Enlightenment and the Abyss each have their own music that continues through the result and journey log. Returning home brings back quiet Origin.
+Enlightenment and the Abyss each have their own music that continues through the result. Returning home brings back quiet Origin.
 
 See the [review notes](REVIEW_NOTES.md) for decisions and additional checks.
+
+## Custom travelers
+
+In the lobby, select one of your portraits or **My travelers**. The top row shows the travelers you lead. When you lead just one, the game selects it for you. Select an original or saved design to preview it, then choose **Use for** followed by your traveler’s name. **Equipped** marks the current look.
+
+- **Create traveler** starts a fresh design. **Customize** uses an existing look as your starting point. Name the design in up to eight characters. The name belongs to the design and leaves your lobby name unchanged.
+- Choose a hairstyle and skin tone, customize your cloak and scarf, and position an accessory. Each color row ends in a custom color picker. **Draw accessory** opens a nine-by-nine pixel grid with four shades and an eraser. Use the arrows or A and D to preview animations.
+- **Import** lets you copy the prompt for a character image you have permission to use. Paste the JSON response and choose **Preview** to open the same editor. A design can be up to 4 KB.
+- **Save** stores up to four custom designs in this browser on this site. The four originals have their own row. **Edit** updates the selected saved design in place. If all four slots are full, saving a new design asks you to choose and confirm which one to replace. **Delete** asks before removing the saved copy. Clearing site data also clears saved designs.
+- Saving, editing and deleting leave equipped travelers as they are. Select **Use for** to apply your changes. In online play, the server checks ownership and shares the equipped look with the current room. It stays with the room on reconnect. There is no public collection. The local preview keeps choices on this device.
 
 ## Run locally
 
@@ -95,7 +109,6 @@ Run **one replica**. Online rooms live in the server process and expire after si
 
 ## Public release checklist
 
-- [ ] **Skyward only in production.** Remove the Table selector from setup and the in-game Room menu. Start, join, resume and reconnect in Skyward, including the Tutorial. Ignore saved Table preferences and prevent switching to Table by shortcut, direct link or automatic fallback. If Skyward cannot start, show a retry option. Keep both views available in development.
 - [ ] Persist online rooms in SQLite on a writable Railway volume. Test reconnecting after a restart or deployment with traveler assignments, hidden cards, dice and pending decisions intact.
 
 ## Playtest dice and card interactions

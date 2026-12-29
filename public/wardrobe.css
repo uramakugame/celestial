@@ -1,0 +1,178 @@
+/* Shared wardrobe in the lobby and on the Skyward board. */
+#modal[open]:has(#outfitWindow) {
+  --gold:#ffdfa1;--aqua:#9cefde;--dim:#a4b8d0;--line:#abc4eb29;
+  --space:clamp(14px,2.3vw,26px);
+  width:min(94vw,820px);max-width:none;max-height:94dvh;padding:var(--space);
+  border:1px solid #ebcf924d;border-radius:20px;color:#f1efeb;
+  font:normal clamp(14px,1.03vw,16px)/1.4 var(--sans);
+  background:radial-gradient(ellipse at 11% -10%,#25456288,transparent 50%),linear-gradient(150deg,#11243a,#0e172c 62%,#12172e);
+  box-shadow:0 20px 100px #040915a1,inset 0 0 0 5px #040d1b45,inset 0 0 0 6px #f3dcb30c;
+}
+#modal[open]:has(.outfitConfirm,.outfitImport) {width:min(94vw,540px)}
+#modal:has(#outfitWindow)::backdrop {background:#0108179c;backdrop-filter:blur(4px)}
+#modal:has(#outfitWindow) > .between:first-child {border:none;padding:0;margin:0 0 16px}
+#modal:has(#outfitWindow) .between h2 {font:normal 1.82em/1.2 var(--serif);color:var(--gold)}
+#modal:has(#outfitWindow) .x {border-radius:50%;width:34px;height:34px;min-height:34px;background:#d3e6ff08;color:#f0ddbd;padding:0;font-size:19px}
+#modal #outfitWindow canvas {position:static;display:block;opacity:1;image-rendering:pixelated;height:auto}
+#modal #outfitWindow button {min-width:0;min-height:42px;line-height:1.25;font-size:.95em;padding:.55em .88em}
+#modal #outfitWindow button:not(.primary) {border:1px solid #b5cce238;background:#162941a3;color:#e5edf8}
+#modal #outfitWindow button.primary {background:linear-gradient(155deg,#fff2ce,#f7c379);color:#22170b;border:1px solid #ffebbe;font-weight:600}
+#modal #outfitWindow button:enabled:hover {border-color:#f8dda2;filter:brightness(1.14)}
+#modal #outfitWindow button[aria-pressed=true] {border-color:#81edd8;background:#19454f;color:#b4ffef;box-shadow:inset 0 0 0 1px #98ffeb26}
+#outfitWindow :focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+#outfitStatus {color:var(--aqua);text-align:center;font-size:.92em;margin:.75em 0 0;overflow-wrap:anywhere}
+#outfitStatus:empty {display:none}
+#outfitSeats {display:flex;gap:7px;margin:0 0 18px}
+#outfitSeats.soloSeat {font-size:.94em;color:var(--aqua);margin-top:-10px;overflow-wrap:anywhere}
+#modal #outfitSeats button {flex:1;display:flex;align-items:center;justify-content:center;gap:.5em;padding:4px 6px;color:var(--seat);border-radius:10px}
+#modal #outfitSeats button[aria-pressed=true] {color:var(--seat);border-color:var(--seat);background:color-mix(in srgb,var(--seat) 12%,#0b1b31)}
+#outfitSeats span {overflow-wrap:anywhere}
+#outfitSeats canvas {width:38px;flex:none}
+.outfitLayout {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:var(--space)}
+.outfitModel,.outfitChoices,.outfitTools {display:flex;flex-direction:column;min-width:0;gap:12px}
+#outfitGallery .outfitModel {position:relative}
+#outfitTitle {position:absolute;top:1em;margin:0 4%;width:92%;text-align:center;z-index:1;color:#ffe7af;font:normal 1.5em/1.12 var(--serif);overflow-wrap:anywhere;text-shadow:0 1px 9px #00142f}
+.outfitScene {position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;min-height:230px;overflow:hidden;padding:10px;
+  border-radius:15px;border:1px solid #a0d9fb33;
+  background:radial-gradient(ellipse at 50% 56%,#448e9b68,transparent 61%),linear-gradient(174deg,#091026,#10263e 65%,#0a1326)}
+.outfitScene:before,.outfitScene:after {content:"";position:absolute;inset:0;opacity:.66;pointer-events:none;
+  background:radial-gradient(circle at 14% 28%,#ffe8b6 1px,transparent 2px),radial-gradient(circle at 83% 21%,#f8cb89 1px,transparent 2px),
+    radial-gradient(circle at 25% 17%,#fff8 1px,transparent 1.4px),radial-gradient(circle at 16% 64%,#9ffff4 1px,transparent 1.4px),
+    radial-gradient(circle at 91% 52%,#fff7 .8px,transparent 1.4px),radial-gradient(circle at 76% 65%,#fff9 .9px,transparent 1.3px)}
+.outfitScene:after {transform:scale(.83) rotate(180deg);opacity:.38}
+.outfitStage {position:relative;margin:auto;width:100%;max-width:300px}
+#outfitGallery .outfitScene {padding-top:44px}
+#outfitPortrait {width:100%;position:relative!important;z-index:1}
+.outfitStage:before,.outfitStage:after {content:"";position:absolute;left:24%;width:52%;height:11%;bottom:10%;border-radius:50%;border:1px solid #84fae098;
+  background:radial-gradient(ellipse,#97ffda4d,#48e2d613);box-shadow:0 2px 15px #86fcd533}
+.outfitStage:after {left:20%;width:60%;height:14%;bottom:8.5%;border:1px solid #91e6ec38;background:none;box-shadow:none}
+.outfitPoses {position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:.4em}
+#modal #outfitWindow .outfitPoses button {font-size:22px;line-height:1;width:36px;min-height:36px;padding:0;border-radius:50%;background:#0a152ba8;border-color:#9cc2e036}
+#outfitPose {text-align:center;min-width:9em;font-size:.93em;color:var(--aqua)}
+#modal #outfitWindow #outfitUse {width:100%;overflow-wrap:anywhere}
+#modal #outfitWindow #outfitUse:disabled {background:#153139;color:var(--aqua);opacity:1;border-color:#95ecda40}
+.outfitCaption,#modal #outfitWindow .outfitModel label,.outfitImport label {display:flex;align-items:center;justify-content:space-between;margin:0;font-weight:550;color:#e5ecf8;gap:5px}
+.outfitCaption span,#outfitLength {color:var(--aqua);font-size:.88em;font-weight:450}
+#outfitLength.over {color:#ffb09a}
+.outfitGrid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#modal #outfitWindow .outfitTile,#modal #outfitWindow .outfitEmpty {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25em;
+  min-height:88px;border-radius:11px;padding:6px 2px;font-size:.82em;border-color:#98b6d634;background:#091629bd}
+#modal #outfitWindow .outfitTile[aria-pressed=true] {border-color:var(--gold);color:var(--gold);background:linear-gradient(#594a36aa,#372f2daa)}
+.outfitTile span {width:100%;overflow-wrap:anywhere}
+.outfitTile canvas {width:min(100%,70px)}
+#modal #outfitWindow .outfitEmpty {border-style:dashed;color:#aec6db8a;font-size:20px;min-height:103px;background:#09162966}
+#outfitGallery .outfitChoices>.outfitRow {margin-top:auto}
+.outfitRow,.outfitFooter {display:flex;align-items:center;gap:10px;min-width:0}
+.outfitChoices .outfitRow button:first-child {flex:1}
+#modal #outfitWindow #outfitCreate {color:var(--aqua);border-color:#8ff3df55;background:#143844}
+.outfitFooter {margin-top:18px;border-top:1px solid var(--line);padding-top:15px;justify-content:space-between}
+#outfitContext {color:var(--dim);font-size:.87em}
+#modal #outfitWindow #outfitDelete {color:#ffb8b2;border-color:transparent;background:transparent}
+#modal #outfitWindow #outfitConfirmDelete {background:#ffc6b8;border-color:#ffd3b8}
+#modal #outfitWindow #outfitName {display:block;width:100%;border-radius:9px;margin-top:-5px;min-height:42px;padding:.55em .85em;font-size:16px;color:#ffe8b7;background:#09172d;border:1px solid #92b6d659}
+#outfitTabs,.outfitAnchors {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#outfitTabs {padding:4px;background:#080f2099;border:1px solid #9ebdde22;border-radius:12px}
+#modal #outfitWindow #outfitTabs button {background:transparent;border-color:transparent;color:#b9c9df;padding:.45em .2em}
+#modal #outfitWindow #outfitTabs button[aria-pressed=true] {background:#234356;color:#b8fff1;border-color:#85ded94d}
+#outfitPanel {display:flex;flex:1;flex-direction:column;justify-content:center;gap:13px}
+#outfitHair,.outfitOrnaments {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#modal #outfitWindow :is(#outfitHair,.outfitOrnaments) button {min-height:43px;display:grid;place-items:center;padding:0;overflow:hidden}
+#outfitHair canvas {width:min(100%,70px)}
+.outfitOrnaments canvas {width:30px}
+#modal #outfitWindow .outfitOrnaments [data-ornament="-1"] {font:1.55em var(--serif);color:var(--dim)}
+.outfitSwatches {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px;margin-top:7px}
+#modal #outfitWindow .outfitSwatches :is(button,label),#modal #outfitWindow .outfitBrush [data-ink]:not([data-ink="."]) {
+  position:relative;display:grid;place-items:center;aspect-ratio:1;min-height:0;margin:0;padding:3px;border-radius:50%;border:1px solid transparent;background:none;box-shadow:none;cursor:pointer}
+#modal #outfitWindow .outfitSwatches :is(button,label):before,#modal #outfitWindow .outfitBrush [data-ink]:not([data-ink="."]):before {
+  content:"";display:block;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,var(--light) 0%,var(--paint) 44% 68%,var(--dark) 100%);box-shadow:inset 0 0 0 1px #ffffff38}
+#modal #outfitWindow .outfitSwatches label.pickColor {width:100%;gap:0;justify-content:stretch}
+#modal #outfitWindow .outfitSwatches label.pickColor:before {
+  position:absolute;inset:3px;width:auto;height:auto;pointer-events:none;display:grid;place-items:center;
+  content:"+";font:600 18px/1 var(--sans);color:#0d1930;
+  background:conic-gradient(#ffb997,#fee7a3,#8ae7b1,#67cef1,#c8a2fa,#ffaebc,#ffb997)}
+.pickColor input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#modal #outfitWindow .outfitSwatches :is(button[aria-pressed=true],label.selected),#modal #outfitWindow .outfitBrush button[data-ink][aria-pressed=true] {border-color:#fff2c6;box-shadow:0 0 0 1px #ffe09e55}
+#modal #outfitWindow .pickColor:focus-within {outline:2px solid var(--gold)}
+#modal #outfitWindow .outfitAnchors button {padding:.5em .22em}
+#modal #outfitWindow #outfitDraw {min-height:34px;color:var(--aqua);background:none;border-color:transparent;padding:.28em}
+#outfitEditor .outfitLayout {min-height:385px}
+#outfitSave {min-width:100px!important}
+.outfitPainter {display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,28%);align-items:center;gap:12px}
+#outfitPixels {display:grid;grid-template-columns:repeat(9,1fr);gap:1px;aspect-ratio:1;background:#50607b;padding:1px;touch-action:manipulation}
+#modal #outfitWindow #outfitPixels button {padding:0;border:none;background:linear-gradient(var(--ink),var(--ink)),#12213b;min-height:0;border-radius:1px}
+#modal #outfitWindow #outfitPixels button:hover {outline:1px solid #fff}
+.outfitBrush {display:flex;flex-direction:column;gap:6px}
+.outfitBrush>div:not(.outfitCaption) {display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+#modal #outfitWindow .outfitBrush [data-ink]:not([data-ink="."]):before {background:var(--ink)}
+#modal #outfitWindow .outfitBrush button {padding:.36em;min-height:32px}
+#modal #outfitText {width:100%;display:block;margin:.5em 0;padding:.85em;resize:vertical;min-height:95px;border:1px solid #9ee4e380;background:#061426;color:#edffff;border-radius:9px;font:16px/1.45 ui-monospace,monospace;user-select:text}
+.outfitImport .outfitRow button {white-space:nowrap}
+.outfitConfirm .outfitRow {justify-content:flex-end}
+.outfitConfirm .outfitGrid {margin:15px auto}
+#outfitConfirmReplace,#outfitConfirmDelete {min-width:106px}
+@media(max-width:655px) {
+  #modal[open]:has(#outfitWindow) {width:96vw;max-height:96dvh;--space:14px;font-size:14px}
+  #modal:has(#outfitWindow) > .between:first-child {margin-bottom:9px}
+  #modal:has(#outfitWindow) .between h2 {font-size:1.52em}
+  #outfitSeats {gap:5px;margin-bottom:10px}
+  #modal #outfitSeats button {flex-direction:column;font-size:.85em;gap:2px}
+  #outfitSeats canvas {width:30px}
+  #outfitSeats.soloSeat {margin-top:0}
+  .outfitLayout {grid-template-columns:1fr;gap:12px}
+  .outfitModel,.outfitTools,.outfitChoices,#outfitPanel {gap:8px}
+  .outfitScene {min-height:0;padding:6px;align-items:center}
+  #outfitGallery .outfitScene {padding-top:30px}
+  #outfitTitle {font-size:1.25em;top:.64em}
+  .outfitStage {max-width:min(100%,245px,26dvh)}
+  .outfitGrid {gap:5px}
+  #modal #outfitWindow :is(.outfitTile,.outfitEmpty) {min-height:clamp(62px,9.9dvh,86px);padding:3px 1px}
+  .outfitTile canvas {width:min(90%,7.1dvh,62px)}
+  #outfitHair canvas {width:min(96%,62px)}
+  #modal #outfitWindow button {padding:.48em .65em}
+  .outfitFooter {padding-top:10px;margin-top:11px}
+  #outfitSave {min-width:78px!important}
+  #outfitName {min-height:39px!important}
+  .outfitSwatches {gap:2px}
+  #outfitEditor .outfitLayout {min-height:0}
+  #outfitPixels {max-width:230px;justify-self:center;width:100%}
+  .outfitBrush>div:not(.outfitCaption) {max-width:86px}
+  #modal #outfitWindow .outfitSwatches :is(button,label) {max-width:44px}
+}
+@media(min-width:656px) and (max-height:575px) {
+  #modal[open]:has(#outfitWindow) {font-size:13px;--space:14px;width:min(96vw,810px);padding:10px 16px;max-height:97dvh}
+  #modal:has(#outfitWindow) > .between:first-child {margin:0 0 6px}
+  #modal:has(#outfitWindow) .between h2 {font-size:1.45em}
+  #modal #outfitWindow button {min-height:32px;padding:.34em .55em}
+  .outfitLayout {grid-template-columns:minmax(0,.8fr) minmax(330px,1.4fr)}
+  #outfitEditor .outfitLayout,.outfitScene {min-height:0}
+  #outfitEditor .outfitModel {display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;align-items:center}
+  #outfitLength {display:none}
+  #modal #outfitWindow #outfitName {min-height:30px;padding:.3em .6em;margin:0}
+  #outfitSeats {margin:0 0 6px}
+  #outfitSeats.soloSeat {position:absolute;top:1.4em;right:65px;max-width:52%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  #outfitSeats canvas {width:25px}
+  #outfitTitle {top:.48em;font-size:1.24em}
+  .outfitScene {padding:4px;grid-column:1/-1}
+  #outfitGallery .outfitScene {padding-top:24px}
+  .outfitStage {max-width:min(100%,44dvh)}
+  #outfitGallery .outfitStage {max-width:min(100%,31dvh)}
+  .outfitModel,.outfitTools,.outfitChoices,#outfitPanel {gap:5px}
+  .outfitSwatches {margin-top:2px}
+  #modal #outfitWindow .outfitSwatches :is(button,label) {width:clamp(32px,9dvh,44px)}
+  #outfitHair,.outfitOrnaments {grid-template-columns:repeat(8,1fr);gap:3px}
+  #modal #outfitWindow :is(#outfitHair,.outfitOrnaments) button {min-height:36px}
+  #outfitHair canvas {width:100%}
+  #modal #outfitWindow :is(.outfitTile,.outfitEmpty) {min-height:clamp(42px,14dvh,76px);font-size:12px;gap:0;padding:2px}
+  .outfitTile canvas {width:min(90%,9.5dvh,56px)}
+  .outfitGrid {gap:5px}
+  #modal #outfitWindow .outfitPoses button {width:30px;min-height:30px}
+  #outfitPose {font-size:12px;min-width:8.8em}
+  .outfitFooter {margin-top:7px;padding-top:7px}
+  .outfitPainter {display:flex;justify-content:center}
+  #outfitPixels {width:clamp(168px,47dvh,245px)}
+  .outfitBrush {width:82px;gap:4px}
+  #modal #outfitWindow .outfitBrush button {min-height:29px;padding:3px}
+  #outfitEditor:has(.outfitPainter) #outfitTabs {display:none}
+  #modal #outfitText {height:30dvh}
+}
+

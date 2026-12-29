@@ -72,8 +72,8 @@ const drawTraveler = (() => {
     }
     return g;
   }
-  function frame(style, wind, breath, blink, step, sway, brace, g) {
-    const [c,s,h,f] = cast[style];
+  function frame(style, wind, breath, blink, step, sway, brace, g, design) {
+    const [c,s,h,f] = design ? [design.cloak,design.scarf,design.hair,design.skin] : cast[style];
     const a = Array.from({length:48},()=>Array(48));
     let head=false;
     const dot=(color,x,y)=>{
@@ -191,6 +191,47 @@ const drawTraveler = (() => {
       poly(h[1],16,19+b,12,18+b,15,15+b,11,16+b,13,13+b,11,10+b,14,8+b,18,6+b);
       line(h[3],11,10+b,15,8+b);line(h[2],14,13+b,12,15+b);
     }
+    // Curls, a tied ponytail, a blunt bob and braids share the face and rig
+    // below. Paint the volume behind the head before adding the hairline.
+    if(style===4) {
+      const curl={'#':ink,a:h[0],b:h[1],c:h[2],d:h[3],e:h[4]};
+      const coil=['..####..','.#ddcc#.','#deccbb#','#ccbbcb#','#cbacba#','#bbbcba#','.#abba#.','..####..'];
+      poly(h[0],10,8+b,18,3+b,30,4+b,35,8+b,35,15+b,31,18+b,12,19+b);
+      for(const [x,y] of [[9,13],[7,9],[9,5],[12,2],[17,1],[22,0],[27,2],[30,5],[31,10],[13,8],[18,4],[24,4]]){
+        stamp(x,y+b,curl,coil);
+      }
+    }
+    if(style===5) {
+      // Keep the knot fixed while the tip trails behind the moving head.
+      poly(ink,18,8+b,13,10+b,12,15+b,9,19+b,4+w,20+b,1+w,18+b,5+w,17+b,4+w,14+b,4+w,8+b,7,4+b,11,2+b,15,3+b,18,5+b);
+      poly(h[0],16,7+b,12,10+b,10,16+b,6+w,19+b,4+w,19+b,6+w,17+b,5+w,9+b,8,5+b,12,3+b);
+      poly(h[2],14,5+b,10,8+b,8+w,14+b,5+w,17+b,6+w,10+b,8,5+b,11,3+b);
+      line(h[3],6+w,11+b,8,6+b,11,4+b,14,4+b);
+      line(h[1],13,6+b,10,9+b,9+w,14+b,7+w,16+b);
+      line(h[4],7,7+b,9,5+b);
+      stamp(13,3+b,{'#':ink,a:s[0],c:s[2],d:s[3],g:gold},['..###.','.#gdg#','.#cda#','#cda#.','#ca#..','.##...']);
+    }
+    if(style===6) {
+      // Square jaw-length cut, turning inward just above the scarf.
+      poly(ink,11,21+b,10,12+b,12,7+b,17,4+b,25,3+b,31,5+b,35,9+b,36,19+b,34,21+b,29,21+b,29,14+b,18,16+b,19,22+b);
+      poly(h[0],12,20+b,11,12+b,14,7+b,20,4+b,31,6+b,34,10+b,35,19+b,33,20+b,30,20+b,18,15+b,17,21+b);
+      box(h[1],34,12+b,1,7);
+      line(h[3],34,10+b,34,14+b);
+    }
+    if(style===7) {
+      const strand={'#':ink,a:h[0],b:h[1],c:h[2],d:h[3],e:h[4],s:s[2],g:gold};
+      function braid(x,y,side){
+        for(let j=0;j<4;j++){
+          const ox=x+(j===0?-side:0)+(j>1?w:0);
+          stamp(ox,y+j*3+b,strand,j%2?
+            ['.###..','#dcba#','#bbcd#','.abb#.','..##..']:
+            ['..###.','#bcdd#','#ccba#','.#ba#.','..##..']);
+        }
+        stamp(x+w,12+y+b,strand,['.####.','.#sg#.','..##..','.#dc#.','.#ba#.','.##...']);
+      }
+      braid(9,14,-1);
+      braid(32,13,1);
+    }
     const p={'#':ink,a:h[0],b:h[1],c:h[2],d:h[3],e:h[4],o:f[0],r:f[1],s:f[2],l:f[3],k:eye,t:'#fff3cd',g:gold};
     // Near three-quarter face, hairline, ear, eyes and reflected light.
     stamp(12,3+b,p,[
@@ -262,6 +303,67 @@ const drawTraveler = (() => {
       line(h[4],22,6+b,25,4+b,28,5+b);line(h[3],30,8+b,33,9+b,33,11+b);
       line(gold,14,17+b,17,14+b,19,14+b);box(glint,16,15+b,2);
     }
+    if(style===4) {
+      // Little overlapping coils soften the fringe without covering the eyes.
+      const ring={'#':h[0],a:h[1],b:h[2],c:h[3],d:h[4]};
+      for(const [x,y] of [[12,7],[15,4],[19,3],[24,4],[28,5],[31,8],[26,7],[21,6],[16,8],[12,11]]){
+        stamp(x,y+b,ring,['.####.','#ccba#','cdbab#','baaba#','#abb#.','.###..']);
+      }
+    }
+    if(style===5) {
+      poly(h[1],14,11+b,17,7+b,22,5+b,29,5+b,25,8+b,22,11+b,18,14+b,16,15+b);
+      line(h[3],14,10+b,18,7+b,23,5+b,27,5+b);
+      line(h[2],14,12+b,20,9+b,25,6+b);
+      line(h[0],16,14+b,21,11+b,27,6+b);
+      line(h[3],28,6+b,32,9+b,33,14+b,32,16+b);
+      line(h[4],19,7+b,21,6+b);
+      line(gold,14,9+b,16,6+b);
+    }
+    if(style===6) {
+      stamp(11,6+b,p,[
+        '......bbbcccccbccbbb...',
+        '....bbccccccccccccbcb..',
+        '..bbcccccccccccccbbbbc.',
+        '.bbccbbbbbbbbbbbbbbbbbc',
+        '.bccbbbbbbbbabbbbbabbbc',
+        'abbbbbabbabbabbabbabbba',
+        'abbbcbaababbabbabbaabaa',
+        'abbcbbaaaaaaaaaaaaaaaa.',
+        'abbcbba...rsrsssrsss...',
+        'abbbbaaa...............',
+        'abbbbaaa...............',
+        'abbbbaaa...............',
+        'aabbbbaa...............',
+        'aabbbbaa...............',
+        'aabbbbaa...............',
+        '.aaaaaaa...............'
+      ]);
+      line(h[3],12,12+b,13,10+b,16,9+b,20,9+b);
+      line(h[3],22,9+b,25,9+b);line(h[3],28,9+b,31,10+b);
+      line(h[4],14,10+b,16,9+b);
+      line(h[2],13,15+b,14,19+b);
+      line(ink,18,14+b,19,20+b);
+    }
+    if(style===7) {
+      // Center part and plaited bands leading into the two tails.
+      poly(h[1],14,10+b,19,6+b,24,4+b,26,5+b,24,10+b,20,13+b,15,15+b);
+      line(h[0],25,4+b,26,7+b,25,10+b,23,12+b);
+      for(let j=0;j<5;j++){
+        const x=13+j*2,y=12+b-j;
+        line(h[0],x,y+1,x+3,y-2);
+        line(h[3],x,y,x+2,y-2);
+        dot(h[4],x+1,y-1);
+      }
+      line(h[3],27,5+b,29,8+b,33,10+b);
+      line(h[2],27,8+b,31,11+b);
+      line(h[4],30,7+b,32,8+b);
+      box(gold,13,15+b,3,1);dot(glint,14,15+b);
+    }
+    if(design?.accessory){
+      const {anchor,colors,rows}=design.accessory;
+      const [ox,oy]=window.CelestialDesign.anchors[anchor];
+      stamp(ox,oy+b,{1:colors[0],2:colors[1],3:colors[2],4:colors[3]},rows);
+    }
     head=false;
     // The collar sits in front of the chin.
     stamp(15,21+b,{'#':ink,a:s[0],b:s[1],d:s[2],e:s[3],g:gold,w:glint},[
@@ -287,11 +389,10 @@ const drawTraveler = (() => {
     }
     return runs;
   }
-  const cache=new Map();
-  // Use a bounded cache separate from idle/walking frames. One full
-  // reaction is 40 pixel poses, independent of screen refresh rate.
-  const gestures=new Map();
-  function reactionFrame(style,{kind,u}) {
+  // Discard a custom traveler's cached poses along with the design. Two
+  // travelers with the same hairstyle can have entirely different colors.
+  const builtIn={cache:new Map(),gestures:new Map()}, custom=new WeakMap();
+  function reactionFrame(style,{kind,u},design,gestures) {
     if(!(u>0 && u<1))return null;
     const tick=Math.round(u*40);
     const key=style+':'+kind+':'+tick;
@@ -299,14 +400,17 @@ const drawTraveler = (() => {
     const g=gesture(kind,tick/40);
     if(!g)return null;
     const wind=Math.round(Math.sin(tick*.67));
-    const runs=frame(style,wind,g.breath,false,g.jump>3?1:0,0,0,g);
+    const runs=frame(style,wind,g.breath,false,g.jump>3?1:0,0,0,g,design);
     const result={runs,jump:g.jump,light:kind==='withyou'?g.far:null,strength:g.k};
     if(gestures.size>=80)gestures.delete(gestures.keys().next().value);
     gestures.set(key,result);
     return result;
   }
-  return function drawTraveler(ctx,x,y,height,seconds,walk,facing,style,pose=null,enlightened=false,reaction=null) {
-    style=(style|0)&3;
+  function drawTraveler(ctx,x,y,height,seconds,walk,facing,style,pose=null,enlightened=false,reaction=null) {
+    const design=style && typeof style==='object'?style:null;
+    if(design && !custom.has(design))custom.set(design,{cache:new Map(),gestures:new Map()});
+    const {cache,gestures}=design?custom.get(design):builtIn;
+    style=design?window.CelestialDesign.hairstyles.indexOf(design.hairStyle):(style|0)&3;
     const time=seconds*(window.CelestialProfile.data.idle/6)+style*.38, inAir=walk>0 && walk<1;
     const wind=[0,1,1,0,-1,-1][Math.floor(time*6)%6]||0;
     const breath=inAir?0:Math.sin(time*3)<-.28?1:0;
@@ -314,11 +418,11 @@ const drawTraveler = (() => {
     const step=inAir?Math.round(1.6*Math.sin(walk*Math.PI)):0;
     const brace=pose?.brace>.32?(pose.backward?-1:1):0;
     const sway=brace?2*brace:inAir?-1:Math.round(.72*Math.sin(time*2.7));
-    const action=reaction && !inAir && !pose && reactionFrame(style,reaction);
+    const action=reaction && !inAir && !pose && reactionFrame(style,reaction,design,gestures);
     let runs=action?.runs;
     if(!runs){
       const key=[style,wind,breath,blink,step,sway,brace].join();
-      if(!cache.has(key))cache.set(key,frame(style,wind,breath,blink,step,sway,brace));
+      if(!cache.has(key))cache.set(key,frame(style,wind,breath,blink,step,sway,brace,null,design));
       runs=cache.get(key);
     }
     const scale=height/48;
@@ -368,5 +472,11 @@ const drawTraveler = (() => {
       ctx.fillRect(left,top,Math.round((i+n-24)*scale)-left,Math.round((j-47)*scale)-top);
     }
     ctx.restore();
+  }
+  // A starter look can be customized without mutating the original palette.
+  drawTraveler.asDesign=(i,name)=>{
+    const [cloak,scarf,hair,skin]=cast[i].map(group=>group.map(color=>color.toUpperCase()));
+    return {version:1,name,hairStyle:window.CelestialDesign.hairstyles[i],cloak,scarf,hair,skin,accessory:null};
   };
+  return drawTraveler;
 })();

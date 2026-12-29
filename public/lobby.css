@@ -4,7 +4,8 @@
   position: relative;
   min-height: 100svh;
   display: grid;
-  background: linear-gradient(110deg,#33235f30,transparent 60%,#0b172988);
+  background: linear-gradient(180deg,#06122444,#060b1e33 56%,#030b1ed6),
+    var(--valley,none) center/cover #090e20;
   isolation: isolate;
   font-size: clamp(15px, 1.16vw, 21px);
 }
@@ -17,23 +18,16 @@
   gap: 3em;
   padding: 3em 0;
 }
-.skyline {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
-}
-.frontTitle { text-align: center; padding-bottom: min(37svh, 23em); }
+.frontTitle { text-align:center; width:100%; min-width:0; text-shadow:var(--noon); }
 .frontTitle h1 {
-  font: normal clamp(3em, 5.6vw, 7.8em)/1.12 Georgia, serif;
+  font: normal clamp(30px,min(8svh,5.6vw),79px)/1.03 var(--serif);
   color: #ffe3ab;
   text-shadow: 0 0 36px #ffbd692e;
   text-transform: uppercase;
-  letter-spacing: .133em;
-  padding-left: .133em;
+  letter-spacing: .14em;
+  padding-left: .14em;
 }
-.frontTitle p { font: italic 1.34em/1.5 Georgia, serif; color: #e4dcef; margin: .66em 0 0; }
+.frontTitle p { font:italic 1.34em/1.5 var(--serif);color:#ffe8c6;margin:.5em 0 0; }
 .skybadge { display:flex; align-items:center; justify-content:center; gap:1em; margin-bottom:1em; }
 .skybadge svg { width: 3.2em; height:3.2em; color: var(--gold); }
 .skybadge::before, .skybadge::after { content:''; height:1px; width:6em; background:linear-gradient(90deg,transparent,#f5cb8199); }
@@ -99,10 +93,8 @@
   padding-top:.94em;
   justify-content:space-between;
 }
-.frontLinks button { background:transparent; padding:.5em .1em; border:0; font-size:.94em; color:#e8ebf6; }
-.frontLinks #learnHome { color:var(--action); }
-.frontLinks #learnHome:only-child { margin-inline:auto; }
-.frontLinks #learnHome::before { content:'✧ '; }
+.frontLinks button { background:transparent; padding:.5em .1em; border:0; font-size:.94em; color:var(--action); }
+.frontLinks button:only-child { margin-inline:auto; }
 .frontLinks button:hover { color:#ffe3ad; }
 #entryError:not(:empty) { color: #ffba9a; margin-top:.86em; }
 #lobby .between { gap:.4em; }
@@ -129,8 +121,12 @@
 .stones .token {flex:none;}
 .member .remove {font-size:.75em; padding:.2em .4em; color:var(--mist); min-height:2.4em; border-color:transparent; background:transparent;}
 .allocation {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3em .9em; font-size:.92em; margin:1.3em 0 1em;}
-.allocation small {grid-column:span 2; margin-bottom:.35em;}
-.allocation span {color:var(--c); overflow-wrap:anywhere;}
+.allocation > .between {grid-column:span 2;}
+#lobbyLooks {color:var(--action); background:transparent; border-color:#81efdc44; padding:.3em .8em;}
+.allocation [data-traveler] {display:flex; align-items:center; gap:.32em; color:var(--c); overflow-wrap:anywhere; border:1px solid transparent; text-align:left; padding:.1em .25em;}
+.allocation button[data-dress] {background:#b2ddff08; border-color:#b2ddff26;}
+.allocation button[data-dress]:is(:hover,:focus-visible) {background:#b2ddff14; border-color:var(--c);}
+.allocation canvas {position:static; flex:none; width:2.6em; height:auto; image-rendering:pixelated;}
 .roomActions {justify-content:space-between; }
 #lobby #leaveRoom { background:transparent; border-color:transparent; color:#c7d0e4; padding-inline:.24em; }
 #networkMessage {
@@ -171,9 +167,8 @@
 @media (max-width: 780px) {
   #foyer {font-size:16px;}
   .front {grid-template-columns:1fr; width:min(92%, 28em); padding:2em 0; gap:0;}
-  .frontTitle {padding-bottom:clamp(7.75em,20svh,11em);}
-  .frontTitle h1 {font-size:clamp(2.05em,10.7vw,3.45em);}
-  .frontTitle p {margin:.25em 0 0; font-size:1.03em;}
+  .frontTitle h1 {font-size:clamp(26px,8.5vw,47px);}
+  .frontTitle p {font-size:1.03em;}
   .skybadge {margin-bottom:.6em;}
   .skybadge svg {height:2em;width:2em;}
   .arrival {padding:1.6em;}
@@ -192,4 +187,92 @@
   .codeRow button {padding-inline:.6em;}
   .frontLinks button {font-size:.81em;}
 }
-.skyline canvas { position:absolute; inset:0; width:100%; height:100%; opacity:1; }
+
+/* Center the Skyward title over Origin. The room form and waiting room
+   share the same scenery, with a second column when space permits. */
+.front:has(#home:not([hidden]) #titleActions:not([hidden])) {
+  display:flex; flex-direction:column; justify-content:center;
+  gap:0; width:min(97%,900px); padding:20px 0;
+}
+.arrival:has(#home:not([hidden]) #titleActions:not([hidden])) {
+  text-align:center; max-width:860px; padding:0; border:0; background:none; box-shadow:none;
+}
+.front:has(#home:not([hidden]) #titleActions:not([hidden])) h1 {
+  font-size:clamp(30px,min(8svh,9vw),79px);
+}
+#titleActions {display:flex;flex-direction:column;align-items:center;gap:5px;}
+#titleActions button {
+  font:normal clamp(15px,2svh,21px) var(--serif);color:#fff0c9;
+  text-shadow:var(--noon);padding:.5em 1em;border:none;background:transparent;
+}
+#titleActions #learnHome::before {content:'✧ ';}
+#titleActions button:not(.primary):hover {color:white;text-shadow:0 0 12px #ffdf95;}
+#titleActions .primary {
+  width:min(85%,320px);min-height:52px;background:linear-gradient(140deg,#fff0bf,#f3c77c);
+  font:normal clamp(18px,2.6svh,25px) var(--serif);color:#291c1a;text-shadow:none;
+  padding:.45em 1em;box-shadow:inset 0 0 0 3px #ffe6b7,inset 0 0 0 4px #93632888;
+}
+@media (max-width:780px) {
+  .front:has(#titleActions[hidden], #home[hidden]) .frontTitle {margin-bottom:1.3em;}
+  .front:has(#titleActions[hidden], #home[hidden]) :is(#haven,.skybadge,.frontTitle p) {display:none;}
+}
+@media (max-height:500px) {
+  .front:has(#home:not([hidden]) #titleActions:not([hidden])) {padding:6px 0;}
+  #foyer .skybadge {margin-bottom:4px;}
+  #foyer .skybadge svg {height:26px;width:26px;}
+  #foyer .frontTitle p {font-size:1em;margin:4px 0 0;}
+  #foyer #haven {height:clamp(110px,100svh - 205px,40svh);}
+  #titleActions .primary {min-height:44px;}
+  #titleActions #learnHome {min-height:40px;}
+}
+
+/* Keep both entry actions within reach on short landscape screens. */
+@media (orientation:landscape) and (max-height:560px) and (min-width:580px) {
+  #foyer .front:has(#home:not([hidden]) #entry:not([hidden])) {
+    width:94%;padding:8px 0;gap:1em;
+    grid-template-columns:minmax(0,1fr) minmax(330px, min(47vw,420px));
+  }
+  .front:has(#entry:not([hidden])) .arrival {padding:1em 1.4em;}
+  .front:has(#entry:not([hidden])) .frontTitle {margin:0;}
+  #entry h2 {font-size:1.45em;}
+  #entry p {font-size:.91em;margin:.3em 0 .65em;}
+  #entry input,#entry button {min-height:40px;padding:.48em .7em;}
+  #entry #displayName {margin-top:.22em;}
+  #entry #createRoom {margin-top:.5em;}
+  #entry .divider {margin:1em 0;}
+  #entry .frontLinks {margin-top:.6em;padding-top:.2em;}
+  #entry .frontLinks button {padding-inline:0;}
+}
+@media (orientation:landscape) and (max-height:360px) {
+  #entry #entryHint {display:none;}
+  #entry #entryTitle {margin-bottom:.35em;}
+  #entry .divider {margin:.6em 0;}
+}
+
+/* Keep the stone and both layers of its cast together as it floats. */
+@media (prefers-reduced-motion:no-preference) {
+  #haven {animation:havenDrift 6.8s ease-in-out infinite;}
+  #foyer .frontTitle {position:relative;}
+  #foyer .frontTitle::before, #foyer .frontTitle::after,
+  #foyer .frontTitle h1::before, #foyer .frontTitle h1::after {
+    content:''; position:absolute; pointer-events:none;
+    width:13px; height:17px; opacity:0;
+    background:
+      radial-gradient(ellipse 11% 50%,#ffffea,transparent),
+      radial-gradient(ellipse 50% 11%,#fff8d7,transparent),
+      radial-gradient(ellipse 48% 42%,#ffedbc99,transparent);
+    animation:havenGlint 29s ease-in-out infinite;
+  }
+  #foyer .frontTitle::before {left:18%;top:1.4svh;animation-delay:1.1s;}
+  #foyer .frontTitle::after {right:28%;top:-3svh;animation-delay:8s;}
+  #foyer .frontTitle h1::before {left:38%;top:-5svh;animation-delay:16.5s;}
+  #foyer .frontTitle h1::after {right:12%;top:1.7svh;animation-delay:22s;}
+}
+@keyframes havenDrift {
+  0%,100% {transform:translateY(1.3%);}
+  50% {transform:translateY(-1.3%);}
+}
+@keyframes havenGlint {
+  0%,8%,100% {opacity:0;transform:scale(.3);}
+  3% {opacity:.9;transform:scale(1.1);}
+}

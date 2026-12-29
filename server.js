@@ -14,11 +14,7 @@ function send(res, status, body) {
     'Cache-Control': 'no-store',
   }).end(JSON.stringify(body));
 }
-function roomRequest(rooms, command, req, res) {
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return send(res, 405, { error: 'Use POST for room requests.' });
-  }
+function readJSON(req, res, limit, consume) {
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     req.resume();
     return send(res, 415, { error: 'Send JSON to this endpoint.' });
@@ -30,23 +26,32 @@ function roomRequest(rooms, command, req, res) {
   req.on('error', () => disconnected.abort());
   req.on('data', (part) => {
     size += part.length;
-    if (size > bodyLimit) {
+    if (size > limit) {
       if (!res.headersSent) {
         res.setHeader('Connection', 'close');
         send(res, 413, { error: 'Request too large.' });
       }
     } else parts.push(part);
   });
-  req.on('end', async () => {
-    if (size > bodyLimit || disconnected.signal.aborted) return;
+  req.on('end', () => {
+    if (size > limit || disconnected.signal.aborted) return;
+    consume(Buffer.concat(parts).toString('utf8'), disconnected.signal);
+  });
+}
+function roomRequest(rooms, command, req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return send(res, 405, { error: 'Use POST for room requests.' });
+  }
+  readJSON(req, res, bodyLimit, async (text, signal) => {
     let data;
     try {
-      data = JSON.parse(Buffer.concat(parts).toString('utf8'));
+      data = JSON.parse(text);
     } catch {
       return send(res, 400, { error: 'Invalid JSON.' });
     }
     try {
-      const body = await rooms.request(command, data, disconnected.signal);
+      const body = await rooms.request(command, data, signal);
       send(res, 200, body);
     } catch (err) {
       if (err instanceof RoomError) return send(res, err.status, { error: err.message });

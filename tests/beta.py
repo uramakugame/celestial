@@ -1,4 +1,4 @@
-"""Smoke-test the public lobby with an existing development tab and save."""
+"""Check a public Skyward journey with old development preferences and saves."""
 import os
 import sys
 
@@ -50,6 +50,7 @@ def exercise(page, url):
     assert page.request.get(url.rstrip("/") + "/practice.js").status == 404
     page.evaluate("""() => {
       localStorage.setItem(saveKey, "old save");
+      localStorage.setItem("celestial-3d-view", "false");
       sessionStorage.setItem(practiceKey, "old practice");
       sessionStorage.setItem(tabKey, JSON.stringify({local: true}));
     }""")
@@ -58,24 +59,33 @@ def exercise(page, url):
     expect(page.locator("#localPlay")).to_have_count(0)
     page.get_by_role("button", name="Tutorial", exact=True).click()
     expect(page.locator("#lessonStrip")).to_be_visible()
+    expect(page.locator("body.is-world #vista")).to_be_visible()
     page.get_by_role("button", name="Exit tutorial", exact=True).click()
     expect(page.locator("#home")).to_be_visible()
+    page.locator("#openLobby").click()
     page.locator("#displayName").fill("Luz")
     page.locator("#createRoom").click()
+    expect(page.locator("#lobbyLooks")).to_be_visible()
+    expect(page.locator("#lobby [data-dress]")).to_have_count(4)
+    expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)
     page.locator("#startRoom").click()
-    expect(page.locator(".seat.mine")).to_have_count(4)
-    page.keyboard.press("Escape")
-    expect(page.locator(".stage h2")).to_have_text("Choose a Celestial")
-    expect(page.locator(".stage .sub")).to_have_text("Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit.")
+    page.locator("#opening").click()
+    expect(page.locator("body.is-world #vista")).to_be_visible()
+    expect(page.locator("#changeView")).to_be_hidden()
+    expect(page.locator("#companions .travelerLine")).to_have_count(4)
+    expect(page.locator(".starPrompt h2")).to_have_text("Choose a Celestial")
+    expect(page.locator(".starPrompt .sub")).to_have_text("Touch a star in the sky to begin.")
     expect(page.get_by_role("button", name="Set up players", exact=True)).to_have_count(0)
+    expect(page.locator(".spread .back:enabled")).to_have_count(12)
     page.locator(".spread .back").first.click()
-    page.wait_for_function("s.phase === 'before'")
+    page.wait_for_function("online?.match?.game.phase === 'before'")
     page.reload()
     page.wait_for_function("online?.match && s.phase === 'before'")
-    expect(page.locator("#playtest")).to_have_count(0)
+    expect(page.locator("body.is-world #rollDice")).to_be_visible()
+    expect(page.locator("#changeView")).to_be_hidden()
+    expect(page.locator("#playtest, #undoFlight, #soundLibrary, #effectPicker, #soundtrack")).to_have_count(0)
     expect(page.get_by_role("button", name="Undo", exact=False)).to_have_count(0)
-    expect(page.locator("#saved")).to_contain_text("Room")
-    page.locator("#tableReact").click()
+    page.locator("#hud-react").click()
     expect(page.locator("#reactionMenu [data-react]")).to_have_count(6)
     page.keyboard.press("3")
     page.keyboard.press("s")
@@ -83,7 +93,13 @@ def exercise(page, url):
     page.keyboard.press("f")
     expect(page.locator("#reactionLayer .reactionBubble")).to_contain_text("A little help?")
     expect(page.locator("#reactionMenu")).to_be_hidden()
-    page.locator("#roomButton").click()
+    page.locator("#hud-menu").click()
+    expect(page.locator("#modal .menuLine")).to_contain_text("Room")
+    expect(page.locator("#modal .wayChoices button")).to_have_text([
+        "Room", "Path atlas", "Celestials", "Card collection", "How to play", "Keyboard shortcuts",
+    ])
+    page.get_by_role("button", name="Room", exact=True).click()
+    expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)
     page.locator("#leaveRoom").click()
     page.locator("#confirmLeave").click()
     expect(page.locator("#home")).to_be_visible()

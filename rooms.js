@@ -1,6 +1,7 @@
 const { randomBytes, randomInt } = require('node:crypto');
 const { travelerSeats, travelerNames } = require('./public/seats');
 const { journeys } = require('./public/engine');
+const { validate: validateTraveler } = require('./public/traveler-design');
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randomCode = () => Array.from({ length: 4 }, () => alphabet[randomInt(alphabet.length)]).join('');
@@ -30,12 +31,33 @@ function canRemove(room, caller, player) {
   return player !== caller && ((!room.match && room.host === caller.id) || player.absent);
 }
 
+// Lobby seats move as people join. Follow each player's first, second, etc.
+// traveler and leave any newly acquired seats at their own default.
+function reseat(room, doubleId = room.host) {
+  const byOwner = new Map(room.players.map(({ id }) => [id,
+    room.looks.filter((_, i) => room.seats[i] === id),
+  ]));
+  room.seats = travelerSeats(room.players.map((p) => p.id), doubleId);
+  room.looks = room.seats.map(id => byOwner.get(id).shift() ?? null);
+}
+
+function validateLook(value) {
+  if (Number.isInteger(value) && value >= 0 && value < 4) return value;
+  requireRoom(value && typeof value === 'object' && !Array.isArray(value), 400, 'Choose a valid traveler.');
+  try {
+    return validateTraveler(JSON.stringify(value));
+  } catch (error) {
+    throw new RoomError(400, error.message);
+  }
+}
+
 // Only the departing player's travelers change hands. Prioritize the smallest
 // hands, breaking ties in favor of whoever sits across from the vacated seat.
 function reassign(room, leaving) {
   const counts = new Map(room.players.map(({ id }) => [id, room.seats.filter((s) => s === id).length]));
   room.seats = room.seats.map((id, i) => {
     if (id !== leaving) return id;
+    room.looks[i] = null;
     const min = Math.min(...counts.values());
     const opposite = room.seats[(i + 2) % 4];
     const next = counts.get(opposite) === min
@@ -55,6 +77,7 @@ function snapshot(room, caller) {
       id: p.id, name: p.name, online: p.online, canRemove: canRemove(room, caller, p),
     })),
     seats: [...room.seats],
+    looks: [...room.looks],
     journey: room.journey,
     version: room.version,
     revision: room.revision,
@@ -126,7 +149,7 @@ function createRooms({
     if (room.match) {
       reassign(room, player.id);
       room.revision++;
-    } else room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+    } else reseat(room);
     publish(room);
   }
 
@@ -190,6 +213,7 @@ function createRooms({
       caller.lastSeen = time;
       const room = {
         code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
+        looks: Array(4).fill(null),
         version: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
       };
       rooms.set(code, room);
@@ -208,7 +232,7 @@ function createRooms({
         409, 'That name is already in use. Choose another name.');
       caller.lastSeen = room.updated = time;
       room.players.push(caller);
-      room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+      reseat(room);
       refreshPresence(room, time);
       publish(room);
       return { ...snapshot(room, caller), token: caller.token };
@@ -243,7 +267,16 @@ function createRooms({
       depart(room, player);
       return receiptOnly ? { version: room.version } : snapshot(room, caller);
     }
-    if (command === 'act') {
+    if (command === 'appearance') {
+      const { seat } = data;
+      requireRoom(Number.isInteger(seat) && seat >= 0 && seat < room.seats.length, 400, 'Choose a traveler.');
+      requireRoom(room.seats[seat] === caller.id, 403, 'Choose a traveler you lead.');
+      const look = validateLook(data.look);
+      // Cosmetic changes belong to this room. Pending decisions keep their revision.
+      if (JSON.stringify(room.looks[seat]) === JSON.stringify(look))
+        return receiptOnly ? { version: room.version } : snapshot(room, caller);
+      room.looks[seat] = look;
+    } else if (command === 'act') {
       requireRoom(room.match, 409, 'The journey has not started.');
       requireRoom(data.revision === room.revision, 409, 'The table has changed. Check the current turn.');
       const seats = room.seats.flatMap((id, i) => id === caller.id ? [i] : []);
@@ -263,7 +296,7 @@ function createRooms({
       if (command === 'reset') {
         requireRoom(room.match?.ended(), 409, 'Finish this journey first.');
         room.match = null;
-        room.seats = travelerSeats(room.players.map((p) => p.id), room.host);
+        reseat(room);
         room.revision++;
       } else {
         requireRoom(!room.match, 409, 'This journey has already started.');
@@ -273,7 +306,7 @@ function createRooms({
         } else if (command === 'assign') {
           requireRoom(room.players.length === 3 && room.players.some((p) => p.id === data.id),
             409, 'Select one of three players to guide two travelers.');
-          room.seats = travelerSeats(room.players.map((p) => p.id), data.id);
+          reseat(room, data.id);
         } else {
           requireRoom(room.players.every((p) => p.online), 409, 'Wait for everyone to reconnect or remove offline players.');
           room.match = createMatch(travelerNames(room.players, room.seats), room.journey);

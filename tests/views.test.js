@@ -57,6 +57,9 @@ class Element {
     if(mode==='beforebegin')for(const child of tmp.children)this.before(child);else this.append(...tmp.children);
   }
   matches(s) {
+    if(s.includes(','))return s.split(',').some(part=>this.matches(part.trim()));
+    const role=s.match(/\[role=([\w-]+)\]/);
+    if(role && this.role!==role[1])return false;
     if(s===':popover-open')return false;
     const nth=s.match(/:nth-child\((\d+)\)/);if(nth && this.parentNode?.children.indexOf(this)!==Number(nth[1])-1)return false;
     if(s.includes(':enabled')&&this.disabled)return false;
@@ -82,7 +85,8 @@ class Element {
   }
   querySelector(s){return this.querySelectorAll(s)[0]||null}
   getBoundingClientRect(){return {top:0,left:0,width:880,height:380,bottom:380,right:880}}
-  focus(){}scrollIntoView(){}showModal(){this.open=true}close(){this.open=false;this.onclose?.()}
+  focus(){let root=this;while(root.parentNode)root=root.parentNode;root.activeElement=this}
+  scrollIntoView(){}showModal(){this.open=true}close(){this.open=false;this.onclose?.()}
   click(){if(this.disabled)return;if(this.handlers.click){this.handlers.click({});return;} if(typeof this.onclick==='function')this.onclick();else if(typeof this.onclick==='string')Element.trigger(this.onclick)}
 }
 function storage(){const memory=new Map();return {setItem:(k,v)=>memory.set(k,v),getItem:k=>memory.get(k)??null,removeItem:k=>memory.delete(k)}}
@@ -100,16 +104,18 @@ test('An offline lobby with a collapsed title never draws a skyline at zero scal
   assert.equal(skyline.firstChild.width,undefined);
   assert.doesNotMatch(read('world.css'),/^#foyer:has\(#offlineIntro|^#offlineIntro/m);
 });
-function boot(local=storage(),reduceMotion=false){
-  const html=read('index.html').replace('<body>','<body data-local-play>');
-  const search='',session=storage();
+function boot(local=storage(),reduceMotion=false,fetch,{production=false,search=''}={}){
+  const html=production
+    ? read('index.html').replace(/<!-- local only -->[\s\S]*?<!-- \/local only -->/g,'')
+    : read('index.html').replace('<body>','<body data-local-play>');
+  const session=storage();
   const document=new Element('html');
   document.innerHTML=html.slice(html.indexOf('<body'),html.indexOf('<script'));
   const $=id=>document.querySelector('#'+id);
   document.getElementById=$;document.createElement=t=>new Element(t);document.body=document.querySelector('body');document.documentElement=document;
   const resizeEvents=[],keyCapture=[];
   let queue=[],now=1000;
-  const context={structuredClone,document,console,performance:{now:()=>now},ResizeObserver:class{observe(){}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
+  const context={structuredClone,document,console,fetch,TextEncoder,AbortSignal,performance:{now:()=>now},ResizeObserver:class{observe(){}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
     localStorage:local,sessionStorage:session,location:{search,protocol:'https:',href:'https://example.test/'},URL,
     requestAnimationFrame:f=>queue.push(f),setTimeout(){},clearTimeout(){},innerWidth:1450,innerHeight:890,devicePixelRatio:1,
     addEventListener(name,fn,opt){
@@ -148,6 +154,92 @@ function choose(client,which) {
   assert.equal(pick['aria-pressed'],'true');
   assert.equal(client.run('CelestialWorld.isSkyward()'),which==='skyward');
 }
+test('Production keeps hosts, guests, reconnects and the tutorial in Skyward despite saved Table preferences',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Nova'});
+  const guest=await rooms.request('join',{name:'Luz',code:host.code});
+  const auth=({code,token})=>({code,token});
+  function visit(){
+    const local=storage();
+    local.setItem('celestial-3d-view','false');
+    const client=boot(local,true,undefined,{production:true,search:'?preview=1'});
+    assert.ok(client.run('!localPlayEnabled && !journeyPreview && typeof preset==="undefined"'));
+    assert.ok(!client.$('changeView')&&!client.$('localPlay'));
+    client.run('CelestialWorld.setView(false)');
+    assert.ok(client.run('CelestialWorld.isSkyward()'));
+    assert.equal(local.getItem('celestial-3d-view'),'false');
+    return client;
+  }
+  const a=visit(),b=visit();
+  a.$('learnHome').click();a.flush();
+  assert.ok(a.document.body.classList.contains('is-world') && a.$('lessonStrip'));
+  a.$('returnGame').click();a.flush();
+  async function update(c,player){
+    c.context.received=await rooms.request('state',auth(player));
+    c.run('session??={outbox:[]};receiveRoom(received,true)');
+    c.flush();
+    assert.ok(!c.$('skywardFailure').open);
+    assert.equal(c.document.querySelector('.viewPicker'),null);
+    if(!c.context.received.match){
+      assert.ok(c.$('lobbyLooks'));
+      assert.equal(c.document.querySelectorAll('[data-dress]').length,2);
+      return;
+    }
+    assert.ok(c.document.body.classList.contains('is-world') && c.$('vista'));
+    assert.ok(!c.$('undoFlight'));
+    c.$('hud-menu').click();
+    assert.equal(c.document.querySelectorAll('.wayChoices [data-way]').length,6);
+    c.document.querySelector('.wayChoices [data-way="0"]').click();
+    assert.ok(c.$('leaveRoom'));
+    assert.equal(c.document.querySelector('.viewPicker'),null);
+    c.run('closeDialog()');
+  }
+  await update(a,host);await update(b,guest);
+  await rooms.request('start',auth(host));
+  await update(a,host);await update(b,guest);
+  await update(visit(),guest);
+});
+test('Production offers a retry if the Skyward renderer cannot start',()=>{
+  const {run,$,context,document}=boot(storage(),true,undefined,{production:true});
+  let reloaded=false;
+  context.location.reload=()=>{reloaded=true};
+  run('window.Skyward=undefined;bootTable()');
+  assert.ok($('skywardFailure').open && document.querySelector('main').hidden);
+  $('retrySkyward').click();
+  assert.ok(reloaded);
+});
+
+test('Both foyer tutorials run in Skyward and preserve the lobby form and chosen view',()=>{
+  const local=storage(),{$,document,run,flush}=boot(local);
+  assert.equal($('titleActions').hidden,false);
+  assert.equal($('entry').hidden,true);
+  assert.equal($('backToTitle'),null);
+  for(const fromForm of [false,true]){
+    if(fromForm){
+      $('openLobby').click();
+      assert.equal(document.activeElement,$('displayName'));
+      $('displayName').value='Nova';
+      $('roomCode').value='STAR';
+      $('roomCode').oninput();
+    }
+    const tutorial=$(fromForm?'learnEntry':'learnHome');
+    tutorial.click();flush();
+    assert.ok($('lessonStrip'));
+    assert.ok(document.body.classList.contains('is-world'));
+    assert.ok(run('CelestialWorld.isSkyward()'));
+    $('returnGame').click();flush();
+    assert.equal(document.activeElement,tutorial);
+    assert.equal($('entry').hidden,!fromForm);
+    assert.equal($('titleActions').hidden,fromForm);
+    assert.equal(run('CelestialWorld.isSkyward()'),false);
+    assert.equal(local.getItem('celestial-3d-view'),null);
+  }
+  assert.equal($('displayName').value,'Nova');
+  assert.equal($('roomCode').value,'STAR');
+  assert.equal(run('online || session'),null);
+});
+
 test('Hosted Table and Skyward keep the same turn, actions, die bonus, settings and names',()=>{
   const local=storage(),client=boot(local);
   const {run,$,document,flush}=client;
@@ -218,6 +310,7 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   assert.ok(!a.document.body.classList.contains('is-world'));
   assert.equal(b.run('mayPlay()'),false);
   b.$('hud-menu').click();
+  assert.equal(b.document.querySelectorAll('.wayChoices [data-way]').length,6,'Online Journey menu has six choices');
   b.document.querySelector('.wayChoices [data-way="0"]').click();
   assert.ok(b.$('leaveRoom'),'Room opens from the first menu slot');
   b.run('closeDialog()');
@@ -237,11 +330,476 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
     assert.equal(b.run('m.open'),true);
     assert.match(b.run('stage(null,pathChoices())'),/Accept Guide/);
     b.run('closeDialog()');
+    if(view==='skyward'){
+      const accept=b.document.querySelector('.stage .controls .primary');
+      accept.onclick=()=>assert.fail('Space must never accept a Guide');
+      assert.equal(b.$('rollDice'),null);
+      b.press(' ',{target:accept});
+      assert.equal(b.run('JSON.stringify(online)'),saved);
+    }
   }
   await rooms.request('act',{...auth(guest),revision:state.revision,action:{name:'respond',args:[true]}});
   await update(a,host);await update(b,guest);
   assert.equal(a.run('JSON.stringify(s)'),b.run('JSON.stringify(s)'));
   assert.equal(b.run('s.p[1].h.length'),2);
+});
+
+const travelerDesign={
+  version:1,name:'Vega',hairStyle:'bun',accessory:null,
+  cloak:Array(5).fill('#334477'),scarf:Array(4).fill('#DD6677'),
+  hair:Array(5).fill('#552233'),skin:Array(4).fill('#FFCC99')
+};
+function openTravelers({run,$,flush}){
+  run('playLocal();CelestialWorld.setView(true)');flush();
+  $('looks3D').click();
+  assert.ok($('outfitGallery'));
+}
+const savedDesigns=local=>JSON.parse(local.getItem('celestial-my-travelers')||'[]');
+const ownedSeats=$=>$('outfitSeats').querySelectorAll('[data-seat]').map(b=>+b.dataset.seat);
+const pickSeat=($,i)=>$('outfitSeats').querySelector('[data-seat="'+i+'"]').click();
+function pasteTraveler($,design){
+  if(!$('outfitText'))$('outfitImportJSON').click();
+  $('outfitText').value=JSON.stringify(design);
+  $('outfitPreviewText').click();
+}
+function nameTraveler($,name){
+  $('outfitName').value=name;
+  $('outfitName').oninput();
+}
+test('The gallery and creator cycle through all ten spoiler-free animations',()=>{
+  const client=boot(),{$}=client;
+  openTravelers(client);
+  assert.deepEqual(ownedSeats($),[0,1,2,3]);
+  assert.equal($('outfitFile'),null);
+  const labels=['At rest','Jump','Fall','Hard fall','Thank you!','Well played!',
+    'Oh no!','That was close!','A little help?','I’m with you.'];
+  function cycle(){
+    // The fixture parses elements but not initial text. Move once before reading the label.
+    for(const expected of [...labels.slice(1),labels[0]]){
+      $('outfitNext').click();
+      assert.equal($('outfitPose').textContent,expected);
+    }
+    for(const expected of [...labels].reverse()){
+      $('outfitPrev').click();
+      assert.equal($('outfitPose').textContent,expected);
+    }
+  }
+  cycle();
+  $('outfitCreate').click();
+  cycle();
+  $('outfitBack').click();
+  assert.ok($('outfitGallery'));
+  pasteTraveler($,travelerDesign);
+  cycle();
+});
+test('A traveler can be designed visually, saved privately and reused after reloading',async()=>{
+  const local=storage(),client=boot(local,true),{$,run}=client;
+  openTravelers(client);
+  $('outfitCreate').click();
+  nameTraveler($,'Moonbeam');
+  const styles=['windswept','bun','long','tousled','curls','ponytail','bob','braids'];
+  const hair=()=>$('outfitHair').querySelectorAll('[data-hair]');
+  assert.deepEqual(hair().map(b=>b.dataset.hair),styles);
+  for(const style of styles){
+    $('outfitHair').querySelector('[data-hair="'+style+'"]').click();
+    assert.deepEqual(hair().filter(b=>b['aria-pressed']==='true').map(b=>b.dataset.hair),[style]);
+  }
+  const tab=k=>$('modal').querySelector('[data-tab="'+k+'"]').click();
+  const swatch=(key,index)=>{
+    const options=$('outfitPanel').querySelectorAll('[data-palette="'+key+'"] [data-swatch]');
+    assert.equal(options.length,8,key);
+    options[index].click();
+  };
+  swatch('hair',2);
+  swatch('skin',5);
+  tab('outfit');
+  swatch('cloak',4);
+  swatch('scarf',1);
+  tab('accessory');
+  $('outfitPanel').querySelector('[data-ornament="2"]').click();
+  swatch('accent',1);
+  $('outfitPanel').querySelector('[data-anchor="temple"]').click();
+  tab('hair');
+  assert.equal($('outfitHairName').textContent,'Braids');
+  $('outfitSave').click();
+  assert.ok($('outfitGallery'));
+  const [created]=savedDesigns(local);
+  assert.equal(created.name,'Moonbeam');
+  assert.equal(created.hairStyle,'braids');
+  const {palettes,ornaments}=client.context.TravelerOptions;
+  for (const [key,i] of Object.entries({hair:2,skin:5,cloak:4,scarf:1}))
+    assert.deepEqual(created[key],Array.from(palettes[key][i].colors));
+  assert.equal(created.accessory.anchor,'temple');
+  assert.deepEqual(created.accessory.rows,Array.from(ornaments[2].rows));
+  assert.deepEqual(created.accessory.colors,Array.from(palettes.accent[1].colors));
+  assert.equal(typeof run('CelestialWorld.styleFor(0)'),'number','Save does not equip a traveler');
+  pasteTraveler($,travelerDesign);
+  $('outfitSave').click();
+  await $('outfitUse').onclick();
+  assert.equal(run('CelestialWorld.styleFor(0).name'),'Vega');
+  const again=boot(local);
+  openTravelers(again);
+  pickSeat(again.$,2);
+  const index=savedDesigns(local).findIndex(d=>d.name==='Moonbeam');
+  again.$('outfitList').querySelector('[data-outfit="'+index+'"]').click();
+  await again.$('outfitUse').onclick();
+  assert.equal(again.run('CelestialWorld.styleFor(0).name'),'Vega');
+  assert.deepEqual(JSON.parse(again.run('JSON.stringify(CelestialWorld.styleFor(2))')),created);
+});
+test('Original portraits keep the names and order from journey setup, independent of stored seats',()=>{
+  const local=storage();
+  const equipped=[0,2,3,1];
+  local.setItem('celestial-3d-travelers',JSON.stringify(equipped));
+  const client=boot(local),{$,run}=client;
+  openTravelers(client);
+  const tiles=$('outfitGallery').querySelectorAll('[data-look]');
+  assert.deepEqual(tiles.map(b=>+b.dataset.look),[1,3,2,0]);
+  assert.deepEqual(tiles.map(b=>{b.click();return $('outfitTitle').textContent}),['Jade','Pearl','Iris','Ember']);
+  assert.deepEqual(equipped.map((_,i)=>run('CelestialWorld.styleFor('+i+')')),equipped);
+  assert.deepEqual(JSON.parse(local.getItem('celestial-3d-travelers')),equipped);
+});
+test('Customizing an original allows shuffle, custom colors and hand-drawn accessories without changing the original',()=>{
+  const local=storage(),client=boot(local),{$,run}=client;
+  openTravelers(client);
+  $('outfitGallery').querySelector('[data-look="2"]').click();
+  $('outfitEdit').click();
+  assert.equal($('outfitName').value,'Iris');
+  assert.equal($('outfitHairName').textContent,'Long');
+  nameTraveler($,'Luna');
+  // Deterministically select the last hairstyle, palette entries and no ornament.
+  run('Math.random=()=>.999');
+  $('outfitRandom').click();
+  assert.equal($('outfitHairName').textContent,'Braids');
+  assert.equal($('outfitName').value,'Luna');
+  const color=$('outfitPanel').querySelector('[data-palette="hair"] input');
+  color.value='#3890cc';
+  color.oninput();
+  $('outfitTabs').querySelector('[data-tab="accessory"]').click();
+  const panel=$('outfitPanel');
+  panel.querySelector('[data-ornament="0"]').click();
+  $('outfitDraw').click();
+  assert.equal(panel.querySelectorAll('[data-pixel]').length,81);
+  $('outfitClear').click();
+  panel.querySelector('[data-ink="3"]').click();
+  panel.querySelector('[data-pixel="40"]').click();
+  $('outfitFinish').click();
+  assert.equal($('outfitOrnamentName').textContent,'Custom');
+  $('outfitSave').click();
+  const [design]=savedDesigns(local);
+  assert.equal(design.name,'Luna');
+  assert.equal(design.hairStyle,'braids');
+  assert.deepEqual(design.hair,Array.from(client.context.TravelerOptions.tint('hair',color.value)));
+  assert.equal(design.accessory.rows.join(''),'.'.repeat(40)+'3'+'.'.repeat(40));
+  assert.equal(run('CelestialWorld.styleFor(0)'),1);
+  $('outfitGallery').querySelector('[data-look="2"]').click();
+  $('outfitEdit').click();
+  assert.equal($('outfitName').value,'Iris');
+  assert.equal($('outfitHairName').textContent,'Long');
+});
+test('A stale edit cannot overwrite a different traveler saved in the same slot by another tab',()=>{
+  const local=storage(),first=boot(local);
+  openTravelers(first);
+  pasteTraveler(first.$,travelerDesign);
+  first.$('outfitSave').click();
+  first.$('outfitEdit').click();
+  nameTraveler(first.$,'Luna');
+  const other=boot(local);
+  openTravelers(other);
+  other.$('outfitList').querySelector('[data-outfit="0"]').click();
+  other.$('outfitEdit').click();
+  nameTraveler(other.$,'Nova');
+  other.$('outfitSave').click();
+  first.$('outfitSave').click();
+  assert.match(first.$('outfitStatus').textContent,/changed|another tab/i);
+  assert.equal(first.$('outfitName').value,'Luna');
+  assert.deepEqual(savedDesigns(local),[{...travelerDesign,name:'Nova'}]);
+});
+test('Editing updates one saved design. Replacement and deletion both require confirmation',()=>{
+  const local=storage(),client=boot(local),{$}=client;
+  openTravelers(client);
+  const names=()=>savedDesigns(local).map(d=>d.name).sort();
+  for(const name of ['Ash','Bay','Cy','Dee']){
+    $('outfitCreate').click();
+    nameTraveler($,name);
+    $('outfitSave').click();
+    assert.ok($('outfitGallery'));
+  }
+  const first=names();
+  assert.deepEqual(first,['Ash','Bay','Cy','Dee']);
+  $('outfitEdit').click();
+  assert.equal($('outfitName').value,'Dee');
+  nameTraveler($,'Dawn');
+  $('outfitSave').click();
+  assert.deepEqual(names(),['Ash','Bay','Cy','Dawn']);
+  const before=savedDesigns(local);
+  $('outfitCreate').click();
+  nameTraveler($,'Ash');
+  $('outfitSave').click();
+  assert.ok($('outfitGallery'),'Saving an existing look selects it without creating a duplicate');
+  assert.deepEqual(savedDesigns(local),before);
+  $('outfitCreate').click();
+  nameTraveler($,'Eve');
+  $('outfitSave').click();
+  assert.equal($('modal').querySelectorAll('[data-replace]').length,4);
+  $('outfitCancelReplace').click();
+  assert.deepEqual(savedDesigns(local),before);
+  assert.equal($('outfitName').value,'Eve','Cancel preserves the draft');
+  $('outfitSave').click();
+  const index=before.findIndex(d=>d.name==='Bay');
+  $('modal').querySelector('[data-replace="'+index+'"]').click();
+  assert.deepEqual(savedDesigns(local),before);
+  $('outfitConfirmReplace').click();
+  assert.deepEqual(names(),['Ash','Cy','Dawn','Eve']);
+  $('outfitDelete').click();
+  assert.deepEqual(names(),['Ash','Cy','Dawn','Eve']);
+  $('outfitCancelDelete').click();
+  assert.deepEqual(names(),['Ash','Cy','Dawn','Eve']);
+  $('outfitDelete').click();
+  $('outfitConfirmDelete').click();
+  assert.deepEqual(names(),['Ash','Cy','Dawn']);
+  assert.equal($('outfitList').querySelectorAll('[data-outfit]').length,3);
+  $('outfitCreate').click();
+  nameTraveler($,'Fay');
+  $('outfitSave').click();
+  assert.deepEqual(names(),['Ash','Cy','Dawn','Fay']);
+});
+test('The eight-character limit applies to new and renamed travelers and preserves old saves',()=>{
+  const local=storage(),legacy={...travelerDesign,name:'Old Moonbeam'};
+  local.setItem('celestial-3d-travelers',JSON.stringify([legacy]));
+  const client=boot(local),{$,run}=client;
+  openTravelers(client);
+  assert.equal(run('CelestialWorld.styleFor(0).name'),legacy.name);
+  pasteTraveler($,{...travelerDesign,name:'NineChars'});
+  assert.match($('outfitStatus').textContent,/1 to 8/);
+  assert.ok($('outfitText'));
+  assert.equal(run('CelestialWorld.styleFor(0).name'),legacy.name);
+  pasteTraveler($,{...travelerDesign,name:'Moonbeam'});
+  assert.equal($('outfitName').value,'Moonbeam');
+  nameTraveler($,'Moonbeams');
+  $('outfitSave').click();
+  assert.match($('outfitStatus').textContent,/1 to 8/);
+  nameTraveler($,' Luna ');
+  $('outfitSave').click();
+  assert.ok($('outfitGallery'));
+  assert.equal(savedDesigns(local)[0].name,'Luna');
+  assert.equal(run('CelestialWorld.styleFor(0).name'),legacy.name);
+});
+test('A storage failure leaves the design open for another save attempt',()=>{
+  const local=storage(),client=boot(local),{$}=client;
+  openTravelers(client);
+  pasteTraveler($,travelerDesign);
+  const write=local.setItem;
+  local.setItem=()=>{throw Error('Storage full')};
+  $('outfitSave').click();
+  assert.match($('outfitStatus').textContent,/storage|space/i);
+  assert.ok(!$('outfitSave').disabled && $('modal').open);
+  assert.equal(savedDesigns(local).length,0);
+  local.setItem=write;
+  $('outfitSave').click();
+  assert.deepEqual(savedDesigns(local),[travelerDesign]);
+  assert.ok($('outfitList').querySelector('[data-outfit]'));
+});
+test('Local travelers and seat choices stay in one browser without a shared catalog',async()=>{
+  const local=storage(),requests=[];
+  const client=boot(local,false,async url=>{requests.push(url)}),{$,run}=client;
+  openTravelers(client);
+  const before=run('JSON.stringify(s)');
+  assert.ok(!$('outfitShare') && !$('outfitNotice'));
+  pickSeat($,1);
+  pasteTraveler($,{...travelerDesign,name:'Vega '});
+  $('outfitNext').click();
+  assert.equal($('outfitPose').textContent,'Jump');
+  $('outfitSave').click();
+  assert.equal(typeof run('CelestialWorld.styleFor(1)'),'number');
+  await $('outfitUse').onclick();
+  assert.equal(run('CelestialWorld.styleFor(1).name'),'Vega');
+  assert.equal(run('JSON.stringify(s)'),before);
+  assert.equal(boot(local).run('CelestialWorld.styleFor(1).name'),'Vega');
+  const other=boot();
+  openTravelers(other);
+  assert.equal(typeof other.run('CelestialWorld.styleFor(1)'),'number');
+  assert.ok(!other.$('outfitList').querySelector('[data-outfit]'));
+  assert.deepEqual(requests,[]);
+});
+test('The optional import supports copying the prompt and pasting JSON without a file picker',async()=>{
+  let copied='',selected='';
+  const client=boot();
+  const {$,context,run}=client;
+  openTravelers(client);
+  $('outfitImportJSON').click();
+  assert.ok(!$('modal').querySelectorAll('input').some(input=>input.type==='file'));
+  context.navigator={clipboard:{writeText:async text=>{copied=text}}};
+  await $('outfitCopy').onclick();
+  assert.match(copied,/only[^\n]{0,60}JSON|JSON[^\n]{0,60}only/i);
+  assert.match(copied,/"name"\s*:\s*"Aster"/);
+  assert.match(copied,/1–8 characters/);
+  for(const style of ['curls','ponytail','bob','braids'])assert.ok(copied.includes('"'+style+'"'));
+  context.navigator={};
+  $('outfitText').select=function(){selected=this.value};
+  await $('outfitCopy').onclick();
+  assert.equal($('outfitText').readOnly,true);
+  assert.equal(selected,copied);
+  $('outfitCancel').click();
+  assert.equal($('outfitText').readOnly,false);
+  $('outfitText').value='invalid JSON';
+  $('outfitPreviewText').click();
+  assert.match($('outfitStatus').textContent,/JSON/i);
+  const fence=String.fromCharCode(96).repeat(3);
+  $('outfitText').value=fence+'json\n'+JSON.stringify(travelerDesign)+'\n'+fence;
+  $('outfitPreviewText').click();
+  $('outfitSave').click();
+  await $('outfitUse').onclick();
+  assert.equal(run('CelestialWorld.styleFor(0).name'),'Vega');
+});
+test('Invalid imported travelers are rejected before applying them',async()=>{
+  const client=boot(),{$,run}=client;
+  openTravelers(client);
+  pasteTraveler($,{...travelerDesign,version:2});
+  assert.match($('outfitStatus').textContent,/version/);
+  assert.equal(typeof run('CelestialWorld.styleFor(0)'),'number');
+  pasteTraveler($,travelerDesign);
+  assert.equal($('outfitName').value,'Vega');
+  $('outfitSave').click();
+  await $('outfitUse').onclick();
+  assert.equal(run('CelestialWorld.styleFor(0).name'),'Vega');
+});
+test('Guests equip only their seats and share a look through the lobby and in-game deltas',async t=>{
+  const {roomUpdate}=require('../realtime');
+  const rooms=createRooms(),sent=[],connections=[];
+  t.after(()=>{for(const sub of connections)sub.detach();rooms.shutdown()});
+  const host=await rooms.request('create',{name:'Ada'});
+  const guest=await rooms.request('join',{name:'Kai',code:host.code});
+  // Use the real room subscription and delta encoder in place of the socket transport.
+  async function connect({code,token},local=storage()){
+    const client=boot(local),{context,run}=client;
+    let latest=await rooms.request('state',{code,token});
+    context.received=structuredClone(latest);
+    context.socket={
+      connected:true,timeout(){return this},disconnect(){sub.detach()},
+      async emitWithAck(event,path,data){
+        sent.push([event,path,structuredClone(data)]);
+        return rooms.request(path,{...data,code,token},undefined,true);
+      }
+    };
+    run('localTable=s;session={outbox:[],ready:true,socket};receiveRoom(received,true)');
+    const sub=rooms.subscribe({code,token},next=>{
+      context.received=structuredClone(roomUpdate(latest,next));
+      latest=next;
+      run('acceptUpdate(session,received)');
+    },err=>assert.fail(err));
+    connections.push(sub);
+    return client;
+  }
+  const saved=storage(),privateLook={...travelerDesign,name:'Private'};
+  saved.setItem('celestial-3d-travelers',JSON.stringify([privateLook]));
+  const a=await connect(host),b=await connect(guest,saved);
+  assert.equal(typeof b.run('CelestialWorld.styleFor(0)'),'number');
+  choose(b,'skyward');
+  b.$('lobbyLooks').click();
+  assert.deepEqual(ownedSeats(b.$),[1,3]);
+  pickSeat(b.$,3);
+  pasteTraveler(b.$,travelerDesign);
+  b.$('outfitSave').click();
+  assert.deepEqual(savedDesigns(saved),[travelerDesign]);
+  assert.deepEqual(sent,[],'Saving to this browser does not transmit a design');
+  await b.$('outfitUse').onclick();
+  assert.deepEqual(sent,[['room','appearance',{seat:3,look:travelerDesign}]]);
+  for(const client of [a,b]){
+    assert.equal(client.document.querySelector('[data-lobbyface="3"]').title,'Vega');
+    assert.equal(client.run('CelestialWorld.styleFor(3).name'),'Vega');
+    assert.equal(client.run('online.revision'),0);
+  }
+  const state=await rooms.request('start',{code:host.code,token:host.token});
+  const before=a.run('JSON.stringify(s)');
+  assert.equal(b.run('mayPlay()'),false);
+  b.$('looks3D').click();
+  assert.deepEqual(ownedSeats(b.$),[1,3]);
+  pickSeat(b.$,3);
+  b.$('outfitList').querySelector('[data-outfit="0"]').click();
+  b.$('outfitEdit').click();
+  b.$('outfitHair').querySelector('[data-hair="curls"]').click();
+  b.$('outfitSave').click();
+  assert.equal(sent.length,1,'Editing a saved design stays private until equipped');
+  assert.equal(a.run('CelestialWorld.styleFor(3).hairStyle'),'bun');
+  await b.$('outfitUse').onclick();
+  for(const client of [a,b]){
+    assert.equal(client.run('CelestialWorld.styleFor(3).hairStyle'),'curls');
+    assert.equal(client.run('online.revision'),state.revision);
+    assert.equal(client.run('JSON.stringify(s)'),before);
+  }
+  await rooms.request('act',{code:host.code,token:host.token,revision:state.revision,
+    action:{name:'reveal',args:[0]}});
+  for(const client of [a,b]){
+    assert.equal(client.run('online.looks[3].hairStyle'),'curls','A game delta retains unchanged looks');
+    assert.equal(client.run('CelestialWorld.styleFor(3).hairStyle'),'curls');
+  }
+  b.run('clearRoom()');
+  assert.equal(b.run('CelestialWorld.styleFor(0).name'),'Private');
+  assert.equal(typeof b.run('CelestialWorld.styleFor(3)'),'number');
+  const resumed=await connect(guest,saved);
+  assert.equal(resumed.run('CelestialWorld.styleFor(3).hairStyle'),'curls');
+  resumed.$('looks3D').click();
+  pickSeat(resumed.$,3);
+  resumed.$('outfitGallery').querySelector('[data-look="2"]').click();
+  assert.equal(a.run('CelestialWorld.styleFor(3).hairStyle'),'curls','Preview remains private');
+  await resumed.$('outfitUse').onclick();
+  assert.equal(a.run('CelestialWorld.styleFor(3)'),2,'Returning to a default outfit also updates the other player');
+});
+test('In a full lobby a guest edits only the traveler assigned to them',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Ada'});
+  const join=name=>rooms.request('join',{code:host.code,name});
+  await join('Noa');
+  await join('Rio');
+  const {code,token}=await join('Kai');
+  const {run,$,context}=boot();
+  const sent=[];
+  context.received=await rooms.request('state',{code,token});
+  context.socket={
+    connected:true,timeout(){return this},
+    async emitWithAck(event,path,data){
+      sent.push([event,path,structuredClone(data)]);
+      context.received=await rooms.request(path,{...data,code,token});
+      run('acceptUpdate(session,received)');
+      return {version:context.received.version};
+    }
+  };
+  run('session={outbox:[],ready:true,socket};receiveRoom(received,true)');
+  $('lobbyLooks').click();
+  assert.ok(!$('modal').querySelector('button[data-seat]'),'No seat picker is needed for one traveler');
+  $('outfitGallery').querySelector('[data-look="1"]').click();
+  assert.deepEqual(sent,[]);
+  await $('outfitUse').onclick();
+  assert.deepEqual(sent,[['room','appearance',{seat:3,look:1}]]);
+  const state=await rooms.request('state',{code,token:host.token});
+  assert.deepEqual(state.looks,[null,null,null,1]);
+});
+test('An open traveler preview stays private when a new player takes over its selected seat',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const {code,token}=await rooms.request('create',{name:'Ada'});
+  const {run,$,context}=boot();
+  context.received=await rooms.request('state',{code,token});
+  run('session={outbox:[],ready:true,socket:{connected:false}};receiveRoom(received,true)');
+  $('lobbyLooks').click();
+  pickSeat($,3);
+  pasteTraveler($,{...travelerDesign,hairStyle:'ponytail'});
+  await rooms.request('join',{name:'Kai',code});
+  context.received=await rooms.request('state',{code,token});
+  run('acceptUpdate(session,received)');
+  assert.equal($('outfitHairName').textContent,'Ponytail');
+  $('outfitSave').click();
+  assert.deepEqual(ownedSeats($),[0,2]);
+  assert.ok($('outfitUse').disabled,'Reassignment must never silently target a different traveler');
+  pickSeat($,2);
+  $('outfitList').querySelector('[data-outfit="0"]').click();
+  assert.ok(!$('outfitUse').disabled);
+  await $('outfitUse').onclick();
+  assert.match($('outfitStatus').textContent,/connect|offline/i);
+  assert.ok($('modal').open);
+  assert.equal(run('online.looks.every(look=>look===null)'),true);
+  assert.equal(typeof run('CelestialWorld.styleFor(3)'),'number');
 });
 
 test('Travelers dock without losing desktop layout or position when a screen gets smaller',()=>{
@@ -300,7 +858,7 @@ test('Travelers dock without losing desktop layout or position when a screen get
 });
 
 
-test('Journey menu keeps the introduction short and shows camera shortcuts without commands',()=>{
+test('Journey menu keeps the introduction short and groups keyboard shortcuts by context',()=>{
   const client=boot(),{run,$,document}=client;
   run('playLocal();const show=pop;let page;pop=(title,html)=>{page={title,html};show(title,html)}');
   for(const view of ['table','skyward']){
@@ -315,12 +873,73 @@ test('Journey menu keeps the introduction short and shows camera shortcuts witho
   $('hud-menu').click();
   const choices=Array.from(run('page.html').matchAll(/data-way="(\d+)">([^<]+)/g),m=>m[2]);
   assert.ok(choices.includes('How to play'));
+  assert.ok(!choices.includes('Travelers'));
   assert.ok(!choices.includes('Resume')&&!choices.includes('Journey log'));
-  const camera=choices.indexOf('Camera controls');
-  document.querySelector('[data-way="'+camera+'"]').click();
+  assert.ok(!choices.includes('Camera controls'));
+  const shortcuts=choices.indexOf('Keyboard shortcuts');
+  assert.ok(shortcuts>=0);
+  document.querySelector('[data-way="'+shortcuts+'"]').click();
   const sheet=run('page.html');
-  assert.match(sheet,/<kbd>M<\/kbd>/);assert.match(sheet,/<kbd>V<\/kbd>/);
+  for(const key of ['Space','Esc','F','M','V','G','R','I','1–4','Enter'])assert.ok(sheet.includes('<kbd>'+key+'</kbd>'),key);
+  assert.equal(document.activeElement,$('backToMenu'));
   assert.doesNotMatch(sheet,/<button/);
+});
+
+test('WASD follows the Journey grid, F selects once and returning restores the focused choice',()=>{
+  const client=boot(),{run,$,press,document,flush}=client;
+  run('playLocal();setup()');choose(client,'skyward');
+  run('closeDialog()');flush();
+  const snapshot=()=>run('JSON.stringify([s,CelestialWorld.camera()])'),before=snapshot();
+  const key=(key,extra)=>press(key,{target:document.activeElement,...extra});
+  const position=()=>+document.activeElement.dataset.way;
+  assert.ok(press('Escape'));
+  assert.equal(position(),0);
+  for(const [k,i] of [['s',2],['d',3],['w',1],['a',0],['ArrowRight',1],['S',3],['s',5],['a',4]]){
+    assert.ok(key(k));assert.equal(position(),i);
+  }
+  assert.ok(!key('f',{repeat:true}));
+  assert.ok(!key('f',{ctrlKey:true}));
+  assert.ok(!key('w',{shiftKey:true}));
+  assert.ok(!key('s',{target:new Element('input')}));
+  assert.equal(position(),4);
+  assert.ok(key('f'));assert.ok($('modal').querySelector('.shortcutSheet'));
+  assert.equal(document.activeElement,$('backToMenu'));
+  assert.ok(key('F'));assert.equal(position(),4);
+  assert.ok(key('w'));assert.ok(key('w'));assert.equal(position(),0);
+  assert.ok(key('f'));assert.ok($('modal').querySelector('.atlasSteps'));
+  const place=+document.activeElement.dataset.place;
+  assert.ok(key('s'));assert.equal(+document.activeElement.dataset.place,place+1);
+  assert.ok(key('f'));assert.ok($('allPaths'));
+  assert.equal(snapshot(),before);
+  run('closeDialog()');$('pinGuide').click();
+  assert.equal(position(),0);
+  for(const [k,i] of [['w',4],['d',4],['s',0],['d',1],['w',3],['s',1]]){
+    assert.ok(key(k));assert.equal(position(),i);
+  }
+});
+
+test('Space rolls once with HUD focus and cannot trigger other decisions or interrupt a panel',()=>{
+  const client=boot(),{run,$,document,press,flush}=client;
+  run('playLocal();setup()');choose(client,'skyward');
+  run('closeDialog();preset(42)');flush();
+  const roll=$('rollDice'),hud=$('hud-menu');
+  assert.equal(roll['aria-keyshortcuts'],'Space');
+  const before=run('JSON.stringify(s)');
+  assert.ok(press(' ',{repeat:true,target:hud}),'holding Space suppresses native HUD activation');
+  for(const extra of [{metaKey:true},{target:new Element('input')},{isComposing:true}]){
+    assert.ok(!press(' ',extra));
+  }
+  hud.click();press(' ');run('closeDialog()');
+  run('setTravelPending(true)');press(' ');run('setTravelPending(false)');
+  roll.disabled=true;press(' ');roll.disabled=false;
+  assert.equal(run('JSON.stringify(s)'),before);
+  assert.ok(press(' ',{target:hud}));flush();
+  assert.ok(run('s.dice && s.phase!=="before"'));
+  assert.ok(!$('modal').open);
+  assert.equal($('rollDice'),null);
+  const after=run('JSON.stringify(s)');
+  press(' ',{target:document.querySelector('.stage .controls .primary')||hud});
+  assert.equal(run('JSON.stringify(s)'),after);
 });
 
 test('Number keys switch travelers inside the Guide book, and G toggles only that book',()=>{

@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="tutorial.css" />
     <link rel="stylesheet" href="sound.css" />
     <link rel="stylesheet" href="world.css" />
+    <link rel="stylesheet" href="wardrobe.css" />
     <link rel="stylesheet" href="moondice.css" />
     <link rel="stylesheet" href="constellations.css" />
     <link rel="stylesheet" href="navigation.css" />
@@ -19,15 +20,19 @@
     <section id="foyer" hidden>
       <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
       <div class="front">
-        <div class="skyline" aria-hidden="true"></div>
         <div class="frontTitle">
           <div class="skybadge" aria-hidden="true"><svg viewBox="0 0 50 50"><use href="#compass" /></svg></div>
           <h1>Celestial</h1>
           <p>Four travelers. One shared journey.</p>
+          <div id="haven" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
         </div>
         <div class="arrival">
           <section id="home">
-            <div id="entry">
+            <div id="titleActions">
+              <button type="button" class="primary" id="openLobby" aria-controls="entry">Begin journey</button>
+              <button type="button" id="learnHome" aria-label="Tutorial">Tutorial</button>
+            </div>
+            <div id="entry" hidden>
               <h2 id="entryTitle">Gather your companions</h2>
               <p id="entryHint">Play alone or invite up to three friends.</p>
               <label for="displayName">Your name</label>
@@ -38,12 +43,11 @@
                 <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Lobby code" placeholder="Room code" />
                 <button id="joinRoom">Join lobby</button>
               </div>
+              <div class="frontLinks">
+                <button type="button" id="learnEntry">Tutorial</button>
+              </div>
             </div>
-            <div id="offlineIntro" hidden><h2>Begin your journey</h2><p>Share this device or guide all four travelers yourself. Open the hosted game to invite friends online.</p></div>
             <div id="entryError" role="alert"></div>
-            <div class="frontLinks">
-              <button id="learnHome" aria-label="Tutorial">Tutorial</button>
-            </div>
           </section>
           <section id="lobby" hidden aria-label="Private lobby"></section>
         </div>
@@ -61,7 +65,9 @@
           </svg>
           <h1>CELESTIAL</h1>
           <span class="version">V0.12.0</span>
+          <!-- local only -->
           <button id="changeView" type="button">Skyward</button>
+          <!-- /local only -->
           <button id="tableReact" type="button" hidden></button>
           <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
         </div>
@@ -120,6 +126,11 @@
       <p id="soundNotice" role="status" hidden></p>
     </section>
     <dialog id="modal" aria-labelledby="modalHeading"></dialog>
+    <dialog id="skywardFailure" aria-labelledby="skywardFailureTitle" aria-describedby="skywardFailureInfo">
+      <h2 id="skywardFailureTitle">Skyward couldn’t load</h2>
+      <p id="skywardFailureInfo">Reload this tab to try again.</p>
+      <button type="button" id="retrySkyward" class="primary" autofocus>Retry</button>
+    </dialog>
     <dialog id="opening" aria-labelledby="openingLine" onclick="this.close()">
       <svg aria-hidden="true" viewBox="0 0 50 50"><use href="#compass" /></svg>
       <p id="openingLine">Someone has come a very long way <span>to walk beside you.</span></p>
@@ -135,7 +146,6 @@
     <!-- local only -->
     <script src="practice.js"></script>
     <!-- /local only -->
-    <script src="horizon.js"></script>
     <!-- room transport -->
     <script src="lobby.js"></script>
     <script src="tutorial.js"></script>
@@ -143,7 +153,11 @@
     <script src="scene-profile.js"></script>
     <script src="islands.js"></script>
     <script src="software.js"></script>
+    <script src="traveler-design.js"></script>
     <script src="travelers.js"></script>
+    <script src="traveler-options.js"></script>
+    <script src="traveler-editor.js"></script>
+    <script src="wardrobe.js"></script>
     <script src="scene.js"></script>
     <script src="aurora.js"></script>
     <script src="world-art.js"></script>
@@ -152,6 +166,7 @@
     <script src="skyward.js"></script>
     <script src="world.js"></script>
     <script src="reactions.js"></script>
+    <script src="haven.js"></script>
     <script src="menus.js"></script>
   </body>
 </html>

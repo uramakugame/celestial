@@ -8,7 +8,7 @@
   const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('celestial-3d-'+key))??def}catch{return def}};
   const write=(key,val)=>{try{localStorage.setItem('celestial-3d-'+key,JSON.stringify(val))}catch{}};
   const standalone=typeof skywardEdition==='undefined' || skywardEdition;
-  const preferred=read('view',standalone);
+  const preferred=localPlayEnabled?read('view',standalone):true;
   let mode=window.CelestialEdition.designer || (typeof preferred==='boolean'?preferred:standalone);
   let wide=false, scene=null, cam=null, lastKey='';
   let root, area, surface, button, shown=[], raf=0, lastTime=0, drag=null, pendingPaint=true;
@@ -98,8 +98,12 @@
     wake();
     return true;
   }
-  const skins=['Crimson','Jade','Violet','Ivory'], defaults=[1,3,2,0];
-  const styles=defaults.map((d,i)=>{const a=read('travelers',[])[i];return [0,1,2,3].includes(a)?a:d});
+  // Keep saved sprite IDs stable. Display them in the same order as journey setup.
+  const originalLooks=[1,3,2,0];
+  const originalName=look=>defaults(4)[originalLooks.indexOf(look)];
+  const savedLooks=read('travelers',[]);
+  const localStyles=originalLooks.map((d,i)=>window.CelestialWardrobe?.restore(savedLooks?.[i],d)??d);
+  const styles=localStyles.slice();
   const tileAt=n=>document.querySelector('.board .tile[data-x="'+n+'"]');
   // Panning changes the camera's world-space aim, never an island or a token.
   // Keep the same projection for terrain, billboards, Studio dragging and picks.
@@ -207,22 +211,45 @@
     toggleAll(false);
     setCamera(model.home);
   }
-  function chooseStyle() {
-    pop('Travelers','<p>Choose a look for each traveler. These choices stay in this browser.</p>'+
-      scene.pawns.map((p,i)=>'<section class="dresses"><h3 style="color:'+p.color+'">'+esc(p.name)+'</h3><div>'+
-        skins.map((name,j)=>'<button type="button" data-owner="'+i+'" data-look="'+j+
-          '" aria-pressed="'+(styles[i]===j)+'"><canvas width="88" height="84"></canvas>'+name+'</button>').join('')+
-        '</div></section>').join('')+'<button class="primary" onclick="closeDialog()">Done</button>');
-    for (const b of m.querySelectorAll('[data-look]')) {
-      const i=Number(b.dataset.owner),j=Number(b.dataset.look);
-      drawTraveler(b.querySelector('canvas').getContext('2d'),44,81,82,1,1,1,j);
-      b.onclick=()=>{
-        styles[i]=j; write('travelers',styles);
-        for(const other of b.parentNode.children) other.setAttribute('aria-pressed',String(other===b));
-        window.Skyward?.party();
-        wake();
-      };
+  // Room snapshots only paint appearances. Never write another player's
+  // design into a local seat, interrupt a turn or restart an animation.
+  function refreshLooks(){
+    if(scene && !mainTable.hidden) {
+      window.Skyward?.repaintLooks();
+      redraw();
     }
+    window.refreshHavenTravelers?.();
+    for(const c of document.querySelectorAll('canvas[data-lobbyface]')){
+      const pen=c.getContext('2d'),look=styles[+c.dataset.lobbyface];
+      pen.clearRect(0,0,88,84);
+      drawTraveler(pen,44,81,82,1,1,1,look);
+      c.title=look.name || originalName(look);
+    }
+  }
+  function syncLooks(room){
+    originalLooks.forEach((d,i)=>{
+      styles[i]=room ? window.CelestialWardrobe.restore(room.looks?.[i],d) : localStyles[i];
+    });
+    refreshLooks();
+  }
+  async function setStyle(i,look){
+    if(online){
+      if(!controls(i))throw Error('Choose a traveler you lead.');
+      if(!session?.ready || !session.socket.connected)throw Error('Reconnecting. Try again in a moment.');
+      const client=session;
+      // Use the normal state broadcast, independently of the game decision queue.
+      await requestRoom('appearance',{seat:i,look});
+      if(client!==session || JSON.stringify(styles[i])!==JSON.stringify(look))
+        throw Error('The room changed. Check your traveler and try again.');
+      return;
+    }
+    styles[i]=localStyles[i]=look;
+    write('travelers',localStyles);
+    refreshLooks();
+  }
+  function chooseStyle(names,initial){
+    const roster=Array.isArray(names)?names:scene.pawns.map(p=>p.name);
+    window.CelestialWardrobe.open(roster,styles,originalLooks,originalName,setStyle,initial);
   }
   function hit(e) {
     const box=area.getBoundingClientRect();
@@ -432,7 +459,7 @@
   }
 
   function setView(value) {
-    if(typeof value!=='boolean' || editing())return;
+    if(!localPlayEnabled || typeof value!=='boolean' || editing())return;
     const changed=mode!==value;
     mode=value;
     if(typeof journeyPreview==='undefined' || !journeyPreview)write('view',mode);
@@ -462,7 +489,10 @@
     } catch { /* Direct data URLs work in environments without blob URLs. */ }
     document.documentElement.style.setProperty('--valley','url("'+imageURL+'")');
     button=$('changeView');
-    button.onclick=()=>setView(!mode);
+    if(button){
+      button.hidden=!localPlayEnabled;
+      if(localPlayEnabled)button.onclick=()=>setView(!mode);
+    }
   }
   function mount() {
     if (root?.isConnected) return;
@@ -520,14 +550,26 @@
   function still(shot) {
     return shot.pawns.map((p,i)=>({from:seatAt(shot,i),start:0,end:0,facing:i%2?-1:1,moved:false}));
   }
+  // Teach the Skyward board from the foyer without changing the saved view.
+  const isSkyward=()=>mode || !!(lesson && tutorialFromHome && !lesson.tableFallback);
   function sync(options) {
     cancelPick();
     if(editing()) editor.close();
-    button.hidden=!!lesson;
-    const on=mode;
+    const on=isSkyward();
     document.body.classList.toggle('is-world',on);
-    button.textContent=on?'Table':'Skyward';
+    if(button){
+      button.hidden=!localPlayEnabled || !!lesson;
+      button.textContent=on?'Table':'Skyward';
+    }
     if (!on) {setTravelPending(false);document.body.classList.toggle('starFlight',false);resetPan();window.Skyward?.release();scene=null;cam=null;shown=[];return}
+    if(localPlayEnabled)return syncBoard(options);
+    if($('skywardFailure').open)return skywardUnavailable();
+    try {syncBoard(options)} catch(e) {
+      console.error('3D board unavailable',e);
+      skywardUnavailable();
+    }
+  }
+  function syncBoard(options) {
     mount();
     const next=snapshot(options),stamp=performance.now();
     const prev=scene && scene.journey===next.journey && scene.mode===next.mode &&
@@ -639,8 +681,10 @@
     raf=0;
     if (!scene || mainTable.hidden || document.hidden || !area.clientWidth || !area.clientHeight) return;
     try {paintFrame(now)} catch(e) {
-      // Leave the complete tabletop accessible if a device can't allocate the canvas.
       console.error('3D board unavailable',e);
+      if(!localPlayEnabled)return skywardUnavailable();
+      // Development and offline games retain their Table fallback.
+      if(lesson)lesson.tableFallback=true;
       mode=false;sync([]);centerPaths();
     }
   }
@@ -980,6 +1024,6 @@
     return {x:p.x/ratio,y:p.y/ratio+hover,size};
   }
   init();
-  window.CelestialWorld={sync,startDescent,replayEnding,setView,isSkyward:()=>mode,cinema,highlight,transfer,pathExchange,beginTravel,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
-    scriptedAnimation,reactionTarget,styleFor:i=>styles[i]};
+  window.CelestialWorld={sync,startDescent,replayEnding,setView,isSkyward,cinema,highlight,transfer,pathExchange,beginTravel,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
+    scriptedAnimation,reactionTarget,chooseStyle,syncLooks,refreshLooks,styleFor:i=>styles[i]};
 })();

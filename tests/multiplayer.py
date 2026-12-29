@@ -67,6 +67,12 @@ def play_opening_result(host):
     return ["fallAir"] + [cue + "Step"] * (count - 1) + [cue + "Impact"]
 
 
+def open_entry(page):
+    """Ordinary visits and deliberate exits start on the title screen."""
+    page.locator("#openLobby").click()
+    expect(page.locator("#displayName")).to_be_visible()
+
+
 def open_two_tab_game(browser, url):
     context = browser.new_context()
     context.add_init_script(TRACK_CUES)
@@ -74,6 +80,7 @@ def open_two_tab_game(browser, url):
     for tab, name in [(host, "Ana"), (guest, "Leo")]:
         tab.set_default_timeout(15000)
         tab.goto(url)
+        open_entry(tab)
         tab.locator("#displayName").fill(name)
     host.locator("#createRoom").click()
     guest.locator("#roomCode").fill(host.locator("#inviteCode").inner_text())
@@ -213,6 +220,7 @@ def delayed_join_and_reconnect(browser, url):
     for page in (host, guest):
         page.set_default_timeout(15000)
         page.goto(url)
+        open_entry(page)
         page.locator("#displayName").fill("Ana")
     host.locator("#createRoom").click()
     code = host.locator("#inviteCode").inner_text()
@@ -268,6 +276,7 @@ def journey_lengths(browser, url):
     for tab in (host, guest):
         tab.on("pageerror", lambda exc: errors.append(str(exc)))
         tab.goto(url)
+        open_entry(tab)
     host.locator("#localPlay").click()
     host.locator("#setup").click()
     journeys = ["Departure", "Awakening", "Transcendence"]
@@ -281,6 +290,7 @@ def journey_lengths(browser, url):
     expect(host.locator(".board .tile")).to_have_count(15)
     assert host.evaluate("s.journey === '5/9' && s.p.every(p => p.h.length === 1)")
     host.locator("#goHome").click()
+    open_entry(host)
     host.locator("#displayName").fill("Ana")
     guest.locator("#displayName").fill("Leo")
     host.locator("#createRoom").click()
@@ -323,12 +333,12 @@ def exercise(browser, url):
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.add_init_script(TRACK_CUES)
         page.goto(url)
-        page.locator("#createRoom").wait_for()
+        open_entry(page)
 
     def leave(page):
         page.get_by_role("button", name=re.compile(r"^Leave (room|lobby)$")).click()
         page.locator("#confirmLeave").click()
-        page.locator("#createRoom").wait_for()
+        open_entry(page)
 
     def create():
         host.locator("#displayName").fill("Ada")
@@ -494,6 +504,7 @@ def exercise(browser, url):
     # A trio can give the extra traveler to someone other than the host.
     # The same invitation accommodates a fourth person until play begins.
     guest.locator("#goHome").click()
+    open_entry(guest)
     code = create()
     guest.locator("#roomCode").fill(code)
     join()

@@ -69,6 +69,47 @@ test('A socket is bound to one seat, with one update per action and full state o
   assert.equal((await again.send('state', auth(b))).status, 401);
 });
 
+test('Both clients see room appearances, reconnect restores them and game deltas skip unchanged looks',
+    { timeout: 10000 }, async t => {
+  const connect = await table(t);
+  const host = await connect(), guest = await connect('polling');
+  const a = await host.send('create', { name: 'Ana' });
+  const join = once(host.socket, 'state');
+  const b = await guest.send('join', { code: a.code, name: 'Bo' });
+  await join;
+  const colors = n => Array(n).fill('#AABBCC');
+  const look = { version: 1, name: 'Star', hairStyle: 'bob', accessory: null,
+    cloak: colors(5), scarf: colors(4), skin: colors(4), hair: colors(5) };
+  assert.equal((await host.send('appearance', { ...auth(b), seat: 1, look })).status, 403);
+  const inLobby = once(host.socket, 'state');
+  assert.deepEqual(await guest.send('appearance', { seat: 1, look }), { version: 3 });
+  assert.deepEqual((await inLobby)[0].looks, [null, look, null, null]);
+  const start = once(guest.socket, 'state');
+  await host.send('start');
+  const [initial] = await start;
+  assert.deepEqual(initial.looks, [null, look, null, null]);
+  const events = [host, guest].map(c => once(c.socket, 'state'));
+  assert.deepEqual(await guest.send('appearance', { seat: 3, look: 0 }), { version: 5 });
+  for (const [delta] of await Promise.all(events)) {
+    assert.equal(delta.base, initial.version);
+    assert.equal(delta.revision, initial.revision);
+    assert.deepEqual(delta.looks, [null, look, null, 0]);
+    assert.equal(Object.hasOwn(delta, 'match'), false);
+  }
+  const opening = once(guest.socket, 'state');
+  assert.deepEqual(await host.send('act', reveal), { version: 6 });
+  const [delta] = await opening;
+  assert.equal(delta.base, 5);
+  assert.equal(Object.hasOwn(delta, 'looks'), false);
+  guest.socket.disconnect();
+  const reconnected = await connect();
+  const full = await reconnected.send('state', auth(b));
+  assert.deepEqual(full.looks, [null, look, null, 0]);
+  assert.equal(full.version, 6);
+  assert.equal(full.revision, 2);
+  assert.equal(full.base, undefined);
+});
+
 test('Removal revokes the subscription and presence updates omit unchanged game data',
     { timeout: 10000 }, async t => {
   let clock = 0;

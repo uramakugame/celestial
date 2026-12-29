@@ -5,10 +5,13 @@ const { RoomError } = require('./rooms');
 // overlap, including when several identical entries occur on the same turn.
 function roomUpdate(previous, next) {
   if (!previous.match || !next.match) return next;
-  const base = previous.version;
+  const delta = { ...next, base: previous.version };
+  // Validated looks are replaced as a whole. Reuse the previous four
+  // designs only when the client has the matching base snapshot.
+  if (next.looks?.every((look, i) => look === previous.looks?.[i])) delete delta.looks;
   if (previous.revision === next.revision) {
-    const { match, ...presence } = next;
-    return { ...presence, base };
+    delete delta.match;
+    return delta;
   }
   const prior = previous.match.game.log;
   const { game } = next.match;
@@ -17,7 +20,7 @@ function roomUpdate(previous, next) {
   const first = game.log.findIndex((entry, i) => i >= game.log.length - prior.length && same(entry, 0));
   if (first < 0 || !game.log.slice(first).every(same)) return next;
   const log = game.log.slice(0, first);
-  return { ...next, base, logLength: game.log.length, match: { ...next.match, game: { ...game, log } } };
+  return { ...delta, logLength: game.log.length, match: { ...next.match, game: { ...game, log } } };
 }
 
 function failure(error) {
