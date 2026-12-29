@@ -67,6 +67,24 @@
 #extraTraveler, #roomJourney { font-size:1.28em; max-width:100%; }
 #lobby label + label { margin-top:1em; }
 #roomJourneyName { display:block; margin-top:.4em; color:#ffdfaa; }
+.viewPicker {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:.45em .8em; margin:.9em 0;
+}
+.viewPicker > div {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.2em;
+  width:min(100%,13em); padding:.2em; border-radius:.7em;
+  background:#060d1c99; border:1px solid #6f819c66;
+}
+.viewPicker button {
+  font-size:.94em; min-height:40px; padding:.45em .35em; border-radius:.5em;
+  border-color:transparent; background:transparent; color:#d4deed;
+}
+:is(#lobby,#modal) .viewPicker button[data-view][aria-pressed="true"] {
+  border-color:var(--gold); background:linear-gradient(145deg,#fff1ca,#edc17b);
+  color:#251b11; font-weight:600;
+}
+.viewPicker button:focus-visible { outline-offset:1px; }
 #roomCode { min-width:0; text-transform:uppercase; font-variant-numeric: tabular-nums; letter-spacing:.13em; }
 #roomCode::placeholder { text-transform:none; letter-spacing:0; }
 #createRoom { display:block; width:100%; margin-top:.82em; }

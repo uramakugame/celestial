@@ -29,6 +29,18 @@ function castCue(name, args, castIndex) {
   return name === 'change' && args[0] === Guide.Alchemist ? 'flip' : 'reroll';
 }
 
+// Only a completed exchange spends the Shepherd. Compare the active hand,
+// since the Shepherd can be watching a Path or standing beside the donor.
+function shepherdDirection(before, after) {
+  if (!before || !after || before.turn !== after.turn || before.a !== after.a ||
+      after.used !== Guide.Shepherd || before.used === Guide.Shepherd) return null;
+  const a = after.a;
+  const delta = after.p[a].h.length - before.p[a].h.length;
+  if (delta === -1) return 'shepherdSend';
+  if (delta === 1) return 'shepherdReceive';
+  return null;
+}
+
 // One applied action, whether played here or confirmed by the room. A pending
 // offer, an Observatory preview or a canceled move hasn't changed the board.
 function journeyCues(before, after, castIndex = null) {
@@ -57,21 +69,63 @@ function journeyCues(before, after, castIndex = null) {
       const fall = after.landingFall === 'Hard Fall' ? 'hardFall' : 'fall';
       return before.catchAt === x ? [fall, 'guardian'] : [fall];
     }
-    // A room can commit the destination and the offering in one update.
+    // Each physical landing has one sound. An offering replaces the last step,
+    // including when a room commits the destination and offering together.
+    const steps = Array(Math.abs(x - before.p[a].x)).fill('move');
     if (x > 0 && before.slot[x] == null && after.slot[x] != null) {
       const offeredByAlly = traveler.h.length === before.p[a].h.length;
-      return ['move', offeredByAlly ? 'martyr' : 'place'];
+      steps[steps.length - 1] = offeredByAlly ? 'martyr' : 'place';
     }
-    return ['move'];
+    return steps;
   }
 
-  if (invoked(Guide.Shepherd) || after.p.some((p, i) => i !== a && p.h.length > before.p[i].h.length))
-    return ['give'];
+  const shepherd = shepherdDirection(before, after);
+  if (shepherd) return [shepherd];
+  if (after.p.some((p, i) => i !== a && p.h.length > before.p[i].h.length)) return ['give'];
   const old = before.slot[x], next = after.slot[x];
   if (old === next) return [];
   if (old == null) return ['leave'];
   if (next == null) return ['take'];
   return ['swap'];
+}
+
+// For local actions, confirmed room events and optimistic actions alike, wait
+// until the renderer has created the trip before attaching its landing cues.
+function presentAction(previous, cues) {
+  const sameTurn=previous && previous.turn===s.turn && previous.a===s.a;
+  const mover=sameTurn ? previous.p.findIndex((p,i)=>p.x!==s.p[i].x) : -1;
+  const steps=mover>=0 && ['move','place','martyr','fall','hardFall'].includes(cues[0]) ? cues : null;
+  if(!steps && cues.length)journeyAudio.play(cues);
+  if(!sameTurn)return;
+  globalThis.CelestialWorld?.transfer?.(previous.p, shepherdDirection(previous, s));
+  globalThis.CelestialWorld?.pathExchange?.(previous);
+  globalThis.Skyward?.awaken?.(previous);
+  if(mover>=0)travel(previous.p[mover].x,mover,steps);
+}
+
+// Align each impact with the same clock that moves the traveler. Queue only
+// the next contact, so canceling practice or changing views leaves no timers.
+function beginFootfalls(m,cues) {
+  m.cues=cues;
+  m.heard=0;
+  if(m.fall && m.count>1)journeyAudio.play(['fallAir']);
+}
+function soundFootfalls(m,now) {
+  if(!m.cues)return;
+  const lead=m.fall?120:0;
+  const landed=Math.min(m.count,Math.floor((now+lead-m.start+m.pause)/m.stride));
+  if(landed<=m.heard)return;
+  const impact=m.start+landed*m.stride-m.pause;
+  const last=landed===m.count;
+  if(now<impact+250){
+    if(m.fall){
+      const cue=m.cues[0]+(last?'Impact':'Step');
+      journeyAudio.play([cue],impact);
+      if(last && m.cues.includes('guardian'))journeyAudio.play(['guardian'],impact);
+    }else journeyAudio.play([m.cues[landed-1]]);
+  }
+  m.heard=landed;
+  if(last)delete m.cues;
 }
 
 // Rows follow Light progress. Columns follow Dark progress.

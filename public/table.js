@@ -209,11 +209,15 @@ function chooseArchitectPaths(first = null) {
   const targets = new Set(pairs.flat());
   targets.delete(first);
   if (!targets.size) return;
+  if (first !== (architectPick?.first ?? null))
+    journeyAudio.play([first === null ? 'architectDeselect' : 'architectSelect']);
   render(null, { first, targets });
+  if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
   const focus = first ?? [...targets].sort((a, b) => Math.abs(a - here()) - Math.abs(b - here()))[0];
   document.querySelector('.tile[data-x="' + focus + '"]').focus();
 }
 function cancelArchitect() {
+  if (architectPick?.first != null) journeyAudio.play(['architectDeselect']);
   render();
   focusDecision();
 }
@@ -239,7 +243,7 @@ function routeDescription(r) {
   return [
     (falling ? (hardFall() ? 'Hard Fall to ' : 'Fall to ') : 'Move to ') + loc(r.x),
     r.travel,
-    ...r.effects.filter((b) => b !== 'Hard Fall'),
+    ...r.effects.filter((b) => b !== 'Hard Fall').map(b=>b==='Light 6'?'Light 6 win':b),
     cost && (hand().length ? 'Offer a Guide' : 'Needs the Martyr'),
     r.catchAt !== null && 'Guardian can catch at ' + loc(r.catchAt),
   ]
@@ -282,13 +286,13 @@ function tile(x, options) {
     ? 'Always open'
     : slot(x)
       ? x > 0 || s.known[x]
-        ? gname(s.slot[x])
+        ? 'The ' + gname(s.slot[x])
         : '✧ Waiting'
       : x < 0
         ? 'Empty'
         : 'Unguarded';
   const cost = route && !route.stay && x > 0 && !slot(x);
-  const watcher = status.replace(/^(Archi|Alche|Wand|Shep|Guar|Mart|Weav)/, '$1<wbr>');
+  const watcher = status.replace(/^(The (?:Archi|Alche|Wand|Shep|Guar|Mart|Weav))/, '$1<wbr>');
   const summary = cost
     ? hand().length
       ? 'Offer'
@@ -338,13 +342,14 @@ function tile(x, options) {
         <span class="short">${x === 0 ? n : (x > 0 ? '+' : '−') + Math.abs(x)}</span></span>
     </span>
     <span class="watch ${cost ? 'cost' : slot(x) ? 'on' : 'empty'}"><span class="full">${cost ? (hand().length ? 'Offer Guide' : 'Martyr') : watcher}</span><span class="short">${summary}</span></span>
-  </button>${route ? '<button class="inspect" aria-label="Inspect ' + loc(x) + '" onclick="inspect(' + x + ')">i</button>' : ''}`;
+  </button>${route && (found || !window.CelestialWorld?.isSkyward?.()) ? '<button class="inspect" aria-label="Inspect ' + loc(x) + '" onclick="inspect(' + x + ')">i</button>' : ''}`;
 }
 function cube(i, castIndex) {
   let n = s.dice?.[i],
     color = i ? '#f2defe' : '#593613',
     spots = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const clickable = !architectPick && mayPlay() && diceActions().some((a) => a.index === i || a.index === BOTH_DICE);
+  const options = !architectPick && mayPlay() ? dieOptions(i) : [];
+  const clickable = options.length > 0;
   const bonus = n && s.phase === 'after' ? scores()[i] - n : 0;
   const tag = clickable ? 'button' : 'div';
   const attrs = clickable
@@ -352,9 +357,8 @@ function cube(i, castIndex) {
       i +
       ')" aria-label="Change ' +
       (i ? 'Dark' : 'Light') +
-      ' die, showing ' +
-      n +
-      '"'
+      ' die, showing ' + n + '" aria-haspopup="dialog" title="' +
+      esc(options.map(dieLabel).join('  /  ')) + '"'
     : '';
   return (
     '<' +
@@ -429,7 +433,8 @@ function closeDialog() {
   if (m.open) m.close();
 }
 function pop(title, html) {
-  m.classList.remove('reference');
+  m.onkeydown = null;
+  m.classList.remove('reference','guideBook');
   m.innerHTML =
     '<div class="between"><h2 id="modalHeading">' +
     title +
@@ -447,30 +452,23 @@ function choose(t, desc, items) {
 }
 function play(name, ...args) {
   if (online) return roomAction(name, args);
-  const summonFrom = name === 'beacon' ? s.p[args[0]].x : null;
   changeState(() => commands[name](...args), castFor(name, args), true);
-  if (summonFrom !== null && summonFrom !== s.p[args[0]].x) travel(summonFrom, args[0]);
 }
 function changeState(fn, castIndex = null, appliedAction = false) {
   if (online) return;
   closeDialog();
-  const from = here(),
-    player = s.a,
-    turn = s.turn;
   const before = JSON.stringify(s);
   if (!lesson) historyStack.push(before);
   if (historyStack.length > 70) historyStack.shift();
   fn();
   if (lesson) tutorialChanged();
-  if (appliedAction && !lesson?.retry) {
-    const previous = JSON.parse(before);
-    const handoff = turnCues(previous, s);
-    journeyAudio.play(handoff.length ? handoff : journeyCues(previous, s, castIndex));
-  }
+  const previous = appliedAction && !lesson?.retry ? JSON.parse(before) : null;
   render(castIndex);
+  if (previous) {
+    const handoff = turnCues(previous, s);
+    presentAction(previous,handoff.length ? handoff : journeyCues(previous, s, castIndex));
+  }
   focusDecision();
-  if (turn === s.turn && player === s.a && from !== here() &&
-      ['done', 'discover'].includes(s.phase)) travel(from);
 }
 function undo() {
   if (lesson || online || !historyStack.length) return;
@@ -505,9 +503,10 @@ function use(k, owner = s.a) {
   if (k === Guide.Seer) return play('change', k, BOTH_DICE);
   if (k === Guide.Alchemist || k === Guide.Weaver)
     choose('The ' + gname(k), guideEffect(k, owner), chooseDie(diceActions().filter((a) => a.source === k)));
-  if (k === 4) share(true);
+  if (k === Guide.Shepherd) return share(true);
   if (k === Guide.Architect) chooseArchitectPaths();
   if (k === 7) {
+    if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.extraStep();
     const paths = document.querySelectorAll('.tile.wanderer');
     paths[0]?.focus();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -518,18 +517,20 @@ function use(k, owner = s.a) {
         );
   }
 }
+function dieOptions(index) {
+  return diceActions().filter(a => a.index === index || a.index === BOTH_DICE);
+}
 function dieLabel({ source, index }) {
+  const prefix = (typeof source === 'number' ? 'The ' + gname(source) : source) + ' · ';
   if (source === Guide.Alchemist && index === BOTH_DICE) {
     const [light, dark] = s.dice;
-    return 'Flip both · Light ' + light + ' → ' + oppositeFace(light) +
+    return prefix + 'Flip both · Light ' + light + ' → ' + oppositeFace(light) +
       ' · Dark ' + dark + ' → ' + oppositeFace(dark);
   }
-  if (index === BOTH_DICE)
-    return (typeof source === 'number' ? gname(source) : source) + ' · Reroll both';
+  if (index === BOTH_DICE) return prefix + 'Reroll both';
   const n = s.dice[index], name = ['Light', 'Dark'][index];
-  if (source === Guide.Alchemist) return 'Flip ' + name + ' · ' + n + ' → ' + oppositeFace(n);
-  if (source === Guide.Weaver) return 'Reroll ' + name + ' · ' + n;
-  return source + ' · Reroll ' + name;
+  if (source === Guide.Alchemist) return prefix + 'Flip ' + name + ' · ' + n + ' → ' + oppositeFace(n);
+  return prefix + 'Reroll ' + name;
 }
 function chooseDie(options) {
   return options.map((a) => [
@@ -538,10 +539,11 @@ function chooseDie(options) {
   ]);
 }
 function dieMenu(index) {
-  const available = diceActions().filter((a) => a.index === index || a.index === BOTH_DICE);
+  if (!mayPlay() || architectPick) return;
+  const available = dieOptions(index);
   if (!available.length) return;
   choose(
-    (index ? 'Dark' : 'Light') + ' die',
+    (index ? 'Dark' : 'Light') + ' die · ' + s.dice[index],
     available.some((a) => a.duality)
       ? 'Duality · Rerolls and flips affect both dice.'
       : 'Choose one effect. A reroll can land on the same face.',
@@ -656,9 +658,7 @@ function guideReason(k, owner) {
     return 'The dice match. The Alchemist leaves them in balance.';
   if (k === Guide.Shepherd) {
     if (active(Sky.Isolation)) return 'Isolation prevents sharing.';
-    if (!allowsReceiving(s.a)) return 'The Hidden Valley prevents receiving a Guide here.';
-    if (hand().length === 2) return 'No one else can receive a Guide and your hand is full.';
-    return 'No other traveler has a Guide to send.';
+    return shepherdRequestReason();
   }
   if (k === Guide.Architect) return 'Reveal two ordinary Paths on the same side first.';
   if (k === Guide.Wanderer && s.test) return 'There is no movement to extend during a threshold test.';
@@ -668,6 +668,11 @@ function guideReason(k, owner) {
     return 'The extra step offers no new legal destination on this roll.';
   }
   return 'Available after rolling.';
+}
+function shepherdRequestReason() {
+  if (!allowsReceiving(s.a)) return 'The Hidden Valley prevents receiving a Guide here.';
+  if (hand().length === 2) return 'Your hand is full. You need an open slot to ask for a Guide.';
+  return 'No other traveler has a Guide to send.';
 }
 function seatMark(i) {
   return '<span class="giftMark" aria-hidden="true" style="--c:' + colors[i] +
@@ -681,27 +686,29 @@ function askForGuide(i) {
     'The Shepherd',
     esc(who(i)) + ', would you send a Guide to ' + esc(who()) + '?',
     [
-      ...s.p[i].h.map(g => ['Give ' + gname(g), () => play('requestGuide', i, g)]),
+      ...s.p[i].h.map(g => ['Give the ' + gname(g), () => play('requestGuide', i, g)]),
       ['Decline', closeDialog],
     ],
   );
 }
 function share(shepherd = false) {
   const items = transfers(shepherd).map(([i, g]) => [
-    seatMark(i) + 'Give ' + gname(g) + ' to ' + esc(who(i)),
+    seatMark(i) + 'Give the ' + gname(g) + ' to ' + esc(who(i)),
     () => play('give', i, g, shepherd),
   ]);
+  let prompt = 'Offer one of your Guides. Both players must agree.';
   if (shepherd) {
-    for (const i of shepherdDonors()) {
+    const donors = shepherdDonors();
+    prompt = donors.length
+      ? (items.length ? guides[Guide.Shepherd][2] : 'Ask a traveler for a Guide. They can choose one to send or decline your request.')
+      : shepherdRequestReason();
+    for (const i of donors) {
       items.push([seatMark(i) + 'Ask ' + esc(who(i)) + ' for a Guide', () => askForGuide(i)]);
     }
   }
   choose(
     shepherd ? 'The Shepherd' : 'Give Guide',
-    '<b>' +
-      esc(who()) +
-      '</b> · ' +
-      (shepherd ? guides[Guide.Shepherd][2] : 'Offer one of your Guides. Both players must agree.'),
+    '<b>' + esc(who()) + '</b> · ' + prompt,
     items,
   );
 }
@@ -726,6 +733,16 @@ function beaconMenu() {
     ]),
   );
 }
+// Only the Guides in a traveler's hand determine their roll bonus.
+const travelerStates = [
+  {name:'Lost', label:'Lost · +1 Dark'},
+  {name:'Guided', label:'Guided'},
+  {name:'Attuned', label:'Attuned · +1 Light'},
+];
+function travelerStatus(p, short=false) {
+  const state=travelerStates[p.h.length];
+  return '<span class="travelerStatus" data-status="'+state.name+'">'+(short ? state.name : state.label)+'</span>';
+}
 function seat(p, i) {
   let active = i === s.a;
   return (
@@ -735,12 +752,10 @@ function seat(p, i) {
     (online && controls(i) ? ' mine' : '') +
     '"><div class="playerHead"><div class="title">' +
     token(i) +
-    '<h3>' +
+    '<h3 style="color:' + colors[i] + '">' +
     esc(who(i)) +
-    '</h3><small style="color:' +
-    colors[i] +
-    '">' +
-    ['Lost · +1 Dark', 'Guided', 'Attuned · +1 Light'][p.h.length] +
+    '</h3><small>' +
+    travelerStatus(p) +
     '</small></div><button class="pos" onclick="inspect(' +
     p.x +
     ')">' +
@@ -754,7 +769,7 @@ function seat(p, i) {
         return button(
           sigil(k) +
             '<div><div class="name">' +
-            gname(k) +
+            'The ' + gname(k) +
             '</div><small class="' +
             (usable ? 'aqua' : '') +
             '">' +
@@ -845,14 +860,15 @@ function stage(castIndex, options) {
     const { first } = architectPick;
     title = 'The Architect';
     desc = first === null ? 'Select a revealed Path on the board.'
-      : 'Choose a Path to exchange with ' + pathName(at(first)) + '.';
+      : 'Swap ' + pathName(at(first)) + ' with…';
     main.push(button('Cancel', cancelArchitect));
     note = 'Travelers and Guides stay in place.';
   } else if (pickingSky()) {
     const full = s.revealed.length === s.spread.length;
     title = 'Choose a Celestial';
     if (!s.rolled) {
-      desc = 'Choose a Celestial to begin your journey.';
+      desc = 'Choose a star above the board. Guide all ' + lightLimit() + ' Light locations and win the roll at the Summit.';
+      if (!online && !lesson) extra.push(button('Set up players', setup));
     } else {
       if (observing()) {
         const n = s.preview?.length ?? 0;
@@ -919,11 +935,11 @@ function stage(castIndex, options) {
       const { forced } = bonuses(-1, r);
       const effects = [...new Set(options.flatMap((v) => v.effects ?? []))];
       const optional = effects
-        .filter((b) => !forced.includes(b))
+        .filter((b) => b !== 'Light 6' && !forced.includes(b))
         .map((b) => (b === gname(Guide.Wanderer) ? '✦ ' : '') + b + ' +1');
       desc = [
         rule,
-        r === 'Dark' ? fallSummary(forced) : 'Light wins',
+        r === 'Dark' ? fallSummary(forced) : s.dice[0] === 6 ? 'Light 6 win' : 'Light wins',
         optional.length && 'Optional ' + optional.join(', '),
       ]
         .filter(Boolean)
@@ -934,7 +950,10 @@ function stage(castIndex, options) {
           : routes().find((v) => v.block)?.block + ' You may stay.';
       } else if (options.length === 1 && options[0].fall) {
         const gap = loc(here() - options[0].steps);
-        note = gap + ' is empty.' + (options[0].catchAt !== null ? ' The Guardian can catch you there.' : '');
+        const distance = Math.abs(here() - options[0].x);
+        note = gap + ' is empty.' + (options[0].catchAt !== null
+          ? ' The Guardian can catch you there.'
+          : ' ' + distance + ' platforms to ' + loc(options[0].x) + '.');
       } else if (options.some((v) => v.travel)) {
         note = '↶ ' + [...new Set(options.map((v) => v.travel).filter(Boolean))].join(' · ');
       }
@@ -954,7 +973,7 @@ function stage(castIndex, options) {
     for (const [i, g] of offers())
       main.push(
         i === s.a
-          ? act(gname(g), 'offer', '', i, g)
+          ? act('The ' + gname(g), 'offer', '', i, g)
           : button('Ask ' + esc(who(i)) + ' · Martyr', () => use(5, i)),
       );
     main.push(act('Back', 'cancelMove'));
@@ -962,8 +981,8 @@ function stage(castIndex, options) {
     const k = s.slot[here()];
     title = 'The ' + gname(k) + ' awaits';
     desc = (s.landingFall ? esc(s.landingFall) + ' · ' : '') + guides[k][2];
-    if (recipient(s.a)) main.push(act('Take ' + gname(k), 'discover', '', s.a));
-    for (const g of hand()) main.push(act('Swap ' + gname(g), 'discover', '', s.a, g));
+    if (recipient(s.a)) main.push(act('Take the ' + gname(k), 'discover', '', s.a));
+    for (const g of hand()) main.push(act('Swap the ' + gname(g), 'discover', '', s.a, g));
     main.push(act('Leave here', 'discover', '', -1));
   } else if (phase === 'done') {
     title = s.landingFall ? esc(s.landingFall) : here() === s.origin ? 'Roll resolved' : 'Arrival';
@@ -985,15 +1004,17 @@ function stage(castIndex, options) {
   }
 
   if (!architectPick) {
-    if (transfers().length) extra.push(button('Give Guide', () => share()));
-    if (beaconTargets().length) extra.push(button(pathName(at(here())), beaconMenu));
-    if (canPickUp()) extra.push(act('Take ' + gname(s.slot[here()]), 'pickUp'));
-    if (canReplaceWatcher()) extra.push(button('Swap with ' + gname(s.slot[here()]), watcherMenu));
-    if (canLeave()) extra.push(button('Leave Guide', leavePrompt));
+    // Skyward mirrors these in order after held abilities. Keep borrowed
+    // powers with the other Guides, followed by transfers and Path actions.
     if (active(Sky.Transcendence) && slot(here()) && canUse(s.slot[here()])) {
       const k = s.slot[here()];
-      extra.push(button('Use ' + gname(k), () => use(k)));
+      extra.push(button('Use the ' + gname(k), () => use(k), 'borrow'));
     }
+    if (transfers().length) extra.push(button('Give Guide', () => share(), 'give'));
+    if (canPickUp()) extra.push(act('Take the ' + gname(s.slot[here()]), 'pickUp', 'take'));
+    if (canReplaceWatcher()) extra.push(button('Swap with the ' + gname(s.slot[here()]), watcherMenu, 'swap'));
+    if (canLeave()) extra.push(button('Leave Guide', leavePrompt, 'leave'));
+    if (beaconTargets().length) extra.push(button(pathName(at(here())), beaconMenu, 'beacon'));
   }
   if (online && phase !== 'end' && !mayPlay()) {
     const request = online.match.prompt;
@@ -1004,7 +1025,7 @@ function stage(castIndex, options) {
       if (request.kind === 'request') {
         title = 'The Shepherd';
         desc = esc(who()) + ' asks ' + esc(who(deciding)) + ' for a Guide.';
-        for (const g of s.p[deciding].h) main.push(act('Give ' + gname(g), 'respond', '', true, g));
+        for (const g of s.p[deciding].h) main.push(act('Give the ' + gname(g), 'respond', '', true, g));
       } else if (request.kind === 'beacon') {
         title = pathName(at(here()));
         desc = esc(who()) + ' invites ' + esc(who(deciding)) + ' to move from ' +
@@ -1070,11 +1091,17 @@ function band() {
 
 // Animate a visual copy so the real token is already at the legal destination.
 // The trip never locks input, even if the player immediately uses Undo.
-function travel(from, player = s.a) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+function travel(from, player = s.a, steps = null) {
+  const fall=steps && ['fall','hardFall'].includes(steps[0]);
+  const settled = () => { if(steps)journeyAudio.play(fall?steps:[steps.at(-1)]) };
+  if (document.body.classList.contains('is-world')) {
+    if (steps && !window.CelestialWorld?.stepSounds?.(steps)) settled();
+    return;
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return settled();
   const board = document.querySelector('.board');
   const token = board.querySelector('.trail [data-traveler="' + player + '"]');
-  if (!token?.animate) return;
+  if (!token?.animate) return settled();
   const start = board.children[from + darkLimit()].getBoundingClientRect();
   const end = token.getBoundingClientRect();
   const area = board.getBoundingClientRect();
@@ -1085,19 +1112,43 @@ function travel(from, player = s.a) {
   ghost.style.top = end.top - area.top + 'px';
   board.append(ghost);
   const offset = start.left + start.width / 2 - end.left - end.width / 2;
-  const duration = Math.min(420, 200 + Math.abs(s.p[player].x - from) * 40);
-  const trip = ghost.animate(
-    [
-      { transform: 'translateX(' + offset + 'px)' },
-      { transform: 'translate(' + offset * 0.42 + 'px,-12px)' },
-      { transform: 'none' },
-    ],
-    { duration, easing: 'ease-out' },
-  );
-  token.animate([{ opacity: 0 }, { opacity: 0, offset: 0.9 }, { opacity: 1 }], duration);
+  const count=steps?Math.abs(s.p[player].x-from):1;
+  const stride=count===1?280:count<=3?395:340;
+  const duration=count*stride, pause=65;
+  const frames=[{transform:'translateX('+offset+'px)',offset:0}];
+  let x=offset;
+  for(let i=1;i<=count;i++){
+    const n=from+i*Math.sign(s.p[player].x-from);
+    const rect=board.children[n+darkLimit()].getBoundingClientRect();
+    const dest=i===count?0:rect.left+rect.width/2-end.left-end.width/2;
+    frames.push({transform:'translate('+(x+dest)/2+'px,-12px)',offset:((i-.5)*stride-pause/2)/duration},
+      {transform:'translateX('+dest+'px)',offset:(i*stride-pause)/duration},
+      {transform:'translateX('+dest+'px)',offset:i/count});
+    x=dest;
+  }
+  const trip=ghost.animate(frames,{duration});
+  token.animate([{opacity:0},{opacity:0,offset:1}],duration);
+  if(fall && count===1)settled();
+  else if(steps){
+    if(!fall && steps.at(-1)!=='move'){
+      token.closest('.tile')?.querySelector('.watch')?.animate(
+        [{opacity:0},{opacity:0,offset:1-pause/duration},{opacity:1}],duration);
+    }
+    const journey={count,stride,pause,fall};
+    beginFootfalls(journey,steps);
+    function onFrame(){
+      if(!ghost.isConnected || trip.currentTime===null)return;
+      const now=performance.now();
+      journey.start=now-trip.currentTime;
+      soundFootfalls(journey,now);
+      if(journey.cues)requestAnimationFrame(onFrame);
+    }
+    requestAnimationFrame(onFrame);
+  }
   trip.onfinish = () => ghost.remove();
 }
 function centerPaths() {
+  if (document.body.classList.contains('is-world')) return;
   const board = document.querySelector('.board');
   if (!board || architectPick || board.clientWidth >= board.scrollWidth) return;
   const targets = board.querySelectorAll('.here,.reachable,.pending');
@@ -1122,6 +1173,7 @@ function centerPaths() {
 }
 window.addEventListener('resize', centerPaths);
 function focusDecision() {
+  if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
   if (lesson) return tutorialFocus();
   if (online && (m.open || !controls(online.match.decision))) return;
   // Don't let a repeated Enter press make an offering, accept a loss or restart.
@@ -1174,7 +1226,10 @@ function render(castIndex = null, selection = null, localCast = false) {
       '<div class="band"></div><div class="table"><section class="stage panel" aria-live="polite" aria-atomic="true"></section></div><footer class="between"></footer>';
     table.querySelector('.board').addEventListener('keydown', moveFocus);
     table.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && architectPick) cancelArchitect();
+      if (e.key === 'Escape' && architectPick) {
+        e.preventDefault();
+        cancelArchitect();
+      }
     });
   }
   paint(table.querySelector('.skyRow'), spreadRow());
@@ -1218,5 +1273,6 @@ function render(castIndex = null, selection = null, localCast = false) {
   $('saved').textContent = saveGame();
   syncScore();
   if (lesson) tutorialPaint();
+  window.CelestialWorld?.sync(options);
   centerPaths();
 }

@@ -166,12 +166,13 @@ test('Only a committed Light landing sounds, with a distinct cue when another tr
   step([], 'offer', 1, Guide.Martyr);
   step([], 'respond', false);
   step([], 'move', 1);
-  step(['move', 'place'], 'offer', 0, Guide.Seer);
+  step(['place'], 'offer', 0, Guide.Seer);
   const accepted = table({ dice: [4, 1], ally: [Guide.Martyr] });
   accepted([], 'move', 1);
   accepted([], 'offer', 1, Guide.Martyr);
-  accepted(['move', 'martyr'], 'respond', true);
-  table({ dice: [4, 1] })(['move', 'place'], 'moveOffer', 1, 0, Guide.Seer);
+  accepted(['martyr'], 'respond', true);
+  table({ dice: [4, 1] })(['place'], 'moveOffer', 1, 0, Guide.Seer);
+  table({ dice: [6, 1] })(['move', 'place'], 'moveOffer', 2, 0, Guide.Seer);
 });
 
 test('A voluntary descent, a fall and a hard fall differ, including Guardian rescues', () => {
@@ -201,7 +202,7 @@ test('Swapping Guides sounds alike on both sides, distinct from swapping Paths',
   }
 });
 
-test('Giving and Beacon Hill wait for agreement, with the same giving cue for the Shepherd', () => {
+test('Giving and Beacon Hill wait for agreement, with distinct Shepherd send and receive cues', () => {
   for (const remote of [false, true]) {
     const step = table({ hand: [Guide.Shepherd, Guide.Seer], setup(game) {
       if (remote) game.p[1].x = -1;
@@ -209,7 +210,7 @@ test('Giving and Beacon Hill wait for agreement, with the same giving cue for th
     step([], 'give', 1, Guide.Seer, remote);
     step([], 'respond', false);
     step([], 'give', 1, Guide.Seer, remote);
-    step(['give'], 'respond', true);
+    step([remote ? 'shepherdSend' : 'give'], 'respond', true);
   }
   const call = table({ x: -1, tile: Path.BeaconHill, setup(game) { game.p[1].x = -5; } });
   call([], 'beacon', 1);
@@ -218,7 +219,18 @@ test('Giving and Beacon Hill wait for agreement, with the same giving cue for th
   request([], 'requestGuide', 1);
   request([], 'respond', false);
   request([], 'requestGuide', 1);
-  request(['give'], 'respond', true, Guide.Guardian);
+  request(['shepherdReceive'], 'respond', true, Guide.Guardian);
+});
+
+test('A borrowed Shepherd has its own cue even beside the recipient. A later gift stays ordinary', () => {
+  const step = table({
+    x: 1, slot: { 1: Guide.Shepherd }, sky: [Sky.Transcendence],
+    hand: [Guide.Seer, Guide.Guardian], setup(game) { game.p[1].x = 1; },
+  });
+  step([], 'give', 1, Guide.Seer, true);
+  step(['shepherdSend'], 'respond', true);
+  step([], 'give', 1, Guide.Guardian, false);
+  step(['give'], 'respond', true);
 });
 
 test('Travel to the Temple of Return plays the movement cue', () => {
@@ -226,7 +238,7 @@ test('Travel to the Temple of Return plays the movement cue', () => {
     game.map[3] = Path.TempleOfReturn;
     game.seen[3] = true;
   } });
-  move(['move'], 'move', 3);
+  move(['move', 'move', 'move'], 'move', 3);
 });
 
 test('Game endings have a dedicated cue, threshold returns use ordinary movement', () => {

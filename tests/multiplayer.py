@@ -11,9 +11,9 @@ from playwright.sync_api import expect, sync_playwright
 TRACK_CUES = """document.addEventListener('DOMContentLoaded', () => {
     window.heardCues = [];
     const play = journeyAudio.play.bind(journeyAudio);
-    journeyAudio.play = cues => {
+    journeyAudio.play = (cues, ...timing) => {
         heardCues.push(...cues);
-        return play(cues);
+        return play(cues, ...timing);
     };
 });"""
 
@@ -56,7 +56,15 @@ def play_opening_result(host):
             expect(host.locator(".tile.reachable")).to_have_count(1)
         host.locator('.tile.reachable[data-x^="-"]').first.click()
     host.wait_for_function("['discover', 'done'].includes(s.phase)")
-    return cue
+    # Repeated steps and hard impacts arrive over the full trip.
+    if cue not in ("move", "fall", "hardFall"):
+        return [cue]
+    count = host.evaluate("Math.abs(here() - s.origin)")
+    if cue == "move":
+        return [cue] * count
+    if count == 1:
+        return [cue]
+    return ["fallAir"] + [cue + "Step"] * (count - 1) + [cue + "Impact"]
 
 
 def open_two_tab_game(browser, url):
@@ -75,7 +83,7 @@ def open_two_tab_game(browser, url):
     for tab in (host, guest):
         tab.wait_for_function("online?.match && s.phase === 'spread'")
         tab.keyboard.press("Escape")
-    expect(host.locator(".stage .sub")).to_have_text("Choose a Celestial to begin your journey.")
+    expect(host.locator(".stage .sub")).to_have_text("Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit.")
     expect(guest.locator(".stage h2")).to_have_text("Choosing a Celestial")
     expect(guest.locator(".spread .back:enabled")).to_have_count(0)
     return context, host, guest
@@ -151,6 +159,8 @@ def rapid_guide_pickup(browser, url):
         raise AssertionError("No movement after 20 consecutive opening rolls")
 
     peer.wait_for_function("s.phase === 'discover'")
+    for tab in [actor, peer]:
+        tab.wait_for_function("!document.querySelector('.token.flight')")
     before = actor.evaluate("s")
     revision = actor.evaluate("online.revision")
     actor.evaluate("""() => {
@@ -414,9 +424,12 @@ def exercise(browser, url):
     opening_cues = resolve_opening_roll(host, guest)
     synchronized()
 
-    cue = play_opening_result(host)
+    landings = play_opening_result(host)
     synchronized()
-    check_first_turn(host, guest, opening_cues + [cue])
+    for tab, turn_start in [(host, 1), (guest, 0)]:
+        tab.wait_for_function("n => heardCues.length >= n",
+                              arg=turn_start + len(opening_cues) + len(landings))
+    check_first_turn(host, guest, opening_cues + landings)
     assert host.evaluate("s.turn === 1 && s.a === 0")
     if host.evaluate("s.phase === 'discover'"):
         assert host.evaluate("""s.known[here()] && s.seen[here()] && !s.seen[here()-1] &&
@@ -426,8 +439,8 @@ def exercise(browser, url):
     host.get_by_role("button", name="End turn →", exact=True).click()
     host.wait_for_function("s.a === 1 && s.turn === 2")
     synchronized()
-    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + [cue, "turnEnd"]
-    assert guest.evaluate("heardCues") == opening_cues + [cue, "turnStart"]
+    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + landings + ["turnEnd"]
+    assert guest.evaluate("heardCues") == opening_cues + landings + ["turnStart"]
 
     # Reload during the guest's turn. Their original seat and controls return.
     guest.reload()
@@ -445,7 +458,7 @@ def exercise(browser, url):
     expect(host.locator(".seat.mine")).to_have_count(4)
     expect(host.get_by_role("button", name="Roll dice", exact=True)).to_be_enabled()
     assert host.evaluate("s.turn === 2 && s.a === 1")
-    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + [cue, "turnEnd"]
+    assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + landings + ["turnEnd"]
     assert guest.evaluate("localStorage.getItem(saveKey)") == local
     host.locator("#roomButton").click()
     leave(host)

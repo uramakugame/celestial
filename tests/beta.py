@@ -63,7 +63,7 @@ def exercise(page, url):
     expect(page.locator(".seat.mine")).to_have_count(4)
     page.keyboard.press("Escape")
     expect(page.locator(".stage h2")).to_have_text("Choose a Celestial")
-    expect(page.locator(".stage .sub")).to_have_text("Choose a Celestial to begin your journey.")
+    expect(page.locator(".stage .sub")).to_have_text("Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit.")
     expect(page.get_by_role("button", name="Set up players", exact=True)).to_have_count(0)
     page.locator(".spread .back").first.click()
     page.wait_for_function("s.phase === 'before'")

@@ -1,0 +1,257 @@
+/* The spread is pinned to the upper sky. Every star is an ordinary, focusable
+   game button, with wide transparent hit targets and no separate hit map. */
+.is-world #table .skyRow {
+  --touch:clamp(42px,4.6vw,68px);
+  --star:clamp(38px,min(4vw,6.55svh),60px);
+  --name:clamp(10px,.85vw,14px);
+  position:absolute;
+  width:71%;
+  height:8svh;
+  top:5.8svh;
+  left:14.5%;
+  margin:0;
+  padding:0;
+  z-index:4;
+  isolation:isolate;
+  overflow:visible;
+  pointer-events:none;
+  color:#ffe1a0;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.is-world #table .skyRow .spread {
+  display:block;
+  position:absolute;
+  inset:0;
+  margin:0;
+  height:100%;
+  padding:0;
+  pointer-events:none;
+  overflow:visible;
+}
+.is-world #table .skyRow .firmamentLines {
+  display:block!important;
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  overflow:visible;
+  opacity:.6;
+}
+.is-world #table .skyRow .twoArcs {display:none}
+.is-world #table .skyRow .firmamentLines path {
+  vector-effect:non-scaling-stroke;
+  stroke-linecap:round;
+}
+.is-world #table .skyRow .thread {stroke:#ffdf9e96;stroke-width:1}
+.is-world #table .skyRow .threadLight {
+  stroke:#fff4ce;
+  stroke-width:1.5;
+  stroke-dasharray:1 35 5 39;
+  animation:astralCurrent 21s linear infinite;
+}
+@keyframes astralCurrent { to {stroke-dashoffset:-400} }
+.is-world #table .skyRow .spread button,
+.is-world #table .skyRow .spread button:is(:hover,:enabled,:disabled,:active,:focus-visible) {
+  --glimmer:#ffe4a5;
+  --haze:#ffd481;
+  position:absolute;
+  left:var(--starX);
+  top:var(--starY);
+  transform:none;
+  margin:calc(var(--touch) * -.5) 0 0 calc(var(--touch) * -.5);
+  padding:0;
+  width:var(--touch);
+  height:var(--touch);
+  min-width:0;
+  min-height:0;
+  background:none;
+  border:0;
+  border-radius:50%;
+  outline:0;
+  box-shadow:none;
+  color:var(--glimmer);
+  line-height:0;
+  font-size:0;
+  letter-spacing:normal;
+  opacity:1;
+  overflow:visible;
+  pointer-events:auto;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+.is-world #table .skyRow .spread button.face.Dark {--glimmer:#e1c6ff;--haze:#ae87ff}
+.is-world #table .skyRow .spread button.face.Light {--glimmer:#ffe4a0;--haze:#ffc862}
+.is-world #table .skyRow .spread button.face.Neutral {--glimmer:#aff8e6;--haze:#66e9d5}
+.is-world #table .skyRow .spread button:disabled {pointer-events:none}
+.is-world #table .skyRow .spread button:focus-visible {outline:1px solid #fff7d3;outline-offset:0}
+.is-world #table .skyRow .firmamentBody {
+  display:block!important;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  color:var(--glimmer);
+}
+.is-world #table .skyRow .firmamentBody::before,
+.is-world #table .skyRow .firmamentBody::after,
+.is-world #table .skyRow .firmamentSeal {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:var(--star);
+  height:var(--star);
+  transform:translate(-50%,-50%);
+  overflow:visible;
+  transition:opacity .23s,transform .32s;
+}
+.is-world #table .skyRow .firmamentBody::before {
+  content:"";
+  width:calc(var(--star) * 1.95);
+  height:calc(var(--star) * 1.95);
+  background:radial-gradient(ellipse,color-mix(in srgb,var(--haze) 60%,transparent),transparent 63%);
+  opacity:.48;
+}
+.is-world #table .skyRow .firmamentSeal {
+  color:var(--glimmer);
+  filter:drop-shadow(0 0 3px color-mix(in srgb,var(--haze) 76%,transparent));
+}
+.is-world #table .skyRow .firmamentOrbit {transform-origin:center;animation:astralOrbit 58s linear infinite}
+.is-world #table .skyRow .back .firmamentOrbit {opacity:.54}
+.is-world #table .skyRow .back:disabled .firmamentBody {opacity:.55}
+.is-world #table .skyRow .back:disabled .firmamentSeal {transform:translate(-50%,-50%) scale(.66);filter:none}
+.is-world #table .skyRow .back:disabled .firmamentOrbit {opacity:0;animation:none}
+.is-world #table .skyRow .back:disabled .firmamentBody::before {opacity:.25}
+.is-world #table .skyRow .back:enabled .firmamentBody::before {
+  animation:astralBreathe 4.45s ease-in-out infinite var(--sparkTime);
+}
+.is-world #table .skyRow .marked .firmamentBody {--glimmer:#b8fff0;--haze:#79ffca}
+.is-world #table .skyRow .face .firmamentBody::before {opacity:.72}
+.is-world #table .skyRow .mutedSky .firmamentSeal {opacity:.65;filter:saturate(.5)}
+.is-world #table .skyRow .mutedSky .firmamentBody::before {opacity:.18}
+.is-world #table .skyRow .mutedSky .firmamentBody::after {
+  content:"";
+  width:calc(var(--star) * .77);
+  height:1px;
+  background:#e9e5ffc9;
+  transform:translate(-50%,-50%) rotate(-48deg);
+}
+.is-world #table .skyRow .spread :is(.ready,.canQuiet,.marked,.preview) .firmamentBody::after {
+  content:"";
+  width:calc(var(--star) * .94);
+  height:calc(var(--star) * .94);
+  border:1px solid #8ff9df;
+  box-shadow:0 0 6px #7fffe480,inset 0 0 6px #7fffe466;
+  border-radius:50%;
+  background:none;
+  animation:astralBeacon 2.6s ease-out infinite;
+}
+@keyframes astralBeacon {
+  0% {opacity:1;transform:translate(-50%,-50%) scale(.84)}
+  100% {opacity:0;transform:translate(-50%,-50%) scale(1.37)}
+}
+@keyframes astralBreathe {
+  0%,100% {opacity:.32;transform:translate(-50%,-50%) scale(.86)}
+  50% {opacity:.9;transform:translate(-50%,-50%) scale(1.06)}
+}
+@keyframes astralOrbit {to {transform:rotate(1turn)}}
+.is-world #table .skyRow .spread .starName {
+  position:absolute;
+  top:calc(50% + var(--star) * .51 + 3px);
+  left:50%;
+  transform:translateX(-50%);
+  font:normal var(--name)/1.1 Georgia,serif;
+  text-shadow:0 0 6px #020519,0 1px 3px #000,0 0 13px #090c22;
+  white-space:nowrap;
+  color:var(--glimmer);
+}
+.is-world #table .skyRow .spread .mutedSky .starName {text-decoration:line-through;color:#d1dae6}
+.is-world #table .skyRow .spread .starHint {
+  position:absolute;
+  top:calc(100% + 4px);
+  left:50%;
+  padding:8px 15px;
+  width:max-content;
+  max-width:min(260px,27vw);
+  font:normal 13px/1.36 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  border:1px solid color-mix(in srgb,var(--glimmer) 33%,transparent);
+  border-radius:13px;
+  background:#0c1329f2;
+  box-shadow:0 6px 24px #04071566;
+  text-shadow:none;
+  text-align:center;
+  white-space:normal;
+  opacity:0;
+  visibility:hidden;
+  transform:translate(-50%,-4px);
+  transition:opacity .16s,visibility .16s,transform .16s;
+}
+.is-world #table .skyRow .starHint strong {
+  display:block;
+  font:normal 16px/1.32 Georgia,serif;
+  color:var(--glimmer);
+}
+.is-world #table .skyRow .starHint span {display:block;color:#eeeef8;margin-top:5px}
+.is-world #table .skyRow button:enabled:is(:hover,:focus-visible) {z-index:1}
+.is-world #table .skyRow button:enabled:is(:hover,:focus-visible) .firmamentSeal {
+  transform:translate(-50%,-50%) scale(1.2);
+}
+.is-world #table .skyRow button:enabled:not(.justAwakened):is(:hover,:focus-visible) .starName {visibility:hidden}
+.is-world #table .skyRow button:enabled:not(.justAwakened):is(:hover,:focus-visible) .starHint {
+  opacity:1;
+  transform:translate(-50%,0);
+  visibility:visible;
+}
+@media (max-width:1119px) {
+  .is-world #table .skyRow .starName {display:none}
+  .is-world #table .skyRow .preview .starName {display:block;font-size:min(.96vw,11px)}
+}
+@media (max-width:699px) and (min-height:551px) {
+  .is-world #table .skyRow {
+    top:max(61px,10.7svh);
+    height:max(49px,7.7svh);
+    width:84%;
+    left:8%;
+    --star:clamp(32px,4.9svh,44px);
+    --touch:clamp(37px,5.9svh,53px);
+  }
+  .is-world #table .skyRow .spread button,
+  .is-world #table .skyRow .spread button:is(:hover,:enabled,:disabled,:active,:focus-visible) {
+    left:var(--narrowX);
+    top:var(--narrowY);
+  }
+  .is-world #table .skyRow .oneArc {display:none}
+  .is-world #table .skyRow .twoArcs {display:inline}
+  .is-world #table .skyRow .spread .starHint {
+    position:fixed;left:50%;top:23svh;max-width:88vw;
+  }
+  .is-world #table .skyRow .preview .starName {
+    display:block;
+    font-size:clamp(8px,2.22vw,11px);
+    background:#0a1129e8;
+    padding:2px;
+    border-radius:4px;
+    z-index:1;
+    top:calc(50% + var(--star) * .33);
+  }
+}
+@media (max-height:550px) {
+  .is-world #table .skyRow {
+    width:62%;left:19%;top:max(20px,6svh);height:6svh;
+    --star:clamp(22px,min(5.1vw,8svh),37px);
+    --touch:clamp(20px,5.45vw,43px);
+  }
+  .is-world #table .skyRow .starName {display:none}
+  .is-world #table .skyRow .spread .starHint {max-width:min(260px,35vw)}
+}
+@media (hover:none) {
+  .is-world #table .skyRow .spread button:not(:focus-visible) .starHint {display:none}
+  .is-world #table .skyRow .spread button:not(:focus-visible) .starName {visibility:visible}
+}
+@media (prefers-reduced-motion:reduce) {
+  .is-world #table .skyRow .spread .firmamentBody::before,
+  .is-world #table .skyRow .spread .firmamentBody::after,
+  .is-world #table .skyRow .firmamentLines .threadLight,
+  .is-world #table .skyRow .spread .firmamentOrbit {animation:none}
+  .is-world #table .skyRow .spread .starHint,.is-world #table .skyRow .spread .firmamentSeal {transition:none}
+}

@@ -1,6 +1,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../server');
+
+// The lobby, Table and Skyward share playback settings regardless of the view.
+function checkSharedSound(html) {
+  for (const id of ['soundPanel', 'muteSound', 'masterVolume', 'musicVolume', 'effectsVolume', 'effectPicker'])
+    assert.equal(html.split('id="' + id + '"').length - 1, 1, id);
+  const speakers = html.match(/<button\b[^>]*\bclass="[^"]*\bsoundControl\b[^"]*"[^>]*>/g) || [];
+  assert.equal(speakers.length, 3);
+  for (const speaker of speakers) assert.match(speaker, /popovertarget="soundPanel"/);
+}
+
 test('Railway health, home and linked assets work without serving private source files', async (t) => {
   const app = createApp();
   await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
@@ -8,6 +18,7 @@ test('Railway health, home and linked assets work without serving private source
   const get = (path) => fetch('http://127.0.0.1:' + app.address().port + '/' + path);
   assert.equal(await (await get('health')).text(), 'ok');
   const html = await (await get('')).text();
+  checkSharedSound(html);
   assert.match(html, /CELESTIAL/);
   assert.match(html, /id="musicVolume"/);
   assert.doesNotMatch(html, /id="soundtrack"|id="previewTrack"/);
@@ -15,6 +26,8 @@ test('Railway health, home and linked assets work without serving private source
   for (const name of ['engine.js', 'actions.js', 'lobby.js', 'seats.js', 'tutorial.js', 'tutorial.css', 'lobby.css',
     'sound.js', 'cues.js', 'sound.css'])
     assert.ok(files.includes(name));
+  for (const name of ['sound.js', 'cues.js', 'sound.css'])
+    assert.equal(files.filter(file => file === name).length, 1, name);
   for (let file of files) assert.equal((await get(file)).status, 200);
   for (const name of ['journey.mp3', 'effects.mp3', 'light.mp3', 'dark.mp3', 'balance.mp3',
     'tension.mp3', 'undertone.mp3', 'thresholds.mp3', 'summit.mp3', 'precipice.mp3',
@@ -30,6 +43,17 @@ test('Railway health, home and linked assets work without serving private source
     assert.equal((await get(file)).status, 404);
 });
 
+test('Development keeps both sound previews in the same panel alongside room transport', async (t) => {
+  const app = createApp({ localPlay: true });
+  await new Promise((resolve) => app.listen(0, '127.0.0.1', resolve));
+  t.after(() => app.close());
+  const html = await (await fetch('http://127.0.0.1:' + app.address().port + '/')).text();
+  checkSharedSound(html);
+  assert.match(html, /<body data-local-play>/);
+  assert.match(html, /src="\/socket\.io\/socket\.io\.min\.js"/);
+  assert.equal(html.split('id="previewTrack"').length - 1, 1);
+});
+
 test('The offline filename, browser title, version badge and script order match the release', () => {
   const { execFileSync } = require('node:child_process');
   const { readFileSync } = require('node:fs');
@@ -40,10 +64,13 @@ test('The offline filename, browser title, version badge and script order match 
   const online = read('public/index.html');
   const offline = read('dist/Celestial-v' + version + '.html');
   for (const html of [online, offline]) {
+    checkSharedSound(html);
     assert.ok(html.match(/<title>(.*?)<\/title>/)[1].endsWith(version));
     assert.ok(html.includes('<span class="version">V' + version + '</span>'));
   }
   assert.doesNotMatch(offline, /<script src=|<link rel="stylesheet"/);
+  const effects = readFileSync(resolve(__dirname, '../public/effects.mp3')).toString('base64');
+  assert.ok(offline.includes('id="embedded-effects">' + effects + '</script>'));
   let previous = 0;
   for (const [, name] of online.matchAll(/<script src="(.+?)">/g)) {
     const offset = offline.indexOf(read('public/' + name));

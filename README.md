@@ -4,6 +4,10 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 
 ## Start a journey
 
+Choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the hosted default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
+
+In Skyward, drag to orbit, scroll to zoom, and right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. A known Path’s name opens its details. On a multi-step move only the destination resolves. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
 - **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
 - **Play on this device** is available for development and the offline test export. The public beta leaves local saves untouched and only reconnects to online games.
@@ -42,11 +46,13 @@ Gold buttons advance the turn. Teal outlines identify available moves, dice chan
 
 ## Sound
 
-Use the speaker on the home screen or at the table to adjust **Music** and **Effects** independently or **Mute all**. This browser remembers your settings. Music starts as the page loads when your browser allows autoplay. Otherwise, a click, tap or keypress starts it. Audio pauses while the tab is hidden.
+Use the speaker on the home screen or at the table to adjust **Master**, **Music** and **Effects** or **Mute all**. This browser remembers your settings. Music starts as the page loads when your browser allows autoplay. Otherwise, a click, tap or keypress starts it. Audio pauses while the tab is hidden.
 
 Origin plays softly on the home screen and in the lobby. The same loop continues through the entire tutorial, including the Summit and ending. **Begin journey** restarts Origin alongside the opening message. Five seconds later, the board comes fully into view on the first note. Click or press Escape to reveal the board early while the music continues.
 
 The **Soundtrack** player is available only on the development server. Choose **Play all** to hear all eleven themes in sequence. Choose a title or use the arrows to jump between tracks. You can pause, resume or drag the timeline to a particular moment. **End preview** or close Sound to return to the music for the current board. Listening only affects your browser.
+
+Each ordinary landing makes a footstep sound. When you offer a Guide, its sound replaces the last footstep. The Martyr and traveler reach the Light Path together. The Guardian arrives in time to catch a fall. In Skyward, a dice Guide or the Architect shines when used, including a Guide borrowed through Transcendence.
 
 Your dice start moving and sounding on click. Actions that update your board immediately play their sounds once, even if confirmation takes a moment. Other players hear the result when the server confirms it. Returning to a room skips earlier events. You can keep playing if sound is unavailable.
 

@@ -1,0 +1,264 @@
+/* The perspective stage is visual only. The original buttons still own input. */
+.is-world .stage .dice {
+  --mdSize: clamp(36px,min(2.75vw,4.9svh),52px);
+  --mdFoot: calc(var(--mdSize) * 1.32);
+  --mdType: clamp(11px,min(.84vw,1.55svh),16px);
+  --mdCaption: calc(var(--mdType) * 1.33);
+  --mdWidth: calc(var(--mdType) * 7.4);
+  --mdSpacer: clamp(10px,.9vw,20px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  width: max-content;
+  height: calc(var(--mdFoot) + var(--mdCaption));
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.is-world .stage .dice > span.gold {
+  width: var(--mdSpacer);
+  height: var(--mdFoot);
+  display: grid;
+  place-items: center;
+  color: transparent;
+  font-size: 0;
+  pointer-events: none;
+}
+.is-world .stage .dice > span.gold::before {
+  content: '';
+  transform: rotate(45deg);
+  width: 6px;
+  height: 6px;
+  background: #ffe3a1;
+  border: 2px solid #684633;
+  outline: 1px solid #f6da93;
+  box-shadow: 0 0 13px #f4ae52aa;
+}
+.is-world .stage .dice .die.mdReady {
+  --mdTurn: 14deg;
+  --mdCant: 4deg;
+  --mdSpin: -360deg;
+  --mdFall: 0ms;
+  --mdAura: #ffbd54;
+  --mdMetal: linear-gradient(135deg,#fffdeb,#c88634 24%,#ffe7a1 53%,#8d5019 75%,#ffdf84);
+  --mdStone: linear-gradient(142deg,#fff9da,#ffe8ad 35%,#edbb70 100%);
+  --mdVein: #9f5e2485;
+  --mdGlint: #fffbe6;
+  --mdPip: radial-gradient(circle at 48% 75%,#995426,#502710 67%,#281709);
+  --mdLabel: var(--light-bonus);
+  --mdSide: #b66d35;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 var(--mdWidth);
+  min-width: 0;
+  width: var(--mdWidth);
+  min-height: 0;
+  height: 100%;
+  gap: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+.is-world .stage .dice .die.dark.mdReady {
+  --mdTurn: -14deg;
+  --mdCant: -4deg;
+  --mdSpin: 360deg;
+  --mdFall: 38ms;
+  --mdAura: #ae84ff;
+  --mdMetal: linear-gradient(145deg,#feeaff,#a196df 31%,#e1dfff 46%,#645881 76%,#c1b8ec);
+  --mdStone: linear-gradient(145deg,#9884c9 -10%,#594286 37%,#30205a 91%);
+  --mdVein: #c7aafa78;
+  --mdGlint: #e8e1ff;
+  --mdPip: radial-gradient(circle at 65% 72%,#fffaff 12%,#e3d4ff 58%,#b0a0d4);
+  --mdLabel: #e3d6ff;
+  --mdSide: #281942;
+}
+.is-world .stage .dice .die.mdReady > svg { display: none; }
+.is-world .stage .dice .die.mdReady > small {
+  order: 2;
+  z-index: 1;
+  line-height: var(--mdCaption);
+  font: 600 var(--mdType) / var(--mdCaption) -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  color: var(--mdLabel);
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-transform: none;
+  text-shadow: 0 1px 3px #000, 0 0 6px #03091b;
+  font-variant-numeric: tabular-nums;
+}
+.is-world .stage .dice button.mdReady > small {
+  color: #aeffe6;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.is-world .stage .dice .mdJewel {
+  order: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--mdFoot);
+  width: var(--mdFoot);
+  perspective: 235px;
+  pointer-events: none;
+}
+.is-world .stage .dice .mdJewel::before {
+  content: '';
+  position: absolute;
+  inset: 12% 9%;
+  border-radius: 47%;
+  box-shadow: 0 4px 9px 3px #04091ad1, 0 0 24px -2px var(--mdAura);
+}
+.is-world .stage .dice button.mdReady .mdJewel::before {
+  inset: 0 -3px;
+  border-radius: 13px;
+  box-shadow: 0 0 0 1px #a5ffe6, 0 0 15px #76ffd788, inset 0 0 8px #9fffe742;
+}
+.is-world .stage .dice button.mdReady:is(:hover,:focus-visible) .mdJewel::before {
+  box-shadow: 0 0 0 1px #fff, 0 0 20px #76ffe3cc, inset 0 0 15px #9fffe750;
+}
+.is-world .stage .dice .mdPivot,
+.is-world .stage .dice .mdBody,
+.is-world .stage .dice .mdFacet {
+  width: var(--mdSize);
+  height: var(--mdSize);
+  display: block;
+  position: relative;
+}
+.is-world .stage .dice .mdPivot {
+  transform-style: preserve-3d;
+  transform: rotateZ(var(--mdCant)) rotateX(-12deg) rotateY(var(--mdTurn));
+}
+.is-world .stage .dice .mdBody {
+  transform-style: preserve-3d;
+  transform: rotateX(var(--mdX)) rotateY(var(--mdY));
+}
+.is-world .stage .dice .mdFacet {
+  --mdHalf: calc(var(--mdSize) / 2);
+  position: absolute;
+  inset: 0;
+  border-radius: 12%;
+  background: var(--mdMetal);
+  box-shadow: inset 0 0 0 .5px var(--mdGlint);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.is-world .stage .dice .mdFacet::before {
+  content: '';
+  position: absolute;
+  inset: 1.4px;
+  border-radius: 9%;
+  background: var(--mdStone);
+  box-shadow: inset .5px .7px 1.2px var(--mdGlint), inset -.8px -1px 2px var(--mdSide);
+}
+.is-world .stage .dice .mdFacet::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 9%;
+  border: .6px solid var(--mdVein);
+}
+/* Darken the turned-away facets, leaving the rolled value easy to read even
+   when the other two visible sides have more pips. */
+.is-world .stage .dice :is(.mdShow0,.mdShow1) .mdFacet:not(.mdN1),
+.is-world .stage .dice .mdShow2 .mdFacet:not(.mdN2),
+.is-world .stage .dice .mdShow3 .mdFacet:not(.mdN3),
+.is-world .stage .dice .mdShow4 .mdFacet:not(.mdN4),
+.is-world .stage .dice .mdShow5 .mdFacet:not(.mdN5),
+.is-world .stage .dice .mdShow6 .mdFacet:not(.mdN6) {
+  filter: brightness(.76) saturate(1.08);
+}
+.is-world .stage .dice .mdN1 { transform: translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdN2 { transform: rotateX(90deg) translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdN3 { transform: rotateY(90deg) translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdN4 { transform: rotateY(-90deg) translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdN5 { transform: rotateX(-90deg) translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdN6 { transform: rotateY(180deg) translateZ(var(--mdHalf)); }
+.is-world .stage .dice .mdPip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 15.8%;
+  height: 15.8%;
+  transform: translate(-50%,-50%);
+  border-radius: 50%;
+  background: var(--mdPip);
+  box-shadow: inset .3px 1px 1px #170f28a0, 0 1px .5px #fff7d99c;
+}
+.is-world .stage .dice .dark .mdPip {
+  box-shadow: inset .4px 1px .8px #3521538a, 0 0 3px #d4baff80, 0 0 0 .5px #201633;
+}
+.is-world .stage .dice .mdN1 .mdPip { width: 23%; height: 23%; }
+.is-world .stage .dice .mdFacet :is(.mdP0,.mdP3,.mdP6) { left: 26%; }
+.is-world .stage .dice .mdFacet :is(.mdP2,.mdP5,.mdP8) { left: 74%; }
+.is-world .stage .dice .mdFacet :is(.mdP0,.mdP1,.mdP2) { top: 26%; }
+.is-world .stage .dice .mdFacet :is(.mdP6,.mdP7,.mdP8) { top: 74%; }
+/* Before a roll the two emblems stand in for numeric faces. */
+.is-world .stage .dice .mdShow0 .mdN1 .mdPip {
+  width: 38%;
+  height: 38%;
+  outline: 1px dashed #804418;
+  outline-offset: 2px;
+}
+.is-world .stage .dice .dark .mdShow0 .mdN1 .mdPip {
+  width: 49%;
+  height: 49%;
+  background: transparent;
+  outline: 0;
+  box-shadow: inset 4px -3px 0 var(--mdGlint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-world .stage .dice.cast .mdJewel::after,
+  .is-world .stage .dice .die.cast .mdJewel::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    right: -2px;
+    width: 11px;
+    height: 16px;
+    background: var(--mdGlint);
+    clip-path: polygon(50% 0,62% 40%,100% 50%,62% 61%,50% 100%,38% 61%,0 50%,38% 40%);
+    animation: mdGlint 370ms ease-out calc(320ms + var(--mdFall)) both;
+  }
+  @keyframes mdGlint {
+    0% { transform: scale(0); opacity: 0; }
+    32% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(.25); opacity: 0; }
+  }
+  .is-world .stage .dice.cast .mdBody,
+  .is-world .stage .dice .die.cast .mdBody {
+    animation: mdToss 480ms cubic-bezier(.16,.57,.38,.99) var(--mdFall) both;
+  }
+  .is-world .stage .dice.cast .mdPivot,
+  .is-world .stage .dice .die.cast .mdPivot {
+    animation: mdLand 480ms ease-in-out var(--mdFall) both;
+  }
+  @keyframes mdToss {
+    from { transform: rotateX(var(--mdFromX)) rotateY(var(--mdFromY)); }
+    to { transform: rotateX(calc(var(--mdX) + 360deg)) rotateY(calc(var(--mdY) + var(--mdSpin))); }
+  }
+  @keyframes mdLand {
+    0%,100% { transform: translateY(0) rotateZ(var(--mdCant)) rotateX(-12deg) rotateY(var(--mdTurn)); }
+    29% { transform: translateY(-14px) rotateZ(calc(var(--mdCant) * 4)) rotateX(-12deg) rotateY(var(--mdTurn)); }
+    67% { transform: translateY(1px) rotateZ(var(--mdCant)) rotateX(-12deg) rotateY(var(--mdTurn)); }
+    82% { transform: translateY(-2.5px) rotateZ(var(--mdCant)) rotateX(-12deg) rotateY(var(--mdTurn)); }
+  }
+}
+@media (max-width:700px), (max-height:560px) {
+  .is-world .stage .dice {
+    --mdSize: 27px;
+    --mdFoot: 34px;
+    --mdCaption: 10px;
+    --mdWidth: 57px;
+    --mdSpacer: 12px;
+  }
+  .is-world .stage .dice .die.mdReady > small { font-size: 9px; }
+  .is-world .stage .dice .mdFacet::after { inset: 2px; }
+  .is-world .stage .dice > span.gold::before { width: 4px; height: 4px; }
+}

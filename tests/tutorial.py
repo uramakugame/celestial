@@ -51,18 +51,18 @@ def exercise(page):
 
     def first_pair(light):
         travel(1 if light else -1)
-        step("Seer" if light else "Take Guardian")
+        step("Seer" if light else "Take the Guardian")
         check("s.seen[here()] && !s.seen[-here()] && !s.seen[2*here()] && !s.known[-2]")
         step("End turn")
         step("Roll dice")
         travel(-1 if light else 1)
-        step("Take Guardian" if light else "Architect")
+        step("Take the Guardian" if light else "Architect")
         step("End turn")
         check("s.a===2 && !slot(-1) && slot(1)")
         check("s.seen[-1] && s.seen[1] && !s.seen[-2] && !s.seen[2] && !s.known[-2]")
         check("transfers().length===1 && transfers()[0][0]===3")
         step("Give Guide")
-        click("Give Wanderer to Luz")
+        click("Give the Wanderer to Luz")
         check("!hand().length && s.p[3].h.includes(Guide.Wanderer)")
 
     def rescue(light):
@@ -83,10 +83,10 @@ def exercise(page):
         check("s.phase==='done' && here()===0 && s.revealed.length===1 && canUse(Guide.Shepherd)")
         if light:
             step("Shepherd")
-            click("Give Wanderer to Kai")
+            click("Give the Wanderer to Kai")
             check("lesson.retry && hand().includes(Guide.Wanderer) && canUse(Guide.Shepherd)")
         step("Shepherd")
-        click("Give Wanderer to " + ("Ari" if light else "Sol"))
+        click("Give the Wanderer to " + ("Ari" if light else "Sol"))
         check("usedGuide(Guide.Shepherd) && s.p.find(p=>p.x===1).h.includes(Guide.Wanderer)")
         step("End turn")
         step("Roll dice")

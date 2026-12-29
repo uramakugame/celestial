@@ -1,6 +1,10 @@
-// The original key stays stable so existing journeys survive updates. Practice
+// This local 3D edition keeps the original game's save separate. Practice
 // belongs to this tab and never writes to the saved journey.
-const saveKey = 'celestial-playtest-0.7';
+// An isolated preview reads the current position once and keeps changes in
+// memory. Testing a second tab cannot replace the journey being played.
+const journeyPreview = typeof location!=='undefined' && location.search==='?preview=1';
+const saveKey = typeof location!=='undefined' && location.protocol!=='file:' &&
+  !document.body.hasAttribute('data-standalone') ? 'celestial-playtest-0.7' : 'celestial-skyward-journey';
 const practiceKey = saveKey + '-practice';
 const saveSchema = 5;
 let practice = null;
@@ -178,6 +182,7 @@ function decodeSave(raw) {
 }
 
 function saveGame() {
+  if(journeyPreview)return 'Preview · not saved';
   if (online) return 'Room ' + online.code;
   if (lesson || tutorialFromHome) return 'Tutorial';
   if (!practice && recovery) return 'Unsaved · Recovery';
@@ -211,7 +216,7 @@ function load() {
   // Keep the local journey in memory while visiting a room or the tutorial.
   openingPending = !s && !recovery;
   if (!s) fresh(defaults(4));
-  if (!recovery) {
+  if (!recovery && !journeyPreview) {
     try {
       const data = sessionStorage.getItem(practiceKey);
       if (data) {
@@ -237,6 +242,7 @@ function recoveryPrompt() {
   );
 }
 function archiveSave() {
+  if(journeyPreview){ recovery=false;return }
   try {
     const raw = localStorage.getItem(saveKey);
     if (raw != null) localStorage.setItem(saveKey + '-backup-' + Date.now(), raw);
@@ -262,7 +268,7 @@ function returnToJourney() {
   historyStack = practice.history;
   practice = null;
   try {
-    sessionStorage.removeItem(practiceKey);
+    if(!journeyPreview)sessionStorage.removeItem(practiceKey);
   } catch {}
   render();
   focusDecision();

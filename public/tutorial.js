@@ -73,7 +73,7 @@ function lessonSummit() {
   begin();
 }
 
-const lessonChapters = ['The table', 'First steps', 'Helping hands', 'Matching dice', 'The Summit'];
+const lessonChapters = ['The stars', 'First steps', 'Helping hands', 'Matching dice', 'The Summit'];
 const lessonMain = '.stage .controls:not(.extra) button:first-child';
 const lessonPrimary = '.stage .controls .primary';
 function lessonLanding() {
@@ -128,19 +128,19 @@ const lessonPlan = [
   [
     {
       title: 'Dark leads, 5 to 2',
-      text: 'The roll is still open. Tap Ari’s Seer to reroll both dice once. You keep the new pair. You can use a Guide without giving it up.',
+      text: 'Tap either glowing die and choose The Seer to reroll both. You keep the new pair and the Guide stays with Ari.',
       target: '.seat.active .gCard.use, button.die', dice: [5, 2],
     },
     {
       title: 'Light wins. Which way will you go?',
-      text: 'Choose left to find a Guide or right to leave one. The Path you land on turns face up for everyone.',
+      text: 'Choose Dark I to find a Guide or Light I to leave one. Select a highlighted Path to move.',
       target: '.tile.reachable',
     },
     lessonLanding,
     lessonArrival,
     {
       title: 'Now it’s Sol’s turn',
-      text: 'Each traveler has a numbered token and their own Guides. The bright outline marks the active traveler. Roll for Sol.',
+      text: 'The bright outline shows whose turn it is. Look for Sol’s Guides under Sol’s name. Roll for Sol.',
       target: lessonPrimary, dice: [4, 2],
     },
     () => s.p[0].x === 1
@@ -161,7 +161,7 @@ const lessonPlan = [
     {
       title: 'Give a Guide to Luz',
       text: 'Kai and Luz are both at Origin. Travelers on the same space can give each other Guides. Use Give Guide to give Luz the Wanderer.',
-      target: '.stage .controls.extra button:first-child',
+      target: '.stage .controls.extra button.give',
     },
     {
       title: 'Kai is now Lost',
@@ -204,7 +204,7 @@ const lessonPlan = [
       const lost = s.p.find(p => p.x === 1);
       return {
         title: 'Send the Wanderer to ' + lost.name,
-        text: 'Once per turn, the Shepherd can send or request a Guide at any distance. Tap the Shepherd and send the Wanderer to ' + lost.name + ' at Light I.',
+        text: 'Once a turn, the Shepherd can send a Guide or ask for one at any distance. Use the Shepherd to send the Wanderer to ' + lost.name + ' at Light I.',
         target: '.seat.active .gCard.use',
         check: () => s.p.find(p => p.x === 1).h.includes(Guide.Wanderer),
       };
@@ -357,6 +357,7 @@ function tutorialPaint() {
   if (current.next) $('lessonControls').querySelector('.primary').classList.add('lessonTarget');
 }
 function tutorialFocus() {
+  if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
   const el = $('table').querySelector('.seat.active .gCard.lessonTarget') ||
     $('table').querySelector('.lessonTarget');
   if (!el) return;

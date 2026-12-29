@@ -1,22 +1,34 @@
 // Audio belongs to this browser. Never delay a roll for a download, or attach
 // playback state to a saved journey or a room message.
 const journeyAudio = (() => {
-  // Start and duration in effects.mp3, plus optional playback rate and level.
+  // Audible start and duration in effects.mp3, then optional rate and level.
+  // The original clips have 55 ms of lead-in trimmed here. Guide transfers
+  // start in a separate section so their soft attacks play in full.
+  const transfer = (offset, duration) => [38.348 + offset, duration];
   const clips = {
-    // Trim the lead-in before each dice impact. The quieter, shorter wood
-    // tap acknowledges other inputs while waiting for the actual outcome.
-    roll: [.025, .693], reroll: [.84, .95], flip: [1.935, .676],
-    tap: [2.735, .28, 1.45, .26],
-    move: [2.7, .619], fall: [3.4, .991], hardFall: [4.5, 1.43],
-    guardian: [6, 2.872], give: [8.9, 1.439], martyr: [10.4, 3.787],
-    place: [14.3, 1.355], swap: [15.7, .67], take: [16.4, .475],
-    leave: [16.9, .799], architect: [17.8, 1.064], beacon: [18.9, 2.413],
-    awaken: [21.4, 2.28], quiet: [23.8, 2.17], clear: [26, 2.843],
-    enlightenment: [28.9, 4.63], abyss: [33.6, 4.59],
+    roll: [.080, .638], reroll: [.895, .895], flip: [1.99, .621],
+    tap: [2.79, .225, 1.45, .26],
+    move: [2.755, .564], fall: [3.455, .936], hardFall: [4.555, 1.375],
+    // Short cuts from the same two falls. The fifth field is the time
+    // from the cut to its audible strike, used to align it with contact.
+    fallAir: [3.455, .355, 1, .83],
+    fallStep: [4.099, .238, 1, .90, .028],
+    fallImpact: [3.767, .335, 1, 1, .083],
+    hardFallStep: [4.795, .302, 1, .70, .040],
+    hardFallImpact: [5.045, .885, 1, 1, .088],
+    guardian: [6.055, 2.817],
+    give: transfer(0, 1.8), martyr: transfer(2, 2.7), place: transfer(4.9, 1.9),
+    swap: transfer(7, 1.75), take: transfer(8.95, 1.6), leave: transfer(10.75, 1.72),
+    shepherdSend: transfer(12.6, 2.48), shepherdReceive: transfer(15.3, 2.66),
+    // Two damped stone contacts. Swapping Paths keeps its original clip.
+    architectSelect: [56.553, .310], architectDeselect: [57.113, .250],
+    architect: [17.855, 1.009], beacon: [18.955, 2.358],
+    awaken: [21.455, 2.225], quiet: [23.855, 2.115], clear: [26.055, 2.788],
+    enlightenment: [28.955, 4.575], abyss: [33.655, 4.535],
     // The handoff uses the table's wood tap, paper brush and bell, respectively.
-    turnEnd: [2.7, .619, .74, .74],
-    turnPass: [16.9, .799, 1.27, .5],
-    turnStart: [9.25, 1.075, .94, .64],
+    turnEnd: [2.755, .564, .74, .74],
+    turnPass: [16.955, .744, 1.27, .5],
+    turnStart: [9.305, 1.02, .94, .64],
   };
   const byId = id => document.getElementById(id);
   const controls = document.querySelectorAll('.soundControl');
@@ -38,11 +50,52 @@ const journeyAudio = (() => {
   ];
   const picker = byId('previewTrack'), toggle = byId('previewToggle'), seek = byId('previewSeek');
   const previous = byId('previewPrevious'), next = byId('previewNext'), stop = byId('previewStop');
-  const prefs = { music: 32, effects: 65, muted: false };
+  const effectPicker = byId('effectPicker'), effectPlay = byId('effectPlay'), effectStop = byId('effectStop');
+  const effectPrevious = byId('effectPrevious'), effectNext = byId('effectNext');
+  // The last five entries are the paired cues heard in a single game action.
+  // Preview keys point to the same slices, levels and delays as live play.
+  const samples = [
+    ['roll', 'Roll dice', 'The first roll of a turn.'],
+    ['reroll', 'Reroll', 'Roll one die or both again.'],
+    ['flip', 'Flip', 'The Alchemist turns a die over.'],
+    ['tap', 'Table tap', 'Acknowledge an action in a room.'],
+    ['move', 'Move', 'A traveler sets out for another Path.'],
+    ['fall', 'Fall', 'Dark wins and a traveler falls.'],
+    ['hardFall', 'Hard Fall', 'A natural Dark six forces a longer fall.'],
+    ['guardian', 'The Guardian', 'A Guide catches a falling traveler.'],
+    ['give', 'Give a Guide', 'Pass a Guide to another traveler on your Path.'],
+    ['martyr', 'The Martyr', 'Another traveler offers the Martyr.'],
+    ['place', 'Offer a Guide', 'A Guide begins watching a Light Path.'],
+    ['swap', 'Swap Guides', 'Exchange a companion for a watching Guide.'],
+    ['take', 'Take a Guide', 'A waiting Guide joins a traveler.'],
+    ['leave', 'Leave a Guide', 'A companion stays on a Dark Path.'],
+    ['shepherdSend', 'Shepherd · Send', 'The Shepherd sends a companion to another traveler.'],
+    ['shepherdReceive', 'Shepherd · Receive', 'A Guide answers the Shepherd’s call.'],
+    ['architectSelect', 'Architect · Select Path', 'The Architect selects the first Path.'],
+    ['architectDeselect', 'Architect · Deselect Path', 'The Architect releases the selected Path.'],
+    ['architect', 'The Architect', 'Two revealed Paths trade places.'],
+    ['beacon', 'Beacon Hill', 'Call another traveler to the hill.'],
+    ['awaken', 'Awaken a Celestial', 'A new star lights up in the sky.'],
+    ['quiet', 'Quiet a Celestial', 'A revealed star fades.'],
+    ['clear', 'Quiet Skies', 'Double ones turn all Celestials face down.'],
+    ['enlightenment', 'Enlightenment', 'A traveler rises from the Summit.'],
+    ['abyss', 'The Abyss', 'A traveler falls from the Precipice.'],
+    ['turnEnd', 'End turn', 'Your turn closes.'],
+    ['turnPass', 'Pass the turn', 'The next traveler takes over.'],
+    ['turnStart', 'Start turn', 'The bell marks your turn.'],
+    ['fall+guardian', 'Fall + Guardian', 'Hear the fall and rescue together.'],
+    ['hardFall+guardian', 'Hard Fall + Guardian', 'Hear the longer fall and rescue together.'],
+    ['move+place', 'Move + offer', 'Two steps. The Guide is offered on the second landing.'],
+    ['move+martyr', 'Move + Martyr', 'Two steps. The Martyr arrives on the second landing.'],
+    ['turnEnd+turnStart', 'Turn handoff', 'The end of one turn and the next bell.'],
+  ];
+  // Keep the original mix for browsers with only the two channel settings.
+  const volumes = ['master', 'music', 'effects'];
+  const prefs = { master: 100, music: 32, effects: 65, muted: false };
   const storageKey = 'celestial-sound';
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey));
-    for (const name of ['music', 'effects']) {
+    for (const name of volumes) {
       if (Number.isInteger(saved?.[name]) && saved[name] >= 0 && saved[name] <= 100)
         prefs[name] = saved[name];
     }
@@ -51,10 +104,13 @@ const journeyAudio = (() => {
 
   let context, musicGain, effectsGain, music, score = null, originBellAt = null;
   let preview = null, progressTimer, scrubbing = false;
+  let audition = null, effectGeneration = 0;
   const buffers = new Map();
   const offsets = new Map();
   const voices = new Set();
-  const level = name => prefs.muted ? 0 : prefs[name] / 100;
+  const level = name => prefs.muted ? 0 : (prefs.master / 100) * (prefs[name] / 100);
+  const silentHint = channel => prefs.muted ? 'Unmute to listen'
+    : 'Raise ' + (prefs.master ? channel : 'Master') + ' to listen';
   const theme = () => preview?.name ?? score ?? 'journey';
   function unavailable() {
     const notice = byId('soundNotice');
@@ -100,7 +156,7 @@ const journeyAudio = (() => {
   async function mix(transition = .03) {
     if (!context) return;
     fade(effectsGain, level('effects'), .012);
-    fade(musicGain, level('music') * (score || preview ? 1 : .6), transition);
+    fade(musicGain, audition ? 0 : level('music') * (score || preview ? 1 : .6), audition ? .008 : transition);
     if (score) prepareEffects();
     const name = theme();
     const request = preview;
@@ -189,7 +245,7 @@ const journeyAudio = (() => {
     if (!picker) return;
     const i = picker.selectedIndex, silent = !level('music');
     byId('previewCount').textContent = (i + 1) + ' / ' + tracks.length;
-    byId('previewDetail').textContent = silent ? (prefs.muted ? 'Unmute to listen' : 'Raise Music to listen')
+    byId('previewDetail').textContent = silent ? silentHint('Music')
       : preview && !preview.duration && !preview.paused ? 'Loading…' : tracks[i][2];
     toggle.textContent = !preview ? 'Play all' : preview.paused ? 'Resume' : 'Pause';
     toggle.disabled = picker.disabled = previous.disabled = next.disabled = silent;
@@ -202,6 +258,7 @@ const journeyAudio = (() => {
   }
   function startPreview(index, offset = 0, paused = false) {
     if (byId('opening').open || !context || !level('music')) return;
+    endAudition();
     clearInterval(progressTimer);
     scrubbing = false;
     picker.selectedIndex = index;
@@ -282,19 +339,25 @@ const journeyAudio = (() => {
     // Only a dice cue replaces the sound of the confirmed action.
     return cue;
   }
-  async function play(cues) {
-    if (!cues.length || !context || document.hidden || !level('effects')) return;
+  async function play(cues,impactAt=null) {
+    if (audition || !cues.length || !context || document.hidden || !level('effects')) return;
+    const generation = effectGeneration;
     const requested = performance.now();
     const fx = await buffer('effects');
     const maxDelay = cues[0] === 'tap' ? 100 : 800;
-    if (!fx || !level('effects') || document.hidden || performance.now() - requested > maxDelay) return;
+    if (generation !== effectGeneration || !fx || !level('effects') || document.hidden ||
+        performance.now() - requested > maxDelay) return;
+    if(impactAt!==null && performance.now()>impactAt+170)return;
+    playClips(cues, fx, null, impactAt);
+  }
+  function playClips(cues, fx, sample = null, impactAt = null) {
     const now = context.currentTime;
     for (const [i, key] of cues.entries()) {
       if (!clips[key]) continue;
       // Origin supplies the opening bell. Keep the normal turn cue when
       // music is off and on every subsequent handoff.
       if (key === 'turnStart' && byId('opening').open && level('music')) continue;
-      const [start, duration, rate = 1, volume = 1] = clips[key];
+      const [start, duration, rate = 1, volume = 1, attack = 0] = clips[key];
       const voice = context.createBufferSource();
       voice.buffer = fx;
       voice.playbackRate.value = rate;
@@ -305,16 +368,82 @@ const journeyAudio = (() => {
       voice.onended = () => {
         voices.delete(voice);
         gain.disconnect();
+        if (sample && sample === audition && --sample.remaining === 0) showEffect();
       };
-      // Let a step or a fall land before the offering or rescue rings out.
-      const delay = i === 0 ? 0 : key === 'guardian' || key === 'turnStart' ? .38 : .19;
-      if (key === 'turnStart') {
+      // Paired offer previews use the default two-hop interval. Live steps
+      // are triggered individually by each landing on the board.
+      const delay = impactAt!==null ? Math.max(0,(impactAt-performance.now())/1000-attack)
+        : i === 0 ? 0 : key === 'guardian' || key === 'turnStart' ? .38 : .545;
+      if (attack || key==='fallAir') {
+        const at=now+delay;
+        gain.gain.setValueAtTime(0,at);
+        const finalImpact = key === 'fallImpact' || key === 'hardFallImpact';
+        gain.gain.linearRampToValueAtTime(volume, at + (finalImpact ? .060 : .012));
+        gain.gain.setValueAtTime(volume,at+duration-.108);
+        gain.gain.linearRampToValueAtTime(0,at+duration-.005);
+      } else if (key === 'architectSelect' || key === 'architectDeselect') {
+        // Taper the last traces of the impact before the next selection.
+        const at = now + delay, length = duration / rate;
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(volume, at + .008);
+        gain.gain.setValueAtTime(volume, at + .04);
+        gain.gain.linearRampToValueAtTime(0, at + length - .004);
+      } else if (key === 'turnStart') {
         gain.gain.setValueAtTime(0, now + delay);
         gain.gain.linearRampToValueAtTime(volume, now + delay + .023);
       }
-      voice.start(now + delay, start + .055, duration - .055);
+      voice.start(now + delay, start, duration);
     }
   }
+  function stopVoices() {
+    for (const voice of voices) voice.stop();
+    voices.clear();
+  }
+  function showEffect() {
+    const i = effectPicker.selectedIndex;
+    const silent = !level('effects');
+    byId('effectCount').textContent = (i + 1) + ' / ' + samples.length;
+    byId('effectDetail').textContent = silent ? silentHint('Effects') + '.'
+      : audition?.loading ? 'Loading…' : samples[i][2];
+    effectPlay.textContent = audition ? 'Replay' : 'Play';
+    effectPlay.disabled = effectPrevious.disabled = effectNext.disabled = effectPicker.disabled = silent;
+    effectPlay.classList.toggle('playing', !!audition?.remaining && !audition.loading);
+    effectStop.hidden = !audition;
+  }
+  async function listen(index) {
+    if (document.hidden || byId('opening').open || !level('effects')) return;
+    unlock();
+    if (!context) return;
+    const cues = samples[index][0].split('+');
+    effectPicker.selectedIndex = index;
+    const sample = audition = { loading: true, remaining: cues.length };
+    effectGeneration++;
+    stopVoices();
+    if (preview) endPreview();
+    else mix();
+    showEffect();
+    positionPanel();
+    const fx = await buffer('effects');
+    // Another choice, closing the panel, or muting supersedes a pending decode.
+    if (audition !== sample) return;
+    if (!fx || !level('effects') || document.hidden) return endAudition();
+    sample.loading = false;
+    showEffect();
+    playClips(cues, fx, sample);
+  }
+  function endAudition() {
+    if (!audition) return;
+    audition = null;
+    stopVoices();
+    showEffect();
+    mix(.08);
+  }
+  for (const [key, title] of samples) effectPicker.append(new Option(title, key));
+  effectPicker.selectedIndex = 0;
+  effectPicker.onchange = effectPlay.onclick = () => listen(effectPicker.selectedIndex);
+  effectPrevious.onclick = () => listen((effectPicker.selectedIndex + samples.length - 1) % samples.length);
+  effectNext.onclick = () => listen((effectPicker.selectedIndex + 1) % samples.length);
+  effectStop.onclick = endAudition;
   document.addEventListener('pointerdown', unlock, true);
   document.addEventListener('click', unlock, true);
   document.addEventListener('keydown', e => {
@@ -323,18 +452,21 @@ const journeyAudio = (() => {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (!context) return;
-      for (const voice of voices) voice.stop();
+      endAudition();
+      stopVoices();
       context.suspend().catch(unavailable);
     } else if (context || level('music')) unlock();
   });
 
   function refresh() {
+    if (audition && !level('effects')) endAudition();
+    else showEffect();
     if (preview && !preview.paused && !level('music')) pausePreview();
     else showPreview();
     document.body.classList.toggle('silent', !level('music') && !level('effects'));
     mute.setAttribute('aria-pressed', prefs.muted);
     mute.textContent = prefs.muted ? 'Unmute' : 'Mute all';
-    for (const channel of ['music', 'effects']) {
+    for (const channel of volumes) {
       const slider = byId(channel + 'Volume');
       slider.value = prefs[channel];
       slider.setAttribute('aria-valuetext', prefs[channel] + '%');
@@ -346,14 +478,14 @@ const journeyAudio = (() => {
     mix();
     try { localStorage.setItem(storageKey, JSON.stringify(prefs)); } catch {}
   }
-  for (const channel of ['music', 'effects']) {
+  for (const channel of volumes) {
     const slider = byId(channel + 'Volume');
     slider.oninput = () => {
       prefs[channel] = slider.valueAsNumber;
       update();
     };
   }
-  byId('effectsVolume').onchange = () => play(['move']);
+  byId('effectsVolume').onchange = () => audition ? listen(effectPicker.selectedIndex) : play(['move']);
   mute.onclick = () => {
     prefs.muted = !prefs.muted;
     update();
@@ -377,7 +509,10 @@ const journeyAudio = (() => {
     if (event.newState === 'open') {
       panel.style.left = panel.style.top = '';
       requestAnimationFrame(positionPanel);
-    } else endPreview();
+    } else {
+      endAudition();
+      endPreview();
+    }
   });
   window.addEventListener('resize', positionPanel);
   refresh();

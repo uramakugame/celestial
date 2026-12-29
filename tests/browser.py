@@ -43,8 +43,8 @@ def exercise(page):
 
     def check_opening_prompt():
         assert page.locator(".stage h2").inner_text() == "Choose a Celestial"
-        assert page.locator(".stage .sub").inner_text() == "Choose a Celestial to begin your journey."
-        assert not page.get_by_role("button", name="Set up players", exact=True).count()
+        assert page.locator(".stage .sub").inner_text() == "Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit."
+        assert page.get_by_role("button", name="Set up players", exact=True).is_visible()
         assert page.locator(".spread .back:enabled").count() == 12
 
     def check_cast(*expected):
@@ -119,7 +119,7 @@ def exercise(page):
     assert all(label.startswith("Give ") for label in give.all_text_contents())
     assert page.locator("dialog details").count() == 0
     for index in range(3):
-        assert give.nth(index).inner_text().endswith(" to Player " + str(index+2))
+        assert give.nth(index).inner_text().endswith(" to " + ["Pearl", "Iris", "Ember"][index])
     give.first.click()
     assert page.evaluate("s.p[1].h") == [hand[1], hand[0]]
     state("!hand().length && !transfers().length")
@@ -148,8 +148,8 @@ def exercise(page):
     preset("Meet on Light I")
     state("s.phase === 'after' && scores().join()==='5,2'")
     click("Give Guide")
-    assert give.all_text_contents() == ["Give Shepherd to Player 3", "Give Shepherd to Player 4"]
-    click("Give Shepherd to Player 3")
+    assert give.all_text_contents() == ["Give the Shepherd to Iris", "Give the Shepherd to Ember"]
+    click("Give the Shepherd to Iris")
     state("""s.phase==='after' && here()===0 && !hand().length && s.p[2].h[0]===Guide.Shepherd &&
         s.dice.join()==='5,2' && scores().join()==='5,3' && !usedGuide(Guide.Shepherd)""")
     click("↶ Undo")
@@ -171,24 +171,24 @@ def exercise(page):
     page.keyboard.press("Escape")
     state("!m.open && document.activeElement.textContent==='Give Guide'")
     click("Give Guide")
-    assert give.all_text_contents() == ["Give Shepherd to Player 2"]
+    assert give.all_text_contents() == ["Give the Shepherd to Pearl"]
     assert page.locator("dialog details").count() == 0
-    click("Give Shepherd to Player 2")
+    click("Give the Shepherd to Pearl")
     state("s.a === 0 && s.phase === 'done' && !hand().length && s.p[1].h.join() === '0,4'")
     click("↶ Undo")
     state("hand().join() === '4' && s.p[1].h.join() === '0' && s.slot[1] === 2")
     click("End turn →")
     state("s.a === 1 && s.phase === 'before' && hand().join() === '0'")
     click("Give Guide")
-    assert give.all_text_contents() == ["Give Seer to Player 1"]
-    click("Give Seer to Player 1")
+    assert give.all_text_contents() == ["Give the Seer to Jade"]
+    click("Give the Seer to Jade")
     state("!hand().length && s.p[0].h.join() === '4,0' && s.slot[1] === 2")
     preset("Stack up to four steps")
     assert choices() == [-4,-3,-1,0,1,2]
     state("document.querySelectorAll('.tile.wanderer').length===2")
     state("canUse(Guide.Shepherd) && !transfers().length && scores().join()==='6,2'")
     use("Shepherd")
-    click("Give Wanderer to Player 2")
+    click("Give the Wanderer to Pearl")
     state("""s.phase==='after' && here()===-2 && s.p[1].h.includes(Guide.Wanderer) &&
         scores().join()==='5,2' && usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)""")
     assert not page.locator(".tile.wanderer").count()
@@ -197,9 +197,9 @@ def exercise(page):
     assert turn_layout() == initial_layout
     state("document.documentElement.scrollHeight === innerHeight")
     move(2)
-    click("Shepherd")
-    click("Swap with Shepherd")
-    click("Leave Wanderer · Take Shepherd")
+    click("The Shepherd")
+    click("Swap with the Shepherd")
+    click("Leave the Wanderer · Take the Shepherd")
     state("s.slot[2] === 7 && hand().includes(4)")
     click("↶ Undo")
     state("s.slot[2] === 4 && hand().includes(7)")
@@ -220,7 +220,7 @@ def exercise(page):
     state("result() === 'Quiet' && canUse(2)")
     check_cast("Dark")
     use("Weaver")
-    click("Reroll Light · 1")
+    click("The Weaver · Reroll Light")
     check_cast("Light")
     state("s.used === 2 && !diceActions().length")
     click("↶ Undo")
@@ -279,8 +279,8 @@ def exercise(page):
     state("s.phase === 'done' && here() === -1")
     click("↶ Undo")
     use("Alchemist")
-    assert page.locator("dialog .choice").all_text_contents() == ["Flip Light · 6 → 1"]
-    click("Flip Light · 6 → 1")
+    assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Light · 6 → 1"]
+    click("The Alchemist · Flip Light · 6 → 1")
     check_cast("Light")
     assert -1 not in choices()
     click("↶ Undo")
@@ -298,8 +298,8 @@ def exercise(page):
     page.select_option("#dd", "5")
     click("Replace dice")
     click("Change Dark die, showing 5")
-    assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2"]
-    click("Flip Dark · 5 → 2")
+    assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2"]
+    click("The Alchemist · Flip Dark · 5 → 2")
     check_cast("Dark")
     state("usedGuide(1) && !canUse(1) && s.dice.join() === '2,2' && result() === 'Celestial'")
     preset("Sunless Court · blocked sky")
@@ -310,7 +310,7 @@ def exercise(page):
     preset("The Weeping Willow · Lost")
     state("scores().join()==='5,6' && !diceActions().length")
     assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
-    click("Take Wanderer")
+    click("Take the Wanderer")
     state("scores().join()==='5,5' && result()==='Balance'")
     page.evaluate("() => {me().h.push(s.slot[-2]); delete s.slot[-2]; render()}")
     assert "Light 4 + 2 = 6" in page.locator(".dice").text_content()
@@ -334,7 +334,7 @@ def exercise(page):
     click("Roll dice")
     state("canUse(0) && !hand().includes(0)")
     check_cast("Light", "Dark")
-    click("Use Seer")
+    click("Use the Seer")
     check_cast("Light", "Dark")
     page.emulate_media(reduced_motion="reduce")
     check_cast()
@@ -347,7 +347,7 @@ def exercise(page):
     move(-3)
     click("Place Guardian")
     state("s.slot[-1]===3 && here()===-1 && !s.stats.falls")
-    click("Take Guardian")
+    click("Take the Guardian")
     state("s.phase==='done' && hand().includes(Guide.Guardian) && !slot(-1)")
 
     # The six forces two steps before the gap. Rescue and pickup are both possible.
@@ -360,7 +360,7 @@ def exercise(page):
     click("Place Guardian")
     state("""s.phase==='discover' && s.turn===1 && s.a===0 && here()===-2 &&
         s.slot[-2]===Guide.Guardian && s.seen[-2] && !s.seen[-1] && !s.seen[-3] && !s.known[-3]""")
-    click("Take Guardian")
+    click("Take the Guardian")
     state("s.phase==='done' && hand().includes(Guide.Guardian) && !slot(-2) && canGiveNow()")
 
     preset("Origin · Undertow")
@@ -382,7 +382,7 @@ def exercise(page):
     preset("Transcendence · Mercy’s Well")
     state("!hand().length && result()==='Light' && canUse(Guide.Wanderer)")
     assert 1 in choices()
-    click("Take Wanderer")
+    click("Take the Wanderer")
     state("result()==='Dark' && scores().join()==='4,3' && !pickingSky()")
     click("Leave Guide")
     click("Leave the Wanderer")
@@ -405,11 +405,11 @@ def exercise(page):
     state("s.phase==='after' && !s.martyrDeclined")
     move(1)
     page.locator(".seat.i1 .gCard.use").click()
-    page.locator("dialog").get_by_role("button", name="Player 2 offers Martyr").click()
+    page.locator("dialog").get_by_role("button", name="Pearl offers Martyr").click()
     state("s.slot[1] === 5")
     preset("Stack up to four steps")
     move(2)
-    click("Shepherd")
+    click("The Shepherd")
     state("s.slot[2] === 4 && s.used === 7")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
     click("Return to journey")
@@ -474,17 +474,17 @@ def exercise(page):
 
     # The Alchemist travels with us. The Architect watches the Summit.
     preset("Summit · Transcendence")
-    assert page.get_by_role("button", name="Use Architect", exact=True).is_visible()
+    assert page.get_by_role("button", name="Use the Architect", exact=True).is_visible()
     page.evaluate("() => {const seq = [6,5]; die = () => seq.shift()}")
     click("Roll dice")
-    click("Use Architect")
+    click("Use the Architect")
     architect_path(-1)
     assert page.locator('.tile.architect-first[data-x="-1"]').count() == 1
     assert not page.locator(".tile.light.architect-option").count()
     architect_path(-2)
     state("""s.test && s.phase==='after' && s.dice.join()==='6,5' && s.slot[5]===8 &&
         at(-2)===Path.EchoCave && at(-1)===Path.SunrisePass && usedGuide(8) && canUse(1)""")
-    assert not page.get_by_role("button", name="Use Architect", exact=True).count()
+    assert not page.get_by_role("button", name="Use the Architect", exact=True).count()
     page.reload()
     state("usedGuide(8) && !canUse(8) && canUse(1)")
     click("Confirm Light")
@@ -519,7 +519,7 @@ def exercise(page):
     click("↶ Undo")
     page.evaluate("die = () => 5")
     use("Weaver")
-    click("Reroll Light · 4")
+    click("The Weaver · Reroll Light")
     state("s.dice.join()==='5,5' && result()==='Celestial' && pickingSky() && canQuiet()")
     assert not choices()
     assert page.locator(".spread .canQuiet").count() == 3
@@ -600,8 +600,8 @@ def exercise(page):
     preset("Temple of Silence + Transcendence")
     state("!canUse(Guide.Seer) && !canUse(Guide.Weaver) && !canUse(Guide.Alchemist)")
     assert not page.locator(".seat.active .gCard.use, .stage button.die").count()
-    click("Swap with Weaver")
-    click("Leave Seer · Take Weaver")
+    click("Swap with the Weaver")
+    click("Leave the Seer · Take the Weaver")
     state("!diceActions().length && s.slot[1]===Guide.Seer")
     page.evaluate("() => {[s.slot[1],s.p[1].h[0]]=[s.p[1].h[0],s.slot[1]];render()}")
     state("protectedByFool() && canUse(Guide.Alchemist) && canUse(Guide.Weaver)")
@@ -618,7 +618,7 @@ def exercise(page):
     assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     click("Roll dice")
     state("!hand().length && s.slot[1]===Guide.Weaver && canUse(Guide.Weaver)")
-    assert page.get_by_role("button", name="Use Weaver", exact=True).is_visible()
+    assert page.get_by_role("button", name="Use the Weaver", exact=True).is_visible()
 
     # At the Shrine, Benevolence makes dice actions available as soon as the dice land.
     preset("Temple of Silence + Transcendence")
@@ -637,8 +637,8 @@ def exercise(page):
     state("active(Sky.Benevolence) && s.phase==='after' && s.dice.join()==='4,5'")
     assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     click("Change Dark die, showing 5")
-    assert page.locator("dialog .choice").all_text_contents() == ["Flip Dark · 5 → 2", "Seer · Reroll both"]
-    click("Flip Dark · 5 → 2")
+    assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2", "The Seer · Reroll both"]
+    click("The Alchemist · Flip Dark · 5 → 2")
     state("usedGuide(Guide.Alchemist) && s.dice.join()==='4,2'")
     use("Seer")
     state("usedGuide(Guide.Seer) && s.dice.join()==='3,1'")
@@ -659,7 +659,7 @@ def exercise(page):
     move(0)
     state("s.phase==='done' && here()===0 && s.p[1].x===1 && !transfers().length && canUse(Guide.Shepherd)")
     use("Shepherd")
-    click("Give Weaver to Player 2")
+    click("Give the Weaver to Pearl")
     state("s.phase==='done' && usedGuide(Guide.Shepherd) && s.p[1].h.includes(Guide.Weaver)")
     click("↶ Undo")
     page.evaluate("() => {begin(); roll([5, 2]); render()}")
@@ -672,13 +672,13 @@ def exercise(page):
 
     preset("The Hidden Valley · Martyr")
     move(1)
-    click("Ask Player 2 · Martyr")
-    click("Player 2 offers Martyr")
-    click("Swap with Martyr")
-    click("Leave Weaver · Take Martyr")
+    click("Ask Pearl · Martyr")
+    click("Pearl offers Martyr")
+    click("Swap with the Martyr")
+    click("Leave the Weaver · Take the Martyr")
     state("here()===1 && !recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
-    click("Swap with Weaver")
-    click("Leave Martyr · Take Weaver")
+    click("Swap with the Weaver")
+    click("Leave the Martyr · Take the Weaver")
     state("hand()[0]===Guide.Weaver && s.slot[1]===Guide.Martyr")
 
     # Distant giving is closed even under Communion. A player at the landing
@@ -695,13 +695,13 @@ def exercise(page):
         }""", landing)
         click("Give Guide")
         assert page.locator("dialog .choice").count() == 2
-        click("Give Weaver to Player 3")
+        click("Give the Weaver to Iris")
         page.evaluate("dark => {const seq = [2,dark]; die = () => seq.shift()}", dark)
         click("Roll dice")
         state("s.phase==='after' && here()===0 && !diceActions().length && canGiveNow()")
         click("Give Guide")
-        assert give.all_text_contents() == ["Give Wanderer to Player 3"]
-        click("Give Wanderer to Player 3")
+        assert give.all_text_contents() == ["Give the Wanderer to Iris"]
+        click("Give the Wanderer to Iris")
         state("s.phase==='after' && here()===0 && !hand().length && result()==='Dark'")
         click("↶ Undo")
         assert choices() == [landing]
@@ -711,22 +711,22 @@ def exercise(page):
         assert not choices()
         if dark == 6:
             click("Give Guide")
-            click("Give Wanderer to Player 2")
-            click("Take Fool")
+            click("Give the Wanderer to Pearl")
+            click("Take the Fool")
             state("s.p[1].h.join()==='7' && hand()[0]===Guide.Fool && !active(Sky.Communion)")
         else:
-            click("Take Architect")
+            click("Take the Architect")
             page.reload()
             state("s.phase==='done' && active(Sky.Communion)")
             click("Give Guide")
-            click("Give Architect to Player 2")
+            click("Give the Architect to Pearl")
             state("s.p[1].h.join()==='8' && hand().join()==='7'")
 
     # The Shepherd can send once. A new companion or landing never refreshes it.
     preset("Shepherd · send once")
     use("Shepherd")
-    click("Give Weaver to Player 2")
-    click("Take Seer")
+    click("Give the Weaver to Pearl")
+    click("Take the Seer")
     state("usedGuide(4) && !canUse(4) && !transfers(true).length && hand().includes(Guide.Seer)")
     click("Leave Guide")
     click("Leave the Seer")
@@ -735,7 +735,7 @@ def exercise(page):
     page.reload()
     state("s.phase==='after' && s.slot[-1]===Guide.Seer && !canUse(Guide.Shepherd)")
     move(-2)
-    click("Take Architect")
+    click("Take the Architect")
     use("Architect")
     architect_path(-2)
     architect_path(-1)
@@ -748,13 +748,13 @@ def exercise(page):
 
     # Borrow the watcher, then let the other traveler choose a Guide.
     preset("Shepherd · request")
-    click("Use Shepherd")
-    click("Ask Player 2 for a Guide")
+    click("Use the Shepherd")
+    click("Ask Pearl for a Guide")
     click("Decline")
     state("!hand().length && canUse(Guide.Shepherd) && s.p[1].h.length===2")
-    click("Use Shepherd")
-    click("Ask Player 2 for a Guide")
-    click("Give Wanderer")
+    click("Use the Shepherd")
+    click("Ask Pearl for a Guide")
+    click("Give the Wanderer")
     state("""s.phase==='before' && hand().join()==='7' && s.p[1].h.join()==='3' &&
         s.slot[2]===Guide.Shepherd && usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)""")
     page.reload()
@@ -763,7 +763,7 @@ def exercise(page):
     # The Beacon rescues a willing traveler without spending the caller's roll.
     preset("Beacon Hill · rescue")
     click("Beacon Hill")
-    click("Call Player 2 · the Precipice")
+    click("Call Pearl · the Precipice")
     click("Join traveler")
     state("s.p[1].x===-4 && s.p[1].h[0]===Guide.Alchemist && s.beaconUsed")
     page.reload()
@@ -787,7 +787,7 @@ def exercise(page):
     preset("Light 6 · extra step")
     assert choices() == [-2, -1, 1, 2]
     move(2)
-    click("Architect")
+    click("The Architect")
     state("here()===2 && s.slot[2]===Guide.Architect && s.seen[2] && !s.seen[1] && !slot(1)")
     preset("Return across a gap")
     assert choices() == [1, 3]
@@ -808,12 +808,12 @@ def exercise(page):
 
     preset("Fool + Reversal")
     state("result()==='Dark' && !active(Sky.Reversal)")
-    click("Swap with Seer")
-    click("Leave Fool · Take Seer")
+    click("Swap with the Seer")
+    click("Leave the Fool · Take the Seer")
     state("s.dice.join()==='2,6' && result()==='Light' && active(Sky.Reversal)")
     assert "Reversal" in page.locator(".stage .sub").inner_text()
-    click("Swap with Fool")
-    click("Leave Seer · Take Fool")
+    click("Swap with the Fool")
+    click("Leave the Seer · Take the Fool")
     state("s.dice.join()==='2,6' && result()==='Dark'")
 
     # A waiting Seer stops both a Hard Fall and a regular Fall after a reroll.
@@ -829,16 +829,16 @@ def exercise(page):
     move(-3)
     state("""s.phase==='discover' && s.a===1 && s.p[1].x===-3 && s.known[-3] &&
         s.slot[-3]===Guide.Seer && s.stats.falls===1""")
-    click("Take Seer")
+    click("Take the Seer")
     state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
     click("↶ Undo")
     click("↶ Undo")
     use("Weaver")
-    click("Reroll Dark · 6")
+    click("The Weaver · Reroll Dark")
     state("s.phase==='after' && s.dice.join()==='2,5' && here()===0")
     move(-3)
     state("s.phase==='discover' && s.dice.join()==='2,5'")
-    click("Take Seer")
+    click("Take the Seer")
     state("here()===-3 && hand().includes(Guide.Seer) && s.stats.falls===1")
 
     preset("Duality · optional rerolls")
@@ -848,14 +848,14 @@ def exercise(page):
     for die in ["Light die, showing 1", "Dark die, showing 5"]:
         click("Change " + die)
         assert page.locator("dialog .choice").filter(has_text="Flip").all_text_contents() == [
-            "Flip both · Light 1 → 6 · Dark 5 → 2",
+            "The Alchemist · Flip both · Light 1 → 6 · Dark 5 → 2",
         ]
         assert page.locator("dialog .choice").filter(has_text="Reroll").all_text_contents() == [
-            "Weaver · Reroll both", "Echo Cave · Reroll both", "Providence · Reroll both",
+            "The Weaver · Reroll both", "Echo Cave · Reroll both", "Providence · Reroll both",
         ]
         click("Close")
     use("Alchemist")
-    click("Flip both · Light 1 → 6 · Dark 5 → 2")
+    click("The Alchemist · Flip both · Light 1 → 6 · Dark 5 → 2")
     check_cast("Light", "Dark")
     state("s.dice.join()==='6,2' && !canUse(Guide.Alchemist) && !providenceReady()")
     click("↶ Undo")
@@ -868,13 +868,13 @@ def exercise(page):
     check_cast("Light", "Dark")
     state("s.dice.join()==='3,2'")
     use("Weaver")
-    click("Weaver · Reroll both")
+    click("The Weaver · Reroll both")
     check_cast("Light", "Dark")
     state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
     preset("Duality · double sixes")
     state("pickingSky() && canUse(Guide.Alchemist)")
     click("Change Light die, showing 6")
-    click("Flip both · Light 6 → 1 · Dark 6 → 1")
+    click("The Alchemist · Flip both · Light 6 → 1 · Dark 6 → 1")
     check_cast("Light", "Dark")
     state("s.dice.join()==='1,1' && !pickingSky() && !canUse(Guide.Alchemist)")
     assert page.locator(".roll-note").inner_text() == "Alchemist + Duality · Both 6 / 6 → 1 / 1"
@@ -888,7 +888,7 @@ def exercise(page):
     page.select_option("#dd", "1")
     click("Replace dice")
     use("Alchemist")
-    click("Flip both · Light 1 → 6 · Dark 1 → 6")
+    click("The Alchemist · Flip both · Light 1 → 6 · Dark 1 → 6")
     state("pickingSky() && s.dice.join()==='6,6'")
     page.locator(".spread .back").first.click()
     state("s.phase==='done' && s.revealed.length===2 && s.revealed.includes(Sky.Duality)")
@@ -919,7 +919,7 @@ def exercise(page):
     page.evaluate("() => {const seq = [4,2,4,2,4,2,4,2]; die = () => seq.shift()}")
     preset("Light IV · final climb")
     move(5)
-    click("Fool")
+    click("The Fool")
     state("here()===5 && s.phase==='done' && !s.test")
     rotate()
     click("Confirm Light")
@@ -990,11 +990,13 @@ def exercise(page):
             page.get_by_role("tab", name=tab).click()
             page.get_by_role("tab", name=tab).hover()
             state("""document.querySelector('.cardScroll').scrollWidth<=document.querySelector('.cardScroll').clientWidth""")
-            state("""getComputedStyle(document.querySelector('[aria-selected=true]')).backgroundColor==='rgb(244, 211, 152)'""")
+            expected = {"Dark Paths": "rgb(209, 184, 255)", "Light Paths": "rgb(255, 220, 145)"}
+            selected = page.get_by_role("tab", name=tab, selected=True)
+            assert selected.evaluate("el => getComputedStyle(el).backgroundColor") == expected.get(tab, "rgb(243, 211, 150)")
         click("Close")
         move(2)
         state("s.phase==='offer' && !usedGuide(7)")
-        click("Shepherd")
+        click("The Shepherd")
         state("s.phase==='done' && usedGuide(7)")
 
     click("＋ New game")
