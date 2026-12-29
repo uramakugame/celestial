@@ -914,6 +914,24 @@ summary {
     padding: 0.4em 0.65em;
   }
 }
+/* Keep the full practice toolbar on one line so a crowded landing still
+   has room for the turn prompt and all three Guide transfers. */
+@media (min-width: 1001px) and (max-width: 1240px) {
+  header .brand {
+    gap: 0.35em;
+  }
+  header h1 {
+    font-size: 1.5em;
+    letter-spacing: 0.16em;
+  }
+  header nav button {
+    padding-inline: 0.36em;
+  }
+  header nav button:last-child {
+    margin-left: 0;
+    padding-inline: 0.55em;
+  }
+}
 @media (max-width: 1150px) {
   .pair .orb {
     display: none;
