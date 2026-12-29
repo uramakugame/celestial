@@ -63,9 +63,11 @@ def exercise(page, url):
     page.get_by_role("button", name="Exit tutorial", exact=True).click()
     expect(page.locator("#home")).to_be_visible()
     page.locator("#openLobby").click()
+    expect(page.locator("#browseRooms")).to_have_count(0)
     page.locator("#displayName").fill("Luz")
     page.locator("#createRoom").click()
     expect(page.locator("#lobbyLooks")).to_be_visible()
+    expect(page.locator("#listRoom")).to_have_count(0)
     expect(page.locator("#lobby [data-dress]")).to_have_count(4)
     expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)
     page.locator("#startRoom").click()
@@ -96,7 +98,7 @@ def exercise(page, url):
     page.locator("#hud-menu").click()
     expect(page.locator("#modal .menuLine")).to_contain_text("Room")
     expect(page.locator("#modal .wayChoices button")).to_have_text([
-        "Room", "Path atlas", "Celestials", "Card collection", "How to play", "Keyboard shortcuts",
+        "Room", "How to play", "Path atlas", "Celestials", "Card collection", "Keyboard shortcuts",
     ])
     page.get_by_role("button", name="Room", exact=True).click()
     expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)
