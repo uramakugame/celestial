@@ -3,8 +3,8 @@
 // An isolated preview reads the current position once and keeps changes in
 // memory. Testing a second tab cannot replace the journey being played.
 const journeyPreview = typeof location!=='undefined' && location.search==='?preview=1';
-const saveKey = typeof location!=='undefined' && location.protocol!=='file:' &&
-  !document.body.hasAttribute('data-standalone') ? 'celestial-playtest-0.7' : 'celestial-skyward-journey';
+const saveKey = typeof document!=='undefined' && !document.body.hasAttribute?.('data-standalone')
+  ? 'celestial-playtest-0.7' : 'celestial-skyward-journey';
 const practiceKey = saveKey + '-practice';
 const saveSchema = 5;
 let practice = null;

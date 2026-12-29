@@ -13,6 +13,9 @@
     const y = rect.bottom - horizon.getBoundingClientRect().top;
     const size = parseFloat(getComputedStyle(title).paddingBottom);
     const scale = Math.min(size / 315, w / 670);
+    // A collapsed title has no drawing area. Dividing by zero below would
+    // produce infinite ridge bounds and freeze the entire lobby.
+    if (!(scale > 0)) return;
     const dpr = Math.min(devicePixelRatio, 2);
     layer.width = Math.round(w * dpr);
     layer.height = Math.round(h * dpr);

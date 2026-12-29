@@ -6,7 +6,7 @@ const skywardEdition = document.body.hasAttribute('data-standalone');
 const offlineFile = location.protocol === 'file:' || skywardEdition;
 const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-play');
 const mainTable = document.querySelector('main');
-const tabKey = offlineFile ? 'celestial-skyward-tab' : 'celestial-tab';
+const tabKey = skywardEdition ? 'celestial-skyward-tab' : 'celestial-tab';
 function readTab() {
   try { return JSON.parse(sessionStorage.getItem(tabKey)); } catch { return null; }
 }

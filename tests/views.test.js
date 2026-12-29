@@ -85,6 +85,20 @@ class Element {
   click(){if(this.disabled)return;if(this.handlers.click){this.handlers.click({});return;} if(typeof this.onclick==='function')this.onclick();else if(typeof this.onclick==='string')Element.trigger(this.onclick)}
 }
 function storage(){const memory=new Map();return {setItem:(k,v)=>memory.set(k,v),getItem:k=>memory.get(k)??null,removeItem:k=>memory.delete(k)}}
+test('An offline lobby with a collapsed title never draws a skyline at zero scale',()=>{
+  const skyline=new Element('div'),title=new Element('div');
+  let draw;
+  const ctx=vm.createContext({
+    document:{querySelector:sel=>sel==='.skyline'?skyline:title,createElement:tag=>new Element(tag)},
+    ResizeObserver:class{constructor(fn){draw=fn}observe(){}},
+    devicePixelRatio:1,getComputedStyle:()=>({paddingBottom:'0px'})
+  });
+  vm.runInContext(read('horizon.js'),ctx);
+  ctx.draw=draw;
+  vm.runInContext('draw()',ctx,{timeout:500});
+  assert.equal(skyline.firstChild.width,undefined);
+  assert.doesNotMatch(read('world.css'),/^#foyer:has\(#offlineIntro|^#offlineIntro/m);
+});
 function boot(local=storage()){
   const html=read('index.html').replace('<body>','<body data-local-play>');
   const search='',session=storage();
