@@ -63,11 +63,22 @@ def exercise(page, url):
     page.get_by_role("button", name="Exit tutorial", exact=True).click()
     expect(page.locator("#home")).to_be_visible()
     page.locator("#openLobby").click()
-    expect(page.locator("#browseRooms")).to_have_count(0)
+    expect(page.locator("#browseRooms")).to_be_visible()
     page.locator("#displayName").fill("Luz")
     page.locator("#createRoom").click()
     expect(page.locator("#lobbyLooks")).to_be_visible()
-    expect(page.locator("#listRoom")).to_have_count(0)
+    listing = page.locator("#listRoom")
+    expect(listing).not_to_be_checked()
+    listing.check()
+    expect(page.locator("#roomHeading")).to_have_text("Listed room")
+    code = page.locator("#inviteCode").inner_text()
+    directory = url.rstrip("/") + "/api/browse"
+    assert page.request.post(directory, data={}).json()["rooms"] == [
+        {"code": code, "hostName": "Luz", "journey": "5/5", "count": 1}
+    ]
+    listing.uncheck()
+    expect(page.locator("#roomHeading")).to_have_text("Private room")
+    assert page.request.post(directory, data={}).json() == {"rooms": []}
     expect(page.locator("#lobby [data-dress]")).to_have_count(4)
     expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)
     page.locator("#startRoom").click()

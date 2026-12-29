@@ -8,7 +8,7 @@ const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-p
 // Only a playtest can opt out of saving. Public room links always use the
 // normal journey labels, room status and Skyward view.
 const journeyPreview = localPlayEnabled && location.search === '?preview=1';
-const roomBrowserEnabled = localPlayEnabled && !offlineFile;
+const roomBrowserEnabled = !offlineFile;
 const mainTable = document.querySelector('main');
 const tabKey = skywardEdition ? 'celestial-skyward-tab' : 'celestial-tab';
 function readTab() {

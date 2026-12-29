@@ -89,7 +89,7 @@ function snapshot(room, caller) {
     seats: [...room.seats],
     looks: [...room.looks],
     journey: room.journey,
-    ...(room.listed === undefined ? {} : { listed: room.listed }),
+    listed: room.listed,
     version: room.version,
     revision: room.revision,
     match: room.match?.view() ?? null,
@@ -135,7 +135,6 @@ function waitForUpdate(room, caller, duration, signal) {
 // One registry per HTTP server. The room code is an invitation. Only an
 // individual session token grants control over an existing player's seats.
 function createRooms({
-  localPlay = false,
   createMatch = (names, journey) => require('./match').createMatch(names, null, journey),
   now = Date.now,
   waitMs = 12_000,
@@ -159,7 +158,7 @@ function createRooms({
     if (player.id === room.host) {
       room.host = (room.players.find((p) => p.online) ?? room.players[0]).id;
       // The departing host's decision to be listed cannot carry over.
-      if (localPlay) room.listed = false;
+      room.listed = false;
     }
     if (room.match) {
       reassign(room, player.id);
@@ -219,8 +218,6 @@ function createRooms({
     requireRoom(!stopped, 503, 'Server restarting. Please reconnect.');
     requireRoom(data && typeof data === 'object' && !Array.isArray(data), 400, 'Invalid request.');
     const time = now();
-    if (command === 'browse' || command === 'listing')
-      requireRoom(localPlay, 404, 'Unknown room request.');
     if (command === 'browse') {
       // A read must neither refresh presence nor disclose private room data.
       const entries = [];
@@ -241,7 +238,7 @@ function createRooms({
       caller.lastSeen = time;
       const room = {
         code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
-        listed: localPlay ? false : undefined,
+        listed: false,
         looks: Array(4).fill(null),
         version: 1, readySince: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
       };
@@ -356,7 +353,7 @@ function createRooms({
           requireRoom(room.players.every((p) => p.id === room.host || p.ready), 409, 'Wait for everyone to be ready.');
           room.match = createMatch(travelerNames(room.players, room.seats), room.journey);
           clearReady(room);
-          if (localPlay) room.listed = false;
+          room.listed = false;
           room.revision++;
         }
       }

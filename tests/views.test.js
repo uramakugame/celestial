@@ -292,8 +292,8 @@ test('Production keeps hosts, guests, reconnects and the tutorial in Skyward des
   await update(a,host);await update(b,guest);
   await update(visit(),guest);
 });
-test('Development room selection fills the code, preserves the name and waits for Join room',async t=>{
-  const rooms=createRooms({localPlay:true});
+test('Online room selection fills the code, preserves the name and waits for Join room',async t=>{
+  const rooms=createRooms();
   t.after(rooms.shutdown);
   let fail=false;
   const query=async(route,options)=>{
@@ -333,17 +333,20 @@ test('Development room selection fills the code, preserves the name and waits fo
   }
   const production=boot(storage(),true,query,{production:true,search:'?preview=1'});
   production.$('openLobby').click();
-  assert.equal(production.$('browseRooms'),null);
-  production.run('browseRooms()');
-  assert.equal(production.$('modal').open,false);
+  await production.$('browseRooms').onclick();
+  assert.equal(production.$('roomList').children.length,1);
+  production.$('roomList').firstChild.click();
+  assert.equal(production.$('roomCode').value,host.code);
+  assert.equal(production.run('session'),null);
+  assert.ok(!production.$('localPlay')&&!production.$('changeView'));
 });
-test('Only the development host may change listing from the room setup screen',async t=>{
-  const rooms=createRooms({localPlay:true});
+test('Only the host may change listing from the room setup screen',async t=>{
+  const rooms=createRooms();
   t.after(rooms.shutdown);
   const host=await rooms.request('create',{name:'Luz'});
   const guest=await rooms.request('join',{name:'Ari',code:host.code});
   for(const {code,token} of [host,guest]){
-    const {$,context,run}=boot();
+    const {$,context,run}=boot(storage(),true,undefined,{production:true});
     context.received=await rooms.request('state',{code,token});
     context.socket={connected:true,timeout(){return this},
       emitWithAck(event,path,data){return rooms.request(path,{code,token,...data},undefined,true)}};
@@ -369,7 +372,7 @@ test('Only the development host may change listing from the room setup screen',a
 });
 test('Ready and Begin journey share one room action and follow the server for both players',async t=>{
   for(const production of [true,false]){
-    const rooms=createRooms({localPlay:!production}),connections=[];
+    const rooms=createRooms(),connections=[];
     t.after(()=>{for(const sub of connections)sub.detach();rooms.shutdown()});
     const host=await rooms.request('create',{name:'Luz'});
     const guest=await rooms.request('join',{name:'Ari',code:host.code});

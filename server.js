@@ -87,7 +87,7 @@ function createApp({ localPlay = false, ...options } = {}) {
   }
   resources.set('/', resources.get('/index.html'));
   resources.set('/health', { type: 'text/plain', data: Buffer.from('ok') });
-  const rooms = createRooms({ ...options, localPlay });
+  const rooms = createRooms(options);
   const server = createServer((req, res) => {
     const route = req.url.split('?')[0];
     if (route.startsWith('/api/')) return roomRequest(rooms, route.slice(5), req, res);

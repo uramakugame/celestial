@@ -52,7 +52,7 @@ test('Railway health, home and linked assets work without serving private source
     assert.equal((await get(file)).status, 404);
 });
 
-test('The room directory is available only on the development server', async t => {
+test('Both hosted environments keep the directory private until the host opts in', async t => {
   for (const localPlay of [false, true]) {
     const app = createApp({ localPlay });
     await new Promise(resolve => app.listen(0, '127.0.0.1', resolve));
@@ -61,14 +61,10 @@ test('The room directory is available only on the development server', async t =
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     });
     const host = await (await post('create', { name: 'Luz' })).json();
-    const listing = await post('listing', { code: host.code, token: host.token, listed: true, localPlay: true });
-    const browse = await post('browse', { localPlay: true });
-    if (!localPlay) {
-      assert.ok(!Object.hasOwn(host, 'listed'));
-      assert.equal(listing.status, 404);
-      assert.equal(browse.status, 404);
-      continue;
-    }
+    assert.equal(host.listed, false);
+    assert.deepEqual(await (await post('browse', {})).json(), { rooms: [] });
+    const listing = await post('listing', { code: host.code, token: host.token, listed: true });
+    const browse = await post('browse', {});
     assert.equal(listing.status, 200);
     assert.equal(browse.status, 200);
     assert.equal(browse.headers.get('cache-control'), 'no-store');

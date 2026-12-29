@@ -19,8 +19,8 @@ function table(t, options = {}) {
   return { ...rooms, tick: (ms) => { clock += ms; } };
 }
 
-test('Only the host can list a development room, and the directory exposes only join information', async t => {
-  const { request, subscribe } = table(t, { localPlay: true });
+test('Only the host can list a room, and the directory exposes only join information', async t => {
+  const { request, subscribe } = table(t);
   const browse = () => request('browse', {});
   const host = await request('create', { name: 'Luz', listed: true });
   const guest = await join(request, host, 'Guest');
@@ -43,7 +43,7 @@ test('Only the host can list a development room, and the directory exposes only 
 });
 
 test('Full, offline and expired rooms disappear and a new host must opt in again', async t => {
-  const { request, tick } = table(t, { localPlay: true, idleMs: 40_000 });
+  const { request, tick } = table(t, { idleMs: 40_000 });
   const count = async () => (await request('browse', {})).rooms.length;
   const host = await request('create', { name: 'Luz' });
   await request('listing', { ...auth(host), listed: true });
@@ -70,7 +70,7 @@ test('Full, offline and expired rooms disappear and a new host must opt in again
 });
 
 test('Starting a journey withdraws its listing through the next room setup', async t => {
-  const { request } = table(t, { localPlay: true, createMatch: () => ({
+  const { request } = table(t, { createMatch: () => ({
     view: () => ({ game: { phase: 'end' } }), ended: () => true,
   }) });
   const host = await request('create', { name: 'Luz' });
@@ -111,7 +111,7 @@ test('Each guest must personally confirm before a multiplayer journey can start'
 });
 
 test('Changing journey, seats or roster requires fresh confirmation, unlike listing and appearance', async t => {
-  const { request } = table(t, { localPlay: true });
+  const { request } = table(t);
   const host = await request('create', { name: 'Ana' });
   const guest = await join(request, host, 'Bo');
   const journey = value => request('journey', { ...auth(host), journey: value });
