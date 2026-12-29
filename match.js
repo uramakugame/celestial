@@ -20,7 +20,7 @@ const signatures = {
   reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', beacon: 'n', change: 'dn', swap: 'nn',
   give: 'nnb', requestGuide: ['n', 'nn'], leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', moveOffer: 'nnn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
-  resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'],
+  endDiscovery: '', resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'],
 };
 function validAction(action) {
   if (!action || typeof action.name !== 'string' || !Array.isArray(action.args) ||

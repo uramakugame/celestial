@@ -66,7 +66,7 @@ function inspect(x, owner, direction = 0, watching = false) {
     const hint = (back ? 'Previous Path' : 'Next Path') + (next ? ' · ' + next : '');
     return '<button type="button" data-step="' + step + '" title="' + hint +
       '" aria-keyshortcuts="' + (back ? 'W ArrowUp A ArrowLeft' : 'S ArrowDown D ArrowRight') + '"' + (next ? '' : ' disabled') + '>' +
-      (back ? 'Back' : 'Next up') + '</button>';
+      (back ? 'Back' : 'Next') + '</button>';
   };
   const pager = '<div class="pathPager" role="navigation" aria-label="Browse Paths">' + stepButton(-1) +
     '<button type="button" id="allPaths">Path atlas</button>' + stepButton(1) + '</div>';
@@ -199,14 +199,15 @@ function skyDetails(k = s.sky) {
   );
 }
 function watcherMenu() {
-  if (!mayPlay() || !canReplaceWatcher()) return;
+  const discovering = s.phase === 'discover' && hand().length > 0;
+  if (travelPending() || !mayPlay() || (!discovering && !canReplaceWatcher())) return;
   const watcher = s.slot[here()];
   choose(
     'Replace the ' + gname(watcher),
     loc(here()) + ' stays guarded. Choose a companion to leave in exchange.',
     hand().map((g) => [
       'Leave the ' + gname(g) + ' · Take the ' + gname(watcher),
-      () => play('replaceWatcher', g),
+      () => discovering ? play('discover', s.a, g) : play('replaceWatcher', g),
     ]),
   );
 }
@@ -302,7 +303,7 @@ function rules() {
   const skyward = window.CelestialWorld?.isSkyward?.() ?? false;
   const start = skyward ? 'Choose a star in the sky' : 'Choose a face-down Celestial above the Paths';
   const move = skyward
-    ? 'Select a highlighted island to move. Select a known Path’s name to read it first.'
+    ? 'Select a highlighted island to move. Select any Path name to preview it.'
     : 'Select a highlighted Path to move. Select the <b>i</b> on a known Path to read it first.';
   pop('How to play', `
 <p>Work together to leave a Guide on every Light Path and reach the Summit. One traveler can win for everyone.</p>
@@ -313,6 +314,7 @@ function rules() {
 <p><b>Guides</b> · Look for Guides in Darkness. Each traveler can carry two. Select a highlighted Guide to use its ability.</p>`);
 }
 function historyView() {
+  if (globalThis.CelestialWorld?.isSkyward?.()) return;
   pop(
     'Journey log',
     '<div class="stats">' +

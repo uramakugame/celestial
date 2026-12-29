@@ -71,7 +71,7 @@ body.is-world #table {z-index:1;position:absolute}
 /* Short-lived prompts anchored at the foot of the screen. */
 .is-world #table .table .stage {position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:var(--gutter);width:min(50vw,730px);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;height:auto;min-height:0;gap:clamp(4px,.8svh,11px);overflow:visible;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;pointer-events:none;text-align:center;color:#fff2d5;text-shadow:var(--noon)}
 .is-world #table .stage >* {flex:none;max-width:100%}
-.is-world .stage:before,.is-world #table .stage .turn,.is-world #table .stage .controls.extra,.is-world #table .stage .dice.unrolled,.is-world .stage .hint:empty,.is-world .stage .sub:empty,.is-world .stage .controls:empty,.is-world .stage .landingRow:empty,.is-world .stage .roll-note {display:none!important}
+.is-world .stage:before,.is-world #table .stage .turn,.is-world #table .stage .controls.extra,.is-world #table[data-state=spread] .stage .dice.unrolled,.is-world .stage .hint:empty,.is-world .stage .sub:empty,.is-world .stage .controls:empty,.is-world .stage .landingRow:empty,.is-world .stage .roll-note {display:none!important}
 .is-world .stage button {pointer-events:auto}
 .is-world #table .stage h2 {font:400 clamp(20px,min(3.4svh,2.65vw),35px)/1.1 var(--serif);letter-spacing:.02em;min-height:0;text-wrap:balance;outline:none}
 .is-world #table .stage .starPrompt h2 {font-size:clamp(24px,3.6svh,44px)}
@@ -79,8 +79,11 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #table .stage .hint {color:#ecd8b4;font-size:clamp(11px,1.5svh,14px)}
 .is-world #table.debut .stage .sub {font:italic clamp(15px,2.3svh,23px)/1.3 var(--serif);color:#ede1c9}
 .is-world #table .stage .dice {order:-1}
+/* During travel only the faces remain visible. The surrounding controls and
+   the dice themselves stay inert until the last step and any recovery. */
+.is-world:not(.cleanSky) #table .stage[aria-busy=true] .dice:not(.unrolled) {visibility:visible;pointer-events:none}
 .is-world #table:is([data-state=before],[data-state=done],[data-state=end]) .stage h2,
-.is-world #table:is([data-state=offer],[data-state=catch],[data-state=discover],[data-state=end],[data-state=done],[data-state=architect]) .stage .dice,
+.is-world #table[data-state=end] .stage .dice,.is-world #table .stage.paired h2,
 .is-world #table.hasRoute .stage h2,.is-world #table[data-state=done] .stage .hint,
 .is-world #table.debut .stage .hint {display:none!important}
 .is-world #table .stage .controls,.openingWays {display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0}

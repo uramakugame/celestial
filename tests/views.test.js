@@ -479,7 +479,9 @@ test('Skyward holds Guide choices through five hops and recovery without queuing
     assert.ok($('companions').inert);
     const deadline=run('CelestialScene.hopMotion([0,0,0],0,-5,0,s.landingFall).end');
     flush(480);
-    document.querySelector('.stage .controls button').click();
+    assert.equal(stage.querySelectorAll('.turnDock .die.mdReady').length,2);
+    document.querySelector('#quickActions [data-option="take"]').click();
+    document.querySelector('.turnDock .primary').click();
     $('openGuides').click();
     assert.equal($('modal').open,false);
     assert.equal(run('JSON.stringify(s)'),landing);
@@ -492,8 +494,9 @@ test('Skyward holds Guide choices through five hops and recovery without queuing
     assert.equal(stage.style.visibility,'');
     assert.equal($('companions').inert,false);
     assert.equal(run('JSON.stringify(s)'),landing);
-    document.querySelector('.stage .controls button').click();
+    document.querySelector('#quickActions [data-option="take"]').click();
     assert.ok(run('s.phase==="done" && hand().includes(Guide.Alchemist)'));
+    assert.equal(stage.querySelectorAll('.turnDock .die.mdReady').length,2);
   }
 });
 
@@ -579,4 +582,100 @@ test('Table waits for the actual token flight, ignores stale completion and skip
     delete token.cloneNode;
     delete token.animate;
   }
+});
+test('Skyward keeps the roll on first discovery and can pass, undo, or swap from the usual actions',()=>{
+  const {run,document,$}=boot(undefined,true);
+  const action=key=>document.querySelector('#quickActions [data-option="'+key+'"]');
+  const roll=()=>document.querySelectorAll('.turnDock .die.mdReady').length;
+  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",-5)');
+  const landing=run('JSON.stringify(s)');
+  assert.equal(roll(),2);
+  assert.ok(action('take') && action('swap'));
+  document.querySelector('.turnDock .primary').click();
+  assert.ok(run('s.a===1 && s.phase==="before" && s.slot[-5]===Guide.Alchemist && !s.dice'));
+  assert.equal(roll(),2);
+  run('undo()');
+  assert.equal(run('JSON.stringify(s)'),landing);
+  action('swap').click();
+  assert.ok($('modal').open);
+  $('modal').querySelector('.choice').click();
+  assert.ok(run('s.phase==="done" && hand().includes(Guide.Alchemist) && s.slot[-5]===Guide.Shepherd'));
+  assert.equal(roll(),2);
+  run('preset(1);hand().push(s.p[2].h.pop());render();play("move",-5)');
+  assert.ok(!action('take') && action('swap'));
+  action('swap').click();
+  assert.equal($('modal').querySelectorAll('.choice').length,2);
+});
+test('Skyward offers sit in the action grid and Back preserves the roll and hand',()=>{
+  const {run,document}=boot(undefined,true);
+  run('playLocal();CelestialWorld.setView(true);preset(43)');
+  const roll=run('JSON.stringify([s.dice,hand(),here()])');
+  run('play("move",3)');
+  for(const k of [4,7])assert.ok(document.querySelector('#quickActions [data-option="offer-'+k+'"]'));
+  assert.equal(document.querySelectorAll('.turnDock .die.mdReady').length,2);
+  document.querySelector('.turnDock .controls button').click();
+  assert.equal(run('s.phase'),'after');
+  assert.equal(run('JSON.stringify([s.dice,hand(),here()])'),roll);
+  run('play("move",3)');
+  document.querySelector('#quickActions [data-option="offer-4"]').click();
+  assert.ok(run('s.slot[3]===Guide.Shepherd && here()===3 && s.phase==="done"'));
+});
+test('The Skyward log is unavailable even after the ending and remains available at the Table',()=>{
+  const {run,press,$}=boot(undefined,true);
+  run('playLocal();CelestialWorld.setView(true);preset(50)');
+  press('j');run('historyView()');
+  assert.ok(!$('modal').open);
+  run('play("resolveTest")');
+  assert.equal(run('s.phase'),'end');
+  const output=()=>run('band()+stage(null,pathChoices())');
+  assert.doesNotMatch(output(),/Journey log/);
+  run('CelestialWorld.setView(false)');
+  assert.match(output(),/Journey log/);
+});
+
+
+test('Skyward uses short primary labels both on discovery and after taking a Guide',()=>{
+  const {run}=boot(undefined,true);
+  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",-5)');
+  const stage=()=>run('stage(null,pathChoices())');
+  assert.match(stage(),/>End turn<\/button>/);
+  run('play("discover",s.a)');
+  assert.match(stage(),/>End turn<\/button>/);
+  run('play("nextTurn")');
+  assert.match(stage(),/>Roll<\/button>/);
+  run('CelestialWorld.setView(false)');
+  assert.match(stage(),/>Roll dice<\/button>/);
+});
+
+test('Skyward floats only matching faces, keeping winners and Balance still',()=>{
+  const {run,document}=boot(undefined,true);
+  run('playLocal();CelestialWorld.setView(true)');
+  const floating=()=>document.querySelectorAll('.stage .dice .die.mdFloat')
+    .map(d=>d.classList.contains('dark')?'Dark':'Light').sort().join();
+  const check=(moves,expected)=>{
+    run(moves+';render()');
+    assert.equal(floating(),expected,moves);
+    assert.ok(!document.querySelector('.stage .dice span.gold'));
+  };
+  check('preset(1)','');
+  check('overrideSky(Sky.Reversal)','');
+  check('overrideSky(-1);keep([1,1])','Dark,Light');
+  check('keep([4,4])','Dark,Light');
+  check('keep([4,2])','');
+  check('overrideSky(Sky.Oppression);roll([6,6,2])','');
+  check('rerollOppression()','');
+  check('preset(30)','');
+  check('overrideSky(-1)','');
+  check('settleTie();hand().pop()','');
+  check('nextTurn()','');
+  check('preset(3);move(1)','');
+  check('cancelMove();keep([3,2])','');
+  check('preset(1);keep([4,5]);play("move",-5)','');
+  check('play("discover",s.a)','');
+  // Receiving the second Guide changes the total, but the fall already happened.
+  assert.equal(run('result()'),'Balance');
+  check('s=decodeSave(JSON.stringify(s))','');
+  check('play("nextTurn")','');
+  check('preset(43);play("move",-3)','');
+  check('preset(6);play("settleTie")','Dark,Light');
 });

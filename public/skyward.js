@@ -159,7 +159,7 @@
         [caption,title].filter(Boolean).join(' · ');
       btn.setAttribute('aria-label',btn.title);
       btn.innerHTML=symbol+'<span>'+esc(title)+(caption?'<small>'+esc(caption)+'</small>':'')+'</span>';
-      btn.onclick=()=>{if(current===owner && !architectPick && mayPlay())fn()};
+      btn.onclick=()=>{if(current===owner && !travelPending() && !architectPick && mayPlay())fn()};
       list.append(btn);
     }
     hand().forEach((k,j)=>{
@@ -168,8 +168,15 @@
       const label=actionName(k);
       if(label)add('guide-'+k,label,guideTitle(k),sigil(k),()=>b.click(),!!lesson);
     });
+    const gifts=s.phase==='offer'?offers():[];
     for(const b of stage.querySelectorAll('.controls.extra button')){
       if(!enabled(b))continue;
+      if(b.classList.contains('offering')){
+        const [i,k]=gifts.shift();
+        const label=i===s.a?'Offer':'Ask '+rosterName(who(i));
+        add('offer-'+k,label,guideTitle(k),sigil(k),()=>b.click());
+        continue;
+      }
       const key=['borrow','give','take','swap','leave','beacon'].find(c=>b.classList.contains(c));
       if(key==='borrow'){
         const k=s.slot[here()],label=actionName(k);
@@ -298,7 +305,7 @@
   }
   function landingHint(compact){
     const tip=document.querySelector('.stage .landingTip');
-    if(tip)tip.textContent=compact?'Choose an island, then confirm your move below.':tip.dataset.normal;
+    if(tip)tip.textContent=compact?'Tap a name to preview. Pick an island, then confirm your move.':tip.dataset.normal;
   }
   // A single confirmation replaces the help line on a crowded board.
   // Reuse the real Path button so that costs, consent and offers stay intact.
@@ -343,7 +350,7 @@
       if(!keyboard)return;
       aimLanding(null);
     }
-    const p=current.nodes.find(node=>node.n===n && node.can && (keyboard || node.found));
+    const p=current.nodes.find(node=>node.n===n && node.can && (keyboard || label || node.found));
     panel.hidden=!p;
     if(!p)return;
     // Use only what the island already discloses, even for a leap.
@@ -355,8 +362,8 @@
       p.kind==='precipice'?'Face the Abyss Roll.':p.kind==='summit'?'Face the Enlightenment Roll on a later turn.':'';
     const parts=[p.title,p.found && Number.isInteger(p.kind) && p.place,action,guide,cost];
     if(byX(n)?.classList.contains('wanderer'))parts.push('The Wanderer');
-    const help=keyboard?(p.found?'I to preview · Enter to move':'Enter to move'):
-      label?info || 'Select the name to preview':p.cue==='Stay'?'Select to stay':'Select the island to move';
+    const help=keyboard?'I to preview · Enter to move':
+      label?info || (p.found?'Select the name to preview':'Revealed when you land here'):p.cue==='Stay'?'Select to stay':'Select the island to move';
     panel.innerHTML='<b>'+esc(parts.filter(Boolean).join(' · '))+'</b><span>'+esc(help)+'</span>';
   }
   function offscreen(count){
@@ -378,7 +385,7 @@
     lane.className='landingRow';lane.tabIndex=-1;
     lane.setAttribute('role','group');
     lane.setAttribute('aria-label',architectPick?'Select a Path':lesson?'Available landings':
-      'Available landings. Left and right arrows to browse, I to preview known Paths, Enter to move.');
+      'Available landings. Left and right arrows to browse, I to preview, Enter to move.');
     main.append(lane);
     for(const p of choices) {
       const btn=document.createElement('button'),tile=byX(p.n);
@@ -398,7 +405,7 @@
     lane.onkeydown=e=>{
       if(e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey || m.open)return;
       const keys=[...lane.children],i=keys.indexOf(e.target);
-      if(e.key.toLowerCase()==='i' && choices[i]?.found && !lesson && !architectPick){
+      if(e.key.toLowerCase()==='i' && choices[i] && !lesson && !architectPick){
         e.preventDefault();inspect(choices[i].n);return;
       }
       const step=e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0;
@@ -593,7 +600,6 @@
       const fn=key==='escape'?camera?()=>showCamera(false):architectPick?cancelArchitect:menu:
         key==='v'?()=>showCamera(!camera):
         key==='m'?()=>$('entirePath').click():
-        key==='j'?historyView:
         key===' ' && !e.target.closest?.('button') && primary && !primary.disabled && s.phase==='before'?()=>primary.click():null;
       if (fn) {e.preventDefault();fn()}
     });
@@ -718,7 +724,20 @@
     frameCaption();
     party();
     turnTools(stage,debut);
-    if(!lesson && !architectPick && ['before','after','done'].includes(s.phase) && !stage.querySelector('.turnReadout')){
+    // The same dice stay with the traveler. The primary action occupies
+    // the gap between them, leaving the same two rows free for Guide actions.
+    const steady=!lesson && !architectPick && ['before','after','done','discover','offer'].includes(s.phase);
+    const paired=steady && mayPlay() && s.phase!=='after';
+    stage.classList.toggle('paired',paired);
+    if(paired && !stage.querySelector('.turnDock')){
+      const dice=stage.querySelector('.dice'),controls=stage.querySelector('.controls');
+      const dock=document.createElement('div');
+      dock.className='turnDock';
+      dice.before(dock);
+      dice.remove();controls.remove();
+      dock.append(dice,controls);
+    }
+    if(steady && !stage.querySelector('.turnReadout')){
       const readout=document.createElement('div');
       readout.className='turnReadout';
       for(const el of stage.querySelectorAll('.sub,.hint')){
@@ -728,8 +747,8 @@
       if(next.nodes.some(p=>p.can)){
         const tip=document.createElement('div');
         tip.className='landingTip';
-        tip.textContent=(stage.querySelector('button.die:enabled')?'Glowing dice show options · ':'')+
-          (next.nodes.some(p=>p.can && p.found)?'Select a known name to preview · Select an island to move':'Select an island or its number to move');
+        tip.textContent=([...stage.querySelectorAll('button.die:enabled')].some(d=>!d.classList.contains('blockedOnly'))?'Glowing dice show options · ':'')+
+          'Select a name to preview · Select an island to move';
         tip.dataset.normal=tip.textContent;
         const panel=document.createElement('div');
         panel.id='landingPreview';panel.hidden=true;
@@ -760,7 +779,7 @@
     if (s.phase==='before' && !architectPick) {
       const roll=stage.querySelector('.controls .primary');
       if(roll && mayPlay()){
-        roll.innerHTML=icon.dice+'Roll dice';
+        if(!roll.querySelector('svg'))roll.insertAdjacentHTML('afterbegin',icon.dice);
         // Name the location even on Origin, during a test or under the Fool.
         const subline=stage.querySelector('.sub');
         if(subline && !subline.querySelector('b')){

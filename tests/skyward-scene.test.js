@@ -788,18 +788,22 @@ function suite(){
       area,down,up,blur:()=>windowEvents.blur(),visible:()=>documentEvents.visibilitychange(),
       finale:()=>finale,people:()=>shown.people.map(person=>person.i)};
   }
-  test('An unrevealed Light Path label highlights the move and starts the same offering as the island',t=>{
+  test('An unrevealed Light label previews without starting an offer until the island is tapped',t=>{
     controlled();roll([5,2]);
     const a=worldHarness(),previews=inspectionLog(t);
     a.sync();
     const state=before(),node=inspectNode(a.scene(),1);
     assert(node.can && !node.found && !node.watcher);
     a.hover(1,'rect');
-    assert(node.hover && !node.labelHover);
+    assert(node.labelHover && !node.hover);
     a.hover(1);
     assert(node.hover && !node.labelHover);
     eq(before(),state);
     a.tap(1,'touch','rect');
+    same(previews.splice(0),[['path',1]]);
+    same(a.taps,[]);
+    eq(before(),state);
+    a.tap(1,'touch');
     same(a.taps,[1]);
     eq(s.phase,'offer');
     eq(s.to,1);
@@ -809,7 +813,7 @@ function suite(){
     eq(before(),pending);
     same(previews,[]);
   });
-  test('An unrevealed Dark Path label moves directly while its Guide jewel still opens inspection',t=>{
+  test('An unrevealed Dark Path name and its Guide jewel inspect separately from the island',t=>{
     controlled();roll([5,2]);
     const a=worldHarness(),previews=inspectionLog(t);
     a.area.clientWidth=1280;a.area.clientHeight=720;
@@ -822,13 +826,16 @@ function suite(){
     a.hover(-1,'lamp');
     assert(node.guideHover && !node.hover && !node.labelHover);
     a.hover(-1,'rect');
-    assert(node.hover && !node.guideHover && !node.labelHover);
+    assert(node.labelHover && !node.guideHover && !node.hover);
     a.tap(-1,'mouse','lamp');a.advance(500);
     same(previews,[['guide',-1]]);
     same(a.taps,[]);
     eq(before(),state);
     a.tap(-1,'mouse','rect');a.advance(500);
-    same(previews,[['guide',-1]]);
+    same(previews,[['guide',-1],['path',-1]]);
+    same(a.taps,[]);
+    eq(before(),state);
+    a.tap(-1,'mouse');a.advance(500);
     same(a.taps,[-1]);
     eq(here(),-1);
     eq(s.phase,'discover');

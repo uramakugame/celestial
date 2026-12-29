@@ -9,31 +9,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  gap: 0;
+  gap: var(--mdSpacer);
   width: max-content;
   height: calc(var(--mdFoot) + var(--mdCaption));
   margin: 0;
   padding: 0;
   overflow: visible;
-}
-.is-world .stage .dice > span.gold {
-  width: var(--mdSpacer);
-  height: var(--mdFoot);
-  display: grid;
-  place-items: center;
-  color: transparent;
-  font-size: 0;
-  pointer-events: none;
-}
-.is-world .stage .dice > span.gold::before {
-  content: '';
-  transform: rotate(45deg);
-  width: 6px;
-  height: 6px;
-  background: #ffe3a1;
-  border: 2px solid #684633;
-  outline: 1px solid #f6da93;
-  box-shadow: 0 0 13px #f4ae52aa;
 }
 .is-world .stage .dice .die.mdReady {
   --mdTurn: 14deg;
@@ -93,7 +74,7 @@
   text-shadow: 0 1px 3px #000, 0 0 6px #03091b;
   font-variant-numeric: tabular-nums;
 }
-.is-world .stage .dice button.mdReady > small {
+.is-world .stage .dice button.mdReady:not(.blockedOnly) > small {
   color: #aeffe6;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -115,13 +96,41 @@
   border-radius: 47%;
   box-shadow: 0 4px 9px 3px #04091ad1, 0 0 24px -2px var(--mdAura);
 }
-.is-world .stage .dice button.mdReady .mdJewel::before {
+.is-world .stage .dice button.mdReady:not(.blockedOnly) .mdJewel::before {
   inset: 0 -3px;
   border-radius: 13px;
   box-shadow: 0 0 0 1px #a5ffe6, 0 0 15px #76ffd788, inset 0 0 8px #9fffe742;
 }
 .is-world .stage .dice button.mdReady:is(:hover,:focus-visible) .mdJewel::before {
   box-shadow: 0 0 0 1px #fff, 0 0 20px #76ffe3cc, inset 0 0 15px #9fffe750;
+}
+/* A locked die opens its reasons. Only playable dice get a green glow. */
+.is-world .stage .dice button.blockedOnly.mdReady > small {
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.is-world .stage .dice button.blockedOnly::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + var(--mdSize) * .25);
+  top: -2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #111e35 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16' fill='none' stroke='%23e0d4b9' stroke-width='1.5'%3E%3Crect x='3' y='7' width='10' height='7' rx='1.5'/%3E%3Cpath d='M5 7V5a3 3 0 0 1 6 0v2'/%3E%3C/svg%3E") center no-repeat;
+  box-shadow: 0 0 0 1px #f5deb069;
+  pointer-events: none;
+}
+.is-world #modal button.choice.blockedEffect:disabled {
+  opacity: 1;
+  color: #d1d8e5;
+  background: #0a152480;
+  border-color: #99b7dc36;
+}
+.is-world #modal .blockedEffect span {
+  display: block;
+  color: #becbe1;
+  font-size: .92em;
 }
 .is-world .stage .dice .mdPivot,
 .is-world .stage .dice .mdBody,
@@ -213,7 +222,23 @@
   outline: 0;
   box-shadow: inset 4px -3px 0 var(--mdGlint);
 }
+/* Only lift the jewel. Keep the hit target and caption still. Both dice
+   share a clock after the toss, including a pair made by a single reroll. */
+.is-world #table .stage:has(#turnTools:not([hidden])) > .dice:has(.mdFloat) {
+  margin-top: calc(var(--mdSize) * .18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-world .stage .dice .mdFloat .mdJewel { translate: 0 -3px; }
+}
 @media (prefers-reduced-motion: no-preference) {
+  .is-world .stage .dice:is(.cast,:has(.die.cast)) { --mdWait: 530ms; }
+  .is-world .stage .dice .mdFloat .mdJewel {
+    animation: mdHover 3s ease-in-out var(--mdWait,0s) infinite;
+  }
+  @keyframes mdHover {
+    0%,100% { translate: 0 0; }
+    50% { translate: 0 calc(var(--mdSize) * -.15); }
+  }
   .is-world .stage .dice.cast .mdJewel::after,
   .is-world .stage .dice .die.cast .mdJewel::after {
     content: '';
@@ -260,5 +285,4 @@
   }
   .is-world .stage .dice .die.mdReady > small { font-size: 9px; }
   .is-world .stage .dice .mdFacet::after { inset: 2px; }
-  .is-world .stage .dice > span.gold::before { width: 4px; height: 4px; }
 }

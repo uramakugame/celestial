@@ -348,17 +348,18 @@ function cube(i, castIndex) {
   let n = s.dice?.[i],
     color = i ? '#f2defe' : '#593613',
     spots = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const options = !architectPick && mayPlay() ? dieOptions(i) : [];
-  const clickable = options.length > 0;
+  const { available, blocked } = dieChoices(i);
+  const clickable = available.length + blocked.length > 0;
+  const locked = clickable && !available.length;
   const bonus = n && s.phase === 'after' ? scores()[i] - n : 0;
   const tag = clickable ? 'button' : 'div';
   const attrs = clickable
     ? ' onclick="dieMenu(' +
       i +
-      ')" aria-label="Change ' +
+      ')" aria-label="' + (locked ? 'Inspect blocked effects for ' : 'Change ') +
       (i ? 'Dark' : 'Light') +
       ' die, showing ' + n + '" aria-haspopup="dialog" title="' +
-      esc(options.map(dieLabel).join('  /  ')) + '"'
+      esc([...available.map(dieLabel), ...blocked.map(([name, reason]) => name + ' · ' + reason)].join('  /  ')) + '"'
     : '';
   return (
     '<' +
@@ -366,6 +367,7 @@ function cube(i, castIndex) {
     attrs +
     ' class="die ' +
     (i ? 'dark' : '') +
+    (locked ? ' blockedOnly' : '') +
     (castIndex === i ? ' cast' : '') +
     '"><svg viewBox="0 0 70 70" aria-hidden="true"><defs><linearGradient id="face' +
     i +
@@ -522,8 +524,28 @@ function use(k, owner = s.a) {
         ));
   }
 }
-function dieOptions(index) {
-  return diceActions().filter(a => a.index === index || a.index === BOTH_DICE);
+function dieChoices(index) {
+  const blocked = [];
+  if (architectPick || !mayPlay() || s.phase !== 'after' || !s.dice) return { available: [], blocked };
+  const available = diceActions().filter(a => a.index === index || a.index === BOTH_DICE);
+  if (lesson || !window.CelestialWorld?.isSkyward?.()) return { available, blocked };
+
+  // Explain only sources already visible that could affect this face.
+  // Never register a play callback for an explanation.
+  const offered = source => available.some(a => a.source === source);
+  const paired = active(Sky.Duality);
+  for (const k of companions()) {
+    if (![Guide.Alchemist, Guide.Weaver, Guide.Seer].includes(k) || offered(k)) continue;
+    if (k === Guide.Alchemist && !paired && s.dice[index] < s.dice[1 - index]) continue;
+    blocked.push(['The ' + gname(k), guideReason(k, s.a)]);
+  }
+  const providence = skyname(Sky.Providence);
+  if ((!index || paired) && s.dice[0] === 1 && s.revealed.includes(Sky.Providence) && !offered(providence))
+    blocked.push([providence, skyStatus(Sky.Providence)]);
+  const echo = pathName(Path.EchoCave);
+  if ((index || paired) && at(s.origin) === Path.EchoCave && !offered(echo))
+    blocked.push([echo, pathStatus(s.origin)]);
+  return { available, blocked };
 }
 function dieLabel({ source, index }) {
   const prefix = (typeof source === 'number' ? 'The ' + gname(source) : source) + ' · ';
@@ -544,16 +566,19 @@ function chooseDie(options) {
   ]);
 }
 function dieMenu(index) {
-  if (!mayPlay() || architectPick) return;
-  const available = dieOptions(index);
-  if (!available.length) return;
+  if (travelPending()) return;
+  const { available, blocked } = dieChoices(index);
+  if (!available.length && !blocked.length) return;
   choose(
     (index ? 'Dark' : 'Light') + ' die · ' + s.dice[index],
-    available.some((a) => a.duality)
+    !available.length ? 'No changes available for this die.' : available.some((a) => a.duality)
       ? 'Duality · Rerolls and flips affect both dice.'
       : 'Choose one effect. A reroll can land on the same face.',
     chooseDie(available),
   );
+  if (blocked.length) m.insertAdjacentHTML('beforeend', join(blocked.map(([name, reason]) =>
+    '<button type="button" class="choice blockedEffect" disabled>' + esc(name) +
+    '<span>' + esc(reason) + '</span></button>')));
 }
 function spreadRow() {
   const pick = !architectPick && mayPlay() && pickingSky();
@@ -867,6 +892,10 @@ function stage(castIndex, options) {
   const phase = s.phase,
     main = [],
     extra = [];
+  const skyward = globalThis.CelestialWorld?.isSkyward?.();
+  // Keep tutorial targets and other players' consent prompts on their original controls.
+  const landingActions = skyward && !lesson && !architectPick && mayPlay();
+  const discovering = landingActions && phase === 'discover';
   let title = esc(who()) + '’s turn',
     desc = '',
     note = '';
@@ -909,7 +938,7 @@ function stage(castIndex, options) {
     else if (path() >= 0) desc = '<b>' + pathName(path()) + '</b> · ' + paths[path()][1];
     else if (!here()) desc = 'Light lets you choose. Dark pulls you left.';
     else desc = pathStatus(here());
-    main.push(act('Roll dice', 'roll', 'primary'));
+    main.push(act(skyward ? 'Roll' : 'Roll dice', 'roll', 'primary'));
     if (s.turn === 1 && s.p.length === 2 && s.p.every((p) => p.h.length === 2))
       note = 'Both hands are full. Giving needs a free slot.';
   } else if (phase === 'oppression') {
@@ -985,13 +1014,20 @@ function stage(castIndex, options) {
   } else if (phase === 'offer') {
     title = 'Relinquish a Guide';
     desc = 'Who will watch over ' + loc(s.to) + '?';
+    const choices = landingActions ? extra : main;
     for (const [i, g] of offers())
-      main.push(
+      choices.push(
         i === s.a
-          ? act('The ' + gname(g), 'offer', '', i, g)
-          : button('Ask ' + esc(who(i)) + ' · Martyr', () => use(5, i)),
+          ? act('The ' + gname(g), 'offer', 'offering', i, g)
+          : button('Ask ' + esc(who(i)) + ' · Martyr', () => use(Guide.Martyr, i), 'offering'),
       );
     main.push(act('Back', 'cancelMove'));
+  } else if (discovering) {
+    const k = s.slot[here()];
+    title = 'The ' + gname(k) + ' awaits';
+    desc = '<b>The ' + gname(k) + '</b> · ' + guides[k][2];
+    if (isThreshold(here())) desc += ' ' + testName() + ' on your next turn.';
+    main.push(act('End turn', 'endDiscovery', 'primary'));
   } else if (phase === 'discover') {
     const k = s.slot[here()];
     title = 'The ' + gname(k) + ' awaits';
@@ -1002,7 +1038,7 @@ function stage(castIndex, options) {
   } else if (phase === 'done') {
     title = s.landingFall ? esc(s.landingFall) : here() === s.origin ? 'Roll resolved' : 'Arrival';
     desc = esc(s.done);
-    main.push(act('End turn →', 'nextTurn', 'primary'));
+    main.push(act(skyward ? 'End turn' : 'End turn →', 'nextTurn', 'primary'));
     note = 'Next · ' + esc(who((s.a + 1) % s.p.length));
     if (isThreshold(here()) && !desc.includes(testName()))
       desc += ' ' + testName() + ' on your next turn.';
@@ -1015,7 +1051,7 @@ function stage(castIndex, options) {
     else if (online && online.host === online.you)
       main.push(button('Return to lobby', () => roomUpdate('reset'), 'primary'));
     else if (online) desc += ' Wait for the host to return to the lobby.';
-    main.push(button('Journey log', historyView));
+    if (!skyward) main.push(button('Journey log', historyView));
   }
 
   if (!architectPick) {
@@ -1027,7 +1063,9 @@ function stage(castIndex, options) {
     }
     if (transfers().length) extra.push(button('Give Guide', () => share(), 'give'));
     if (canPickUp()) extra.push(act('Take the ' + gname(s.slot[here()]), 'pickUp', 'take'));
-    if (canReplaceWatcher()) extra.push(button('Swap with the ' + gname(s.slot[here()]), watcherMenu, 'swap'));
+    if (discovering && recipient(s.a)) extra.push(act('Take the ' + gname(s.slot[here()]), 'discover', 'take', s.a));
+    if (canReplaceWatcher() || (discovering && hand().length))
+      extra.push(button('Swap with the ' + gname(s.slot[here()]), watcherMenu, 'swap'));
     if (canLeave()) extra.push(button('Leave Guide', leavePrompt, 'leave'));
     if (beaconTargets().length) extra.push(button(pathName(at(here())), beaconMenu, 'beacon'));
   }
@@ -1079,7 +1117,7 @@ function stage(castIndex, options) {
   return `<small class="turn">${player}</small>
     <h2 tabindex="-1">${title}</h2>
     <div class="dice ${castIndex === BOTH_DICE ? 'cast' : ''}">
-      ${cube(1, castIndex)}<span class="gold">✧</span>${cube(0, castIndex)}
+      ${cube(1, castIndex)}${skyward ? '' : '<span class="gold">✧</span>'}${cube(0, castIndex)}
     </div>
     <div class="sub">${desc}</div>
     ${join(rolls.slice(-2).map((t) => '<div class="roll-note">' + esc(t) + '</div>'))}
@@ -1094,14 +1132,15 @@ function band() {
   const status = skyStatus(k);
   const tone = { Clear: '#b8c6de', Light: '#f6d498', Dark: '#d5b4ff', Neutral: '#9fe4df' }[alignment(k)];
   const count = s.revealed.filter(active).length;
+  const entry = globalThis.CelestialWorld?.isSkyward?.() ? '' :
+    `<button class="entry" onclick="historyView()"><div><small>Journey log · Turn ${s.turn}</small>
+    <div class="sub">${join(s.log.slice(0, 2).map((l) => esc(l[1]) + ' '))}</div></div><span class="gold">›</span></button>`;
   return `<button class="sky ${ready ? 'ready' : ''}" style="--tone:${tone}" onclick="skyDetails(${k})">
     ${sigil(10 + k)}
     <div><div class="flex wrap"><span class="name">${skyname(k)}</span>
     <small>${s.revealed.length} revealed · ${count} in effect</small></div>
     <div class="sub">${skies[k]?.[1] || 'No Celestial is active.'}</div>
-    ${status ? '<div class="effect-status">' + status + '</div>' : ''}</div></button>
-    <button class="entry" onclick="historyView()"><div><small>Journey log · Turn ${s.turn}</small>
-    <div class="sub">${join(s.log.slice(0, 2).map((l) => esc(l[1]) + ' '))}</div></div><span class="gold">›</span></button>`;
+    ${status ? '<div class="effect-status">' + status + '</div>' : ''}</div></button>${entry}`;
 }
 
 // The move is already authoritative. Hold only this client's next decision

@@ -34,6 +34,13 @@ const commands = Object.freeze({
     if (s.phase === 'catch') land();
   },
   discover,
+  // Passing a waiting Guide and handing off is one reversible decision.
+  // The room checks ownership once and never exposes an intermediate turn.
+  endDiscovery() {
+    if (s.phase !== 'discover') return;
+    discover(-1);
+    nextTurn();
+  },
   resolveTest,
   settleTie,
   nextTurn,

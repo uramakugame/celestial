@@ -102,6 +102,34 @@ test('Ending, starting and watching a turn pass are distinct, including a shared
   assert.deepEqual([...turnCues(before, skip, null)], ['turnPass']);
 });
 
+test('Ending a discovery leaves the Guide in place and hands off the turn in one update', () => {
+  const names = ['Ari', 'Sol', 'Kai', 'Luz'];
+  const game = initial(names, 0);
+  Object.assign(game, { phase: 'after', rolled: true, dice: [4, 1] });
+  const match = createMatch(names, game);
+  const separate = createMatch(names, game);
+  for (const room of [match, separate]) room.act([0], { name: 'move', args: [-1] });
+  const before = match.view();
+  assert.equal(before.game.phase, 'discover');
+  const watcher = before.game.slot[-1];
+  assert.ok(watcher >= 0);
+  const end = { name: 'endDiscovery', args: [] };
+  assert.throws(() => match.act([1], end), /Another traveler must act/);
+  assert.deepEqual(match.view(), before);
+  separate.act([0], { name: 'discover', args: [-1] });
+  separate.act([0], { name: 'nextTurn', args: [] });
+  match.act([0], end);
+  const after = match.view();
+  assert.deepEqual(after, separate.view());
+  assert.equal(after.game.slot[-1], watcher);
+  assert.equal(after.decision, 1);
+  assert.deepEqual([...journeyCues(before.game, after.game, after.castIndex)], []);
+  for (const [seat, cue] of [[0, 'turnEnd'], [1, 'turnStart'], [2, 'turnPass']])
+    assert.deepEqual([...turnCues(before.game, after.game, [seat])], [cue]);
+  assert.throws(() => match.act([1], end), /no longer available/);
+  assert.deepEqual(match.view(), after);
+});
+
 // Use real, redacted room updates. Give each traveler their own controller
 // so offers and replies arrive in separate revisions.
 function table({ x = 0, tile, hand = [Guide.Seer], ally = [], dice, sky = [], slot = {}, setup } = {}) {

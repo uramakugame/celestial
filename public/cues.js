@@ -12,7 +12,7 @@ function turnCues(before, after, controlledSeats = null) {
     return !solo && after.turn === 1 && after.phase === 'spread' && !after.rolled && owns(after.a)
       ? ['turnStart'] : [];
   }
-  if (before.phase !== 'done' || after.phase !== 'before' || after.turn <= before.turn) return [];
+  if (!['done', 'discover'].includes(before.phase) || after.phase !== 'before' || after.turn <= before.turn) return [];
   // Only the tutorial skips intervening turns to reach the final climb.
   if (controlledSeats !== null && after.turn !== before.turn + 1) return [];
   if (solo) return ['turnPass'];

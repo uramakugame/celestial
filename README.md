@@ -4,9 +4,9 @@ Celestial is a cooperative card and dice game for one to four people. Four trave
 
 ## Start a journey
 
-Choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the hosted default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
+In development, choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the development default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
 
-In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. A known Path’s name opens its details. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
 - **Solo play** uses the same lobby. Start the journey without inviting anyone to lead all four travelers.
@@ -95,6 +95,7 @@ Run **one replica**. Online rooms live in the server process and expire after si
 
 ## Public release checklist
 
+- [ ] **Skyward only in production.** Remove the Table selector from setup and the in-game Room menu. Start, join, resume and reconnect in Skyward, including the Tutorial. Ignore saved Table preferences and prevent switching to Table by shortcut, direct link or automatic fallback. If Skyward cannot start, show a retry option. Keep both views available in development.
 - [ ] Persist online rooms in SQLite on a writable Railway volume. Test reconnecting after a restart or deployment with traveler assignments, hidden cards, dice and pending decisions intact.
 
 ## Playtest dice and card interactions

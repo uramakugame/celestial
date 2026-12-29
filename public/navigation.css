@@ -171,7 +171,7 @@
   box-shadow:inset 0 0 0 2px #06132777,inset 0 0 0 3px #c7ede50a;
   border:1px solid color-mix(in srgb,var(--ink) 52%,transparent);border-radius:8px;
 }
-#turnTools button[data-option^=guide-],#turnTools button[data-option=borrow]{--ink:#ffe2a0}
+#turnTools button[data-option^=guide-],#turnTools button[data-option^=offer-],#turnTools button[data-option=borrow]{--ink:#ffe2a0}
 #turnTools button.turnOption svg {width:clamp(22px,1.85vw,34px);height:auto;display:block;flex:none;color:var(--ink)}
 #turnTools button.turnOption svg:not(.orb) {width:1.25em}
 #turnTools .turnOption span {min-width:0;text-wrap:balance}
@@ -360,6 +360,52 @@
   .is-world #table.hasRoute .stage .dice {grid-area:1/1}
   .is-world #table.hasRoute .stage #turnTools {grid-area:1/2}
   .is-world #table.hasRoute .stage .turnReadout {grid-column:1/-1}
+}
+
+/* Keep the two dice aligned with their normal captions, even as actions
+   appear or disappear. The center button has its own hit target. */
+.is-world #table .turnDock {
+  --main-action:clamp(162px,15vw,244px);
+  display:grid;place-items:center;order:-1;
+}
+.is-world #table .stage .turnDock .dice {
+  grid-area:1/1;--mdSpacer:calc(var(--main-action) + 20px);
+}
+.is-world #table .stage .turnDock .controls {
+  grid-area:1/1;position:relative;width:var(--main-action);align-self:center;
+}
+.is-world #table .stage.paired .turnDock .controls:not(.extra) button:only-child {
+  width:100%;min-width:0;padding-inline:5px;white-space:nowrap;
+}
+.is-world #table[data-state=offer] .stage .turnDock .controls button:only-child {
+  color:#f9e7bc;background:linear-gradient(#1b3048f2,#0d1d33f2);
+  border-color:#debf8173;box-shadow:inset 0 0 0 3px #06132771,inset 0 0 0 4px #ffdf9226;
+}
+@media(max-width:900px),(max-height:650px) {
+  .is-world #table .turnDock {--main-action:144px}
+  .is-world #table .stage .turnDock .dice {--mdWidth:62px}
+}
+@media(max-width:540px),(max-height:550px) {
+  .is-world #table .turnDock {--main-action:min(132px,39vw)}
+  .is-world #table .stage .turnDock .dice {--mdWidth:48px}
+  .is-world #table .stage.paired .turnDock .controls:not(.extra) button:only-child {font-size:16px;min-height:36px;padding:6px 3px;gap:5px}
+}
+@media(max-height:550px) and (min-width:540px) {
+  .is-world #table .stage.paired .turnReadout {height:30px}
+}
+@media(max-height:550px) and (min-width:720px) {
+  .is-world #table .stage.paired:has(#turnTools:not([hidden])) {
+    display:grid;grid-template-columns:auto minmax(0,1fr);justify-items:center;column-gap:7px;
+  }
+  .is-world #table .stage.paired .turnDock {--main-action:100px;grid-area:1/1}
+  .is-world #table .stage.paired .turnDock .dice {--mdSpacer:115px;--mdWidth:38px}
+  .is-world #table .stage.paired .turnDock .controls:not(.extra) button:only-child {font-size:15px;padding-inline:2px}
+  .is-world #table .stage.paired #turnTools {grid-area:1/2}
+  .is-world #table .stage.paired .turnReadout {grid-column:1/-1}
+}
+@media (max-height:550px) and (min-width:720px) and (max-width:800px) {
+  .is-world #table .stage.paired #turnTools button.turnOption {padding-inline:2px}
+  .is-world #table .stage.paired #turnTools .turnOption small {font-size:8.5px}
 }
 
 /* Leave the whole strip for names when there is no layout switch. */

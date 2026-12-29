@@ -230,8 +230,8 @@
     const p=pick(shown,x,y);
     if(!p || editing())return p;
     const label=p.rect;
-    // A numbered, unseen landing has one action across its ring and name.
-    if(p.found && !architectPick && !lesson && label && Math.abs(x-label.px)<=label.w/2 && Math.abs(y-label.py)<=label.h/2)
+    // The caption always inspects the Path, even before its first visit.
+    if(!architectPick && !lesson && label && Math.abs(x-label.px)<=label.w/2 && Math.abs(y-label.py)<=label.h/2)
       return {...p,pathLabel:true};
     if(!p.watcher)return p;
     const b=p.watchRect,l=p.lamp;
@@ -252,7 +252,7 @@
     window.Skyward?.previewLanding?.(landing,false,part==='label');
     for(const p of scene.nodes){
       p.hover=p.can && n===p.n && part==='island';
-      p.labelHover=p.found && n===p.n && part==='label';
+      p.labelHover=n===p.n && part==='label';
       p.guideHover=n===p.n && part==='guide';
     }
     for(const b of document.querySelectorAll('.landingRow button')){
@@ -469,7 +469,7 @@
     root=document.createElement('section');root.id='vista';
     root.setAttribute('aria-label','Floating journey board');
     root.innerHTML='<div class="worldSky"></div><div class="space" tabindex="0" role="group" '+
-      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Scroll or use plus and minus to zoom. Zero resets. Select a known Path name to preview. Select a highlighted island or numbered landing to move.">'+
+      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Scroll or use plus and minus to zoom. Zero resets. Select any Path name to preview. Select a highlighted island to move.">'+
       '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div>'+
       '<div class="lens"><button id="entirePath" aria-pressed="false">View all</button>'+
       '<button id="zoomOut3D" aria-label="Zoom out" title="Zoom out">−</button>'+

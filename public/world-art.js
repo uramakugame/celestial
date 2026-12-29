@@ -945,7 +945,7 @@
     const {x,y,q}=p.pt,r=v.pixel,stone=p.bounds;
     const right=v.width-(v.party?0:(v.safeRight||0))-5*r;
     if(x<0 || x>right+8*r || y<0 || y>v.height)return;
-    const endpoint=threshold(p), active=p.can, hot=p.labelHover || (!p.found && p.hover), tone=accent(p.n);
+    const endpoint=threshold(p), active=p.can, hot=p.labelHover, tone=accent(p.n);
     const main=p.primary && !p.cue && !v.wide && !v.editing && !v.finale;
     // Keep the hit area stable when a pointer moves onto a label.
     const closeToTools=active && !p.found && v.tray?.some(box=>

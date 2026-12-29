@@ -18,9 +18,12 @@
     if (!group) return;
     const dice = s.dice || [0,0];
     group.classList.toggle('unrolled', !s.dice);
+    // Compare the faces, not the totals. Oppression still requires a reroll.
+    const pair = !!s.dice && s.phase !== 'oppression' && dice[0] === dice[1];
     for (const die of group.querySelectorAll('.die')) {
-      if (die.classList.contains('mdReady')) continue;
       const index = die.classList.contains('dark') ? 1 : 0;
+      die.classList.toggle('mdFloat', pair);
+      if (die.classList.contains('mdReady')) continue;
       const n = dice[index];
       const [x,y] = turns[n] || turns[0];
       const [fromX,fromY] = turns[previous[index]] || turns[0];
@@ -41,7 +44,7 @@
     group.classList.remove('unrolled');
     for (const die of group.querySelectorAll('.mdReady')) {
       die.querySelector('.mdJewel')?.remove();
-      die.classList.remove('mdReady');
+      die.classList.remove('mdReady', 'mdFloat');
     }
   }
   window.MoonDice = {sync, close};
