@@ -26,6 +26,23 @@ async function table(t, options) {
 const auth = ({code, token}) => ({code, token});
 const reveal = { revision: 1, action: { name: 'reveal', args: [0] } };
 
+test('A host rename reaches the guest without broadcasting the host token', { timeout: 10000 }, async t => {
+  const connect = await table(t);
+  const host = await connect(), guest = await connect('polling');
+  const a = await host.send('create', { name: 'Ana' });
+  const b = await guest.send('join', { code: a.code, name: 'Bea' });
+  assert.equal(b.roomName, 'Ana’s Room');
+  assert.equal((await guest.send('rename', { ...auth(a), roomName: 'Other' })).status, 403);
+  const update = once(guest.socket, 'state');
+  const receipt = await host.send('rename', { roomName: 'Aurora' });
+  const [view] = await update;
+  assert.deepEqual(receipt, { version: view.version });
+  assert.equal(view.roomName, 'Aurora');
+  assert.equal(view.listed, false);
+  assert.equal(view.you, b.you);
+  assert.ok(!JSON.stringify(view).includes(a.token));
+});
+
 test('Each guest controls their own readiness and the host must wait for everyone',
     { timeout: 10000 }, async t => {
   const connect = await table(t);
@@ -227,3 +244,52 @@ test('Log updates preserve duplicates and the 200-entry limit, with a full fallb
   const changed = view(2, [before[0], ...before.slice(2), [1, 'Elsewhere']]);
   assert.deepEqual(roomUpdate(view(1, before), changed), changed);
 });
+
+for (const voluntary of [false,true]) {
+  test('Final roll reaches both guests when host '+(voluntary?'leaves the room':'closes their connection'),
+      {timeout:10000}, async t=>{
+    let clock=0;
+    const {createMatch}=require('../match');
+    const connect=await table(t,{now:()=>clock,createMatch(names){
+      const game=createMatch(names,null,'9/9').checkpoint().game;
+      game.p[0].x=9;
+      game.slot={};
+      for(let i=1;i<=9;i++){game.seen[i]=true;game.slot[i]=i-1}
+      Object.assign(game,{rolled:true,phase:'after',test:true,dice:[6,1],log:[[1,'Final roll']]});
+      return createMatch(names,game);
+    }});
+    const host=await connect(),guests=[await connect(),await connect('polling')];
+    const {code}=await host.send('create',{name:'June'});
+    await host.send('journey',{journey:'9/9'});
+    await guests[0].send('join',{code,name:'Ari'});
+    await guests[1].send('join',{code,name:'Fern'});
+    for(const guest of guests)await guest.send('ready',{ready:true});
+    await host.send('start');
+    const {revision}=await host.send('state');
+    const captures=guests.map(({socket})=>new Promise(resolve=>{
+      socket.on('state',frame=>{if(frame.match?.game.phase==='end')resolve(frame)});
+    }));
+    const result=await host.send('act',{revision,action:{name:'resolveTest',args:[]}});
+    assert.ok(result.version);
+    if(voluntary)await host.send('leave');
+    host.socket.disconnect();
+    const frames=await Promise.all(captures);
+    for(const frame of frames){
+      assert.equal(frame.match.game.end,'Enlightenment');
+      assert.equal(frame.endingWait,21475);
+    }
+    clock=2000;
+    for(const guest of guests){
+      const snapshot=await guest.send('state');
+      assert.equal(snapshot.match.game.phase,'end');
+      assert.equal(snapshot.endingWait,19475);
+    }
+    if(voluntary)assert.equal((await guests[0].send('reset')).status,409);
+    else {
+      clock=61000;
+      const snapshot=await guests[0].send('state');
+      assert.equal(snapshot.endingWait,0);
+      assert.equal(snapshot.players[0].canRemove,true);
+    }
+  });
+}

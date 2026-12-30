@@ -8,19 +8,20 @@ const rules = new Script(
     readFileSync(join(__dirname, 'public', name), 'utf8')).join('\n') + `
   ({
     start(names, journey) { fresh(names, journey); },
+    restore(game) { upgradeWatchRules(game); s = game; },
     get state() { return s; },
     set state(game) { s = game; },
-    commands, castFor, guardianOwner, offers, transfers, shepherdDonors,
-    cancelMove, offer, give, beaconTargets, beacon, log, who, gname
+    commands, castFor, guardianOwner, offers, transfers, shepherdDonors, isPendingFall,
+    cancelMove, offer, give, log, who, gname
   })`,
   { filename: 'celestial-rules.js' },
 );
 
 const signatures = {
-  reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', beacon: 'n', change: 'dn', swap: 'nn',
+  reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', change: 'dn', swap: 'nn',
   give: 'nnb', requestGuide: ['n', 'nn'], leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', moveOffer: 'nnn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
-  endDiscovery: '', resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'],
+  endDiscovery: '', resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'], withdraw: '',
 };
 function validAction(action) {
   if (!action || typeof action.name !== 'string' || !Array.isArray(action.args) ||
@@ -38,17 +39,23 @@ function publicGame(state) {
   for (const x of Object.keys(game.slot)) {
     if (+x < 0 && !game.known[x]) game.slot[x] = -1; // a watcher, identity unknown
   }
-  // The table sees the two Observatory candidates only after both are chosen.
+  // The table sees the two Stargazer’s Point candidates only after both are chosen.
   game.spread = game.spread.map((k, i) =>
     game.revealed.includes(k) || (game.preview?.length === 2 && game.preview.includes(i)) ? k : -1);
   return game;
 }
-function createMatch(names, saved = null, journey = '5/5') {
+function createMatch(names, saved = null, journey = '5/5', pending = null) {
   const engine = rules.runInNewContext();
-  if (saved) engine.state = structuredClone(saved);
+  if (saved) engine.restore(structuredClone(saved));
   else engine.start(names, journey);
-  let prompt = null;
-  let castIndex = null;
+  // Before Keep watch, The Watchfire could invite someone off the Precipice.
+  // Restore the caller's decision without moving the invited traveler.
+  let prompt = pending?.prompt && pending.prompt.kind !== 'beacon' ? { ...pending.prompt } : null;
+  // Old rooms could pause mid-Fall for a Shepherd reply. Return the roll to
+  // the active traveler without spending the Guide. Ordinary gifts still stand.
+  if ((prompt?.kind === 'request' || prompt?.shepherd) && engine.isPendingFall()) prompt = null;
+  if (prompt?.kind === 'martyr' && engine.state.phase !== 'offer') prompt = null;
+  let castIndex = pending?.castIndex ?? null;
   function decision() {
     if (prompt) return prompt.to;
     if (engine.state.phase === 'catch') return engine.guardianOwner();
@@ -63,9 +70,6 @@ function createMatch(names, saved = null, journey = '5/5') {
           throw Error('Choose a Guide you carry.');
         engine.commands.requestGuide(to, choice);
       } else engine.log(engine.who(to) + ' declined the Shepherd’s request.');
-    } else if (kind === 'beacon') {
-      if (yes) engine.beacon(to);
-      else engine.log(engine.who(to) + ' declined the call to Beacon Hill.');
     } else if (kind === 'martyr') {
       if (yes) engine.offer(to, guide);
       else engine.cancelMove(true);
@@ -93,10 +97,22 @@ function createMatch(names, saved = null, journey = '5/5') {
     }
     castIndex = null;
   }
+  // An unanswered request never transfers or spends a Guide. In particular,
+  // backing out of a provisional Martyr destination is not a refusal by its owner.
+  function withdraw() {
+    if (!prompt || engine.state.phase === 'end') throw Error('No pending offer.');
+    if (prompt.kind === 'martyr') engine.cancelMove();
+    prompt = null;
+    castIndex = null;
+  }
   function act(owned, action) {
     if (!validAction(action)) throw Error('Unknown action.');
     const { name, args } = action;
     const s = engine.state;
+    if (name === 'withdraw') {
+      if (!owned.includes(s.a)) throw Error('Only the sender can withdraw.');
+      return withdraw();
+    }
     if (s.phase === 'end' || !owned.includes(decision())) throw Error('Another traveler must act.');
     if (prompt) {
       if (name !== 'respond') throw Error('Answer the offer first.');
@@ -128,11 +144,6 @@ function createMatch(names, saved = null, journey = '5/5') {
         throw Error('Only the owner may decline the Martyr.');
     }
     if (!owned.includes(to)) {
-      if (name === 'beacon' && engine.beaconTargets().includes(to)) {
-        prompt = {kind: 'beacon', to};
-        castIndex = null;
-        return;
-      }
       const gift = name === 'give' && engine.transfers(shepherd).some(([i, g]) => i === to && g === guide);
       const martyr = name === 'offer' && s.phase === 'offer' &&
         engine.offers().some(([i, g]) => i === to && g === guide);
@@ -148,10 +159,15 @@ function createMatch(names, saved = null, journey = '5/5') {
     castIndex = engine.castFor(name, args);
   }
   return {
-    act,
+    act, withdraw,
+    // Server-only. The public view omits the exact deck order and hidden watchers.
+    checkpoint: () => structuredClone({ game: engine.state, prompt, castIndex }),
     view: () => ({ game: publicGame(engine.state), decision: decision(),
       prompt: prompt && {...prompt}, castIndex }),
     ended: () => engine.state.phase === 'end',
   };
 }
-module.exports = { createMatch };
+function restoreMatch(checkpoint) {
+  return createMatch(null, checkpoint.game, checkpoint.game.journey, checkpoint);
+}
+module.exports = { createMatch, restoreMatch };

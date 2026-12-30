@@ -321,7 +321,7 @@
             shard(.774*f,-1.27,.15,.06,gold,-.026,.12);
           }
           break;
-        case 0: // Beacon Hill
+        case 0: // The Watchfire
           drum(1,-1.26,.01,.247,.172,.71,slab,8);
           drum(1,-1.26,.69,.2,.26,.11,gold,8,.35);
           drum(1,-1.26,.8,.159,.158,.317,pearl,8,.85);
@@ -330,12 +330,12 @@
           for(const f of [-1,1])box(1+f*.117,-1.139,.8,.033,.041,.32,deep);
           shard(-1.18,-1.28,.366,.127);
           break;
-        case 1: // Echo Cave
+        case 1: // Echoing Depths
           arch(.51,-1.295,.37,.432,slab);
           for(let i=0;i<4;i++)shard(-1.22+.18*i,-1.28,.193+.36*random(),.117,glow,.06);
           for(let i=-1;i<2;i++)diamond(.51+.19*i,-1.29,.454-.09*Math.abs(i),.055,.145,pearl,.76);
           break;
-        case 2: // Sunrise Pass
+        case 2: // Dawn’s Passage
           roundel(.42,-1.33,.534,.38,'sun');
           for (const f of [-1,1]){
             shard(.4+f*.662,-1.271,.74,.19,stone,f*.09);
@@ -356,14 +356,14 @@
             for(let k=0;k<3;k++)drum(x,-1.255,h*(.18+.21*k),.247-k*.043,0,h*.431,[root,leaf,bud][k],6);
           }
           break;
-        case 5: // The Rampart
+        case 5: // The Old Fortress
           box(.345,-1.26,.01,1.92,.24,.449,stone,0,edge);
           box(.345,-1.26,.459,1.946,.267,.077,slab);
           for(let k=0;k<6;k++)box(-.475+k*.324,-1.26,.536,.17,.244,.156,slab);
           column(.94,-1.18,.862,.267,true);
           column(-1.2,-1.29,.427);
           break;
-        case 6: // The Ledge
+        case 6: // Sparrow’s Rest
           for(let i=0;i<6;i++){
             const x=-1.17+.45*i, h=.2+.06*i+.28*random();
             drum(x,-1.26,0,.22,.173,h,stone,5,0,edge);
@@ -374,25 +374,25 @@
           tree(.91,-1.26,1.32,true);
           column(-1.145,-1.21,.37,.145,true);
           break;
-        case 8: // Temple of Return
+        case 8: // The Waystone
           arch(.562,-1.21,.364,.594,edge);
           for(const f of [-1,1])column(.562+f*.544,-1.22,.75,.173);
           diamond(.562,-1.213,.505,.115,.248,pearl,.73);
           break;
-        case 9: // The Observatory
+        case 9: // Stargazer’s Point
           drum(.833,-1.27,.01,.263,.16,.36,stone);
           drum(.833,-1.27,.37,.198,.24,.052,gold,8,.31);
           roundel(.833,-1.27,.893,.478,'armillary');
           column(-1.11,-1.29,.53);
           break;
-        case 10: // Glass Ridge
+        case 10: // Cloud’s Edge
           for(let i=0;i<9;i++) {
             const x=-1.209+.3*i;
             const color=i%2?rgb(0x72d4ee):rgb(0xb3f0f4);
             shard(x,-1.23+random()*.089,.18+random()*.78,.124,color,.137);
           }
           break;
-        case 11: // The Fault Line
+        case 11: // Narrow Crossing
           for(let j=0;j<3;j++){
             const x=-1.02+j*1.01;
             const h=.35+random()*.52;
@@ -401,11 +401,11 @@
             box(x+.065,-1.24,h+.074,.306,.27,.226,deep,.09,gold,.81);
           }
           break;
-        case 12: // The Hidden Valley
+        case 12: // Veiled Valley
           tree(.847,-1.206,1.067,false,true);
           for(let k=0;k<3;k++)shard(-1.19+.199*k,-1.216,.193+random()*.211,.109,bud,.037);
           break;
-        case 13: // Shrine of Vows
+        case 13: // The Oathstone
           for(const x of [.11,1.11]){
             box(x,-1.25,0,.113,.127,1.112,rgb(0xa54a37));
             box(x,-1.25,.01,.178,.184,.189,deep);
@@ -415,12 +415,12 @@
           box(.61,-1.25,1.019,1.61,.234,.116,deep,.09,gold,1.068);
           for(let i=0;i<3;i++)diamond(.34+.27*i,-1.25,.643,.042,.1,pearl,.38);
           break;
-        case 14: // Sunless Court
+        case 14: // Twilight Terrace
           column(-.71,-1.26,.88,.165);
           column(1.209,-1.26,.88,.165);
           roundel(.254,-1.26,.743,.515,'eclipse');
           break;
-        case 15: // Temple of Silence
+        case 15: // Abandoned Monastery
           for (const x of [-.208,.27,.742,1.22])column(x,-1.266,.87,.174);
           box(.506,-1.266,.927,1.79,.302,.107,edge,.1);
           box(.506,-1.266,1.034,1.87,.346,.255,stone,.03,gold,.057);

@@ -2,7 +2,9 @@
 (() => {
   'use strict';
   const box=document.getElementById('haven');
-  const [frame,base]=box.querySelectorAll('canvas');
+  const frame=box.querySelector('canvas');
+  // Keep the cached rock out of the DOM. Only the complete scene can be displayed.
+  const base=document.createElement('canvas');
   const g=frame.getContext('2d');
   const draw=window.CelestialSoftware(base);
   const S=window.CelestialScene;
@@ -11,8 +13,7 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let seats=[], timer, view;
 
-  // Present a single frame so the island cannot drop out separately on resize.
-  // Only the hidden canvas needs the software mesh and illumination pass.
+  // Composite the particles, island and travelers in that order on every frame.
   function animate(){
     if (document.hidden) return;
     const seconds=reduced.matches?1:performance.now()/1000;
@@ -25,6 +26,7 @@
     window.CelestialAir.flecks(g,view,node,seconds,true);
     g.restore();
     g.drawImage(base,0,0);
+    g.globalCompositeOperation='source-over';
     for (const {x,y,q,i} of seats) {
       g.fillStyle='#06102bae';
       g.beginPath();

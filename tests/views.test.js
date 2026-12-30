@@ -113,7 +113,13 @@ function boot(local=storage(),reduceMotion=false,fetch,{production=false,search=
   document.innerHTML=html.slice(html.indexOf('<body'),html.indexOf('<script'));
   const $=id=>document.querySelector('#'+id);
   document.getElementById=$;document.createElement=t=>new Element(t);document.body=document.querySelector('body');document.documentElement=document;
-  const resizeEvents=[],keyCapture=[];
+  const visibleEvents=[],resizeEvents=[],keyCapture=[];
+  const register=document.addEventListener.bind(document);
+  document.addEventListener=(name,fn,opts)=>{
+    if(name!=='visibilitychange')return register(name,fn,opts);
+    visibleEvents.push(fn);
+    document.handlers.visibilitychange=()=>visibleEvents.forEach(listener=>listener());
+  };
   let queue=[],now=1000;
   const context={structuredClone,document,console,fetch,TextEncoder,AbortSignal,performance:{now:()=>now},ResizeObserver:class{constructor(callback){this.callback=callback}observe(el){if(el.id==='haven')el.onResize=this.callback}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
     localStorage:local,sessionStorage:session,location:{search,protocol:'https:',href:'https://example.test/'},URL,
@@ -154,9 +160,40 @@ function choose(client,which) {
   assert.equal(pick['aria-pressed'],'true');
   assert.equal(client.run('CelestialWorld.isSkyward()'),which==='skyward');
 }
+function titleSurfaces(box){
+  assert.equal(box.querySelectorAll('canvas').length,1);
+  const frame=box.querySelector('canvas');
+  let base;
+  frame.getContext('2d').drawImage=source=>{base=source};
+  box.onResize();
+  assert.ok(base.painted);
+  assert.equal(base.isConnected,false,'The rock cache cannot cover the visible frame');
+  return {frame,base};
+}
+test('Both phone orientations paint all four travelers over Origin in one frame',()=>{
+  const {$,context}=boot(storage(),false,undefined,{production:true});
+  const box=$('haven'),{frame,base}=titleSurfaces(box);
+  const pen=frame.getContext('2d');
+  context.devicePixelRatio=3;
+  for(const [w,h] of [[378,294],[380,156],[378,310]]){
+    box.clientWidth=w;box.clientHeight=h;
+    const layers=[];
+    pen.drawImage=source=>{
+      assert.equal(source,base);
+      layers.push('Origin');
+    };
+    pen.translate=(x,y)=>{
+      assert.equal(pen.globalCompositeOperation,'source-over');
+      assert.ok(x>0 && x<frame.width && y>0 && y<frame.height);
+      layers.push('traveler');
+    };
+    box.onResize();
+    assert.deepEqual(layers,['Origin','traveler','traveler','traveler','traveler']);
+  }
+});
 test('The title draws the Origin glow behind the platform in both phone orientations',()=>{
   const {$,run}=boot(storage(),true,undefined,{production:true});
-  const haven=$('haven'),[frame,base]=haven.querySelectorAll('canvas'),pen=base.getContext('2d');
+  const haven=$('haven'),{frame,base}=titleSurfaces(haven),pen=base.getContext('2d');
   for(const [w,h] of [[359,338],[380,156]]){
     haven.clientWidth=w;haven.clientHeight=h;
     const lights=[],points=[];
@@ -175,7 +212,7 @@ test('The title draws the Origin glow behind the platform in both phone orientat
 test('Title particles orbit behind a cached Origin mesh and respect reduced motion',()=>{
   for(const reduced of [false,true]){
     const {context,$,flush}=boot(storage(),reduced,undefined,{production:true});
-    const box=$('haven'),[frame,base]=box.querySelectorAll('canvas');
+    const box=$('haven'),{frame,base}=titleSurfaces(box);
     let tick=null,paints=0,frames=0;
     const points=[];
     context.devicePixelRatio=2;
@@ -308,13 +345,14 @@ test('Online room selection fills the code, preserves the name and waits for Joi
   assert.deepEqual($('createRoom').parentNode.children.map(el=>el.id),['createRoom','browseRooms']);
   const host=await rooms.request('create',{name:'Luz'});
   await $('browseRooms').onclick();
-  assert.match($('roomListStatus').textContent,/No rooms/);
+  assert.match($('roomListStatus').textContent,/No public rooms/);
   assert.equal($('roomList').children.length,0);
   fail=true;
   await $('refreshRooms').onclick();
   assert.match($('roomListStatus').textContent,/try again/);
   assert.equal($('refreshRooms').disabled,false);
   fail=false;
+  await rooms.request('rename',{code:host.code,token:host.token,roomName:'Stars & Moon'});
   await rooms.request('listing',{code:host.code,token:host.token,listed:true});
   for(const [w,h,name] of [[390,844,''],[844,390,'Ari']]){
     resize(w,h);
@@ -323,6 +361,7 @@ test('Online room selection fills the code, preserves the name and waits for Joi
     if(!$('modal').open)await $('browseRooms').onclick();
     else await $('refreshRooms').onclick();
     assert.equal($('roomList').children.length,1);
+    assert.equal($('roomList').firstChild.querySelector('strong').textContent,'Stars & Moon');
     $('roomList').firstChild.click();
     assert.equal($('modal').open,false);
     assert.equal($('roomCode').value,host.code);
@@ -340,32 +379,71 @@ test('Online room selection fills the code, preserves the name and waits for Joi
   assert.equal(production.run('session'),null);
   assert.ok(!production.$('localPlay')&&!production.$('changeView'));
 });
-test('Only the host may change listing from the room setup screen',async t=>{
+test('Only the host may edit the room name or make a room public. Readiness updates preserve a draft',async t=>{
   const rooms=createRooms();
   t.after(rooms.shutdown);
   const host=await rooms.request('create',{name:'Luz'});
   const guest=await rooms.request('join',{name:'Ari',code:host.code});
   for(const {code,token} of [host,guest]){
-    const {$,context,run}=boot(storage(),true,undefined,{production:true});
+    const {$,context,run,document}=boot(storage(),true,undefined,{production:true});
     context.received=await rooms.request('state',{code,token});
     context.socket={connected:true,timeout(){return this},
       emitWithAck(event,path,data){return rooms.request(path,{code,token,...data},undefined,true)}};
     run('session={ready:true,outbox:[],socket};receiveRoom(received,true)');
+    assert.equal($('roomCount').textContent,'2 / 4 players');
     if(token===guest.token){
-      assert.equal($('listRoom'),null);
+      assert.equal($('roomVisibility'),null);
+      assert.equal($('editRoomName'),null);
+      assert.equal($('roomPrivacy').textContent,'Public room');
+      assert.equal($('roomHeading').textContent,'The Last Star');
       continue;
     }
     const sub=rooms.subscribe({code,token},next=>{
       context.received=next;
       run('receiveRoom(received)');
     },assert.fail);
+    assert.equal($('roomHeading').textContent,'Luz’s Room');
     assert.equal(run('online.listed'),false);
-    for(const checked of [true,false,true]){
-      const target=$('listRoom');
-      target.checked=checked;
-      await target.onchange({target});
-      assert.equal(run('online.listed'),checked);
-      assert.equal((await rooms.request('browse',{})).rooms.length,Number(checked));
+    const [privateBtn,publicBtn]=$('roomVisibility').querySelectorAll('button');
+    assert.equal(privateBtn['aria-pressed'],'true');
+    $('editRoomName').click();
+    const field=$('roomName');
+    assert.equal(publicBtn.disabled,true);
+    assert.equal(field.value,'Luz’s Room');
+    field.value='Try this';
+    $('cancelRoomName').click();
+    assert.equal(publicBtn.disabled,false);
+    assert.equal($('roomNameForm').hidden,true);
+    $('editRoomName').click();
+    assert.equal(field.value,'Luz’s Room');
+    const submit=()=>$('roomNameForm').onsubmit({preventDefault(){}});
+    for(const invalid of ['  ','x'.repeat(41),'<b>Title</b>']){
+      field.value=invalid;
+      await submit();
+      assert.ok($('roomNameError').textContent);
+      assert.equal($('roomHeading').textContent,'Luz’s Room');
+    }
+    field.value='  The  Last Star ';
+    await rooms.request('ready',{code,token:guest.token,ready:true});
+    assert.equal(document.activeElement,field);
+    assert.equal($('roomName')===field,true);
+    assert.equal(field.value,'  The  Last Star ');
+    assert.equal(publicBtn.disabled,true);
+    await publicBtn.onclick();
+    assert.deepEqual((await rooms.request('browse',{})).rooms,[]);
+    await submit();
+    assert.equal(publicBtn.disabled,false);
+    assert.equal($('roomHeading').textContent,'The Last Star');
+    assert.equal($('roomNameForm').hidden,true);
+    assert.equal($('startRoom').disabled,false);
+    for(const listed of [true,false,true]){
+      await (listed?publicBtn:privateBtn).onclick();
+      assert.equal(publicBtn['aria-pressed'],String(listed));
+      assert.equal(privateBtn['aria-pressed'],String(!listed));
+      assert.equal(run('online.listed'),listed);
+      const entries=(await rooms.request('browse',{})).rooms;
+      assert.equal(entries.length,Number(listed));
+      if(listed)assert.equal(entries[0].roomName,'The Last Star');
     }
     sub.detach();
   }
@@ -435,6 +513,110 @@ test('A delayed Mark ready only confirms the setup the guest saw',async t=>{
   await $('readyRoom').onclick();
   assert.deepEqual(sent,[version,changed.version]);
   assert.ok((await rooms.request('start',{code,token:host.token})).match);
+});
+test('The three journey lines follow the local selection and the room for hosts and guests',async t=>{
+  const room=createRooms();
+  t.after(room.shutdown);
+  const host=await room.request('create',{name:'Luz'});
+  const guest=await room.request('join',{name:'Ada',code:host.code});
+  const local=boot(storage(),true),a=boot(),b=boot();
+  local.run('playLocal();setup()');
+  for(const [journey,line] of [
+    ['5/5','A journey begins with a single step.'],
+    ['5/9','The summit lies farther.'],
+    ['9/9','Not all who wander are lost.'],
+  ]){
+    const select=local.$('localJourney');
+    select.value=journey;
+    select.onchange({target:select});
+    assert.equal(local.$('localJourneyLine').textContent,line);
+    await room.request('journey',{code:host.code,token:host.token,journey});
+    for(const [client,player] of [[a,host],[b,guest]]){
+      client.context.received=await room.request('state',{code:player.code,token:player.token});
+      client.run('session??={outbox:[]};receiveRoom(received,true)');
+      assert.ok(client.$('roomJourneyLine'));
+      assert.ok(client.run('journeyField("roomJourney", online.journey, online.you===online.host)').includes(line));
+    }
+  }
+});
+
+function visitInvitation(rooms,tab,code,dropAck=false) {
+  const c=boot(storage(),true,undefined,{production:true});
+  const url='https://example.test/'+(code?'?room='+code:'');
+  c.context.location=new URL(url);
+  c.context.history={replaceState(state,unused,next){c.context.location=new URL(next)}};
+  c.context.sessionStorage=tab;
+  c.context.crypto=require('node:crypto').webcrypto;
+  const handlers={};
+  c.context.io=()=>({
+    connected:true,on:(name,cb)=>{handlers[name]=cb},disconnect(){},timeout(){return this},
+    async emitWithAck(event,path,data){
+      try{
+        const reply=await rooms.request(path,data);
+        if(dropAck && path==='join') throw Error('Connection lost');
+        return reply;
+      }catch(e){
+        if(e.status)return {status:e.status,error:e.message};
+        throw e;
+      }
+    },
+  });
+  c.$('roomCode').maxLength=4;
+  c.run('bootTable()');
+  c.connect=()=>handlers.connect();
+  return c;
+}
+test('An invalid link or a rejected invite in another tab preserves an existing journey and its only credential',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Nova'});
+  const other=await rooms.request('create',{name:'Luz'});
+  for(const player of [host,other])await rooms.request('start',{code:player.code,token:player.token});
+  const tab=storage(),saved=JSON.stringify({code:host.code,token:host.token});
+  tab.setItem('celestial-tab',saved);
+  for(const code of ['XYZ',other.code]){
+    const c=visitInvitation(rooms,tab,code);
+    assert.equal(c.$('entry').hidden,true);
+    assert.equal(tab.getItem('celestial-tab'),saved);
+    const link=c.$('inviteChoice').querySelector('a');
+    if(code==='XYZ')assert.equal(link,null);
+    else{
+      assert.equal(link.target,'_blank');
+      assert.match(link.rel,/noopener/);
+      assert.equal(link.href,'https://example.test/?room='+other.code);
+      const otherTab=visitInvitation(rooms,storage(),other.code);
+      otherTab.$('displayName').value='Nova';
+      await otherTab.$('joinRoom').onclick();
+      assert.match(otherTab.$('entryError').textContent,/already started/);
+    }
+    c.$('resumeSeat').click();
+    await c.connect();
+    assert.equal(c.run('online.code'),host.code);
+    assert.ok(c.run('online.match'));
+    assert.equal(c.context.location.search,'');
+    assert.equal(tab.getItem('celestial-tab'),saved);
+  }
+});
+test('A tab retries an interrupted join after reload without claiming a second seat',async t=>{
+  const rooms=createRooms();
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Nova'});
+  const tab=storage(),first=visitInvitation(rooms,tab,host.code,true);
+  first.$('displayName').value='Ari';
+  await first.$('joinRoom').onclick();
+  assert.match(first.$('entryError').textContent,/try again/);
+  assert.ok(tab.getItem('celestial-tab-join'));
+  assert.equal(tab.getItem('celestial-tab'),null);
+  const before=await rooms.request('state',{code:host.code,token:host.token});
+  assert.equal(before.players.length,2);
+  const second=visitInvitation(rooms,tab);
+  assert.equal(second.$('displayName').value,'Ari');
+  assert.equal(second.$('roomCode').value,host.code);
+  await second.$('joinRoom').onclick();
+  assert.equal(second.run('online.you'),before.players[1].id);
+  assert.equal(second.run('online.players.length'),2);
+  assert.equal(tab.getItem('celestial-tab-join'),null);
+  assert.ok(JSON.parse(tab.getItem('celestial-tab')).token);
 });
 test('Room code and invite link copy separately and both paste into the four-character field',async t=>{
   const rooms=createRooms();
@@ -562,8 +744,132 @@ test('Both views distinguish the required steps from the distance across empty p
       client.run('preset('+id+')');
       const prompt=client.run('stage(null,pathChoices())');
       assert.match(prompt,id===1?/Fall · 1 step/:/Hard Fall · 2 steps/);
-      assert.match(prompt,/5 platforms to the Precipice/);
+      assert.match(prompt,id===1?/One extra step to Dark II\./:/One extra step to Dark III\./);
     }
+  }
+});
+test('Both views show flavor before effects while hidden Paths reveal no name or flavor',()=>{
+  const client=boot(storage(),true),{run}=client;
+  run('playLocal();const realPop=pop;let reading;pop=(title,html)=>{reading=html;realPop(title,html)}');
+  for(const view of ['skyward','table']){
+    run('setup()');choose(client,view);
+    run('closeDialog();preset(42)');
+    const inspectAt=x=>run('inspect('+x+');closeDialog();reading');
+    assert.match(inspectAt(0),/You take a deep breath. It’s time./);
+    assert.match(inspectAt(-5),/The abyss beckons…/);
+    assert.match(inspectAt(5),/After an arduous climb, you find silence…/);
+    for(let i=0;i<16;i++){
+      const x=i<8?-2:2;
+      const [name,effect,,line]=run('paths['+i+']');
+      assert.ok(line);
+      run('s.map['+x+']='+i+';s.seen['+x+']=false');
+      const hidden=inspectAt(x);
+      assert.ok(!hidden.includes(name) && !hidden.includes(line) && !hidden.includes(effect));
+      run('s.seen['+x+']=true');
+      const shown=inspectAt(x);
+      assert.ok(shown.includes(name) && shown.includes(line) && shown.indexOf(line)<shown.indexOf(effect),name);
+    }
+    run('reference();showCards(1,false)');
+    assert.equal(run("$('catalog').querySelectorAll('td .pathFlavor').length"),8);
+    assert.equal(run("paths[Path.MercysWell][3]"),'You lean over the edge. The water rises to meet you.');
+    run('showCards(2,false)');
+    assert.equal(run("$('catalog').querySelectorAll('td .pathFlavor').length"),8);
+    assert.equal(run("paths[Path.SunlessCourt][3]"),'You wait for morning. It never comes.');
+    run('closeDialog()');
+  }
+});
+test('The Willow shows when a Lost traveler is sheltered and a guided third step stops Undertow',()=>{
+  const client=boot(storage(),true),{run}=client;
+  run('playLocal()');
+  for(const which of ['skyward','table']){
+    run('setup()');choose(client,which);
+    run('closeDialog();preset(15)');
+    assert.match(run('travelerStatus(s.a)'),/Lost · Sheltered/);
+    assert.match(run('pathStatus(here())'),/Dark gains no bonus/);
+    run('begin();pickUp();roll([4,5])');
+    assert.match(run('travelerStatus(s.a)'),/Guided · \+1 Light/);
+    assert.match(run('pathStatus(here())'),/adds 1 to Light/);
+    run('preset(15);resetSpread(Sky.Eclipse)');
+    assert.match(run('travelerStatus(s.a)'),/Lost · \+1 Dark/);
+    run('preset(54)');
+    const prompt=run('stage(null,pathChoices())');
+    assert.match(prompt,/Hard Fall · 2 steps · Undertow \+1 required/);
+    assert.match(prompt,/Dark III/);
+    assert.doesNotMatch(prompt,/One extra step/);
+  }
+});
+test('The Fool updates the watch light, Path reading and offered actions after a hand changes',()=>{
+  const client=boot(storage(),true),{run,document,$,flush}=client;
+  run('playLocal();CelestialWorld.setView(true);preset(23)');flush();
+  const tools=()=>document.querySelectorAll('#quickActions button').map(b=>b.dataset.option);
+  const chooseGuide=key=>{
+    document.querySelector('#quickActions [data-option="'+key+'"]').click();
+    if($('modal').open)$('modal').querySelector('.choice').click();
+    flush();
+  };
+  const lights=()=>Array.from(run('CelestialScene.snapshot([]).pawns.map(p=>p.canWatch)'));
+  run('const originalPop=pop;let pathReading;pop=(title,html)=>{pathReading=html;originalPop(title,html)}');
+  const reading=()=>{
+    run('inspect(here())');
+    const note=run('pathReading');
+    run('closeDialog()');
+    return note;
+  };
+  assert.deepEqual(tools(),['leave']);
+  assert.match(reading(),/No one here can keep watch/);
+  chooseGuide('leave');
+  assert.deepEqual(tools(),['take','keepWatch']);
+  assert.ok(run('result()==="Light"') && lights()[0]);
+  assert.doesNotMatch(reading(),/No one here can keep watch/);
+  chooseGuide('take');
+  assert.ok(run('hardFall()') && !lights()[0]);
+  assert.deepEqual(tools(),['leave']);
+  run('preset(53)');flush();
+  assert.match(reading(),/The Fool prevents everyone here from reading the sky/);
+  assert.deepEqual(lights().slice(0,2),[false,false]);
+  chooseGuide('swap');
+  assert.deepEqual(lights().slice(0,2),[false,true]);
+  assert.doesNotMatch(reading(),/The Fool prevents everyone here from reading the sky/);
+  assert.ok(!tools().includes('keepWatch'));
+});
+test('Both views keep local giving and die changes during a Fall and restore transfers on a new result',()=>{
+  const client=boot(storage(),true),{run,document}=client;
+  run('playLocal()');
+  for(const which of ['skyward','table']){
+    run('setup()');choose(client,which);
+    run('closeDialog();preset(44)');
+    const extra=()=>document.querySelectorAll('.stage .extra button').map(b=>b.className);
+    for(const dice of [[1,5],[1,6]]){
+      run('keep(['+dice+']);render()');
+      assert.deepEqual(extra(),['give']);
+      assert.ok(run('canUse(Guide.Weaver) && diceActions().length===4'));
+      assert.match(run('guideReason(Guide.Architect,s.a)'),/Resolve the Fall/);
+      run('keep([5,2]);render()');
+      assert.deepEqual(extra(),['borrow','give','take','swap']);
+    }
+  }
+});
+test('Both views show both escape routes and only offer Keep watch on a Light win at the Watchfire',()=>{
+  const client=boot(storage(),true),{run,document}=client;
+  run('playLocal()');
+  for(const which of ['skyward','table']){
+    run('setup()');choose(client,which);run('closeDialog()');
+    run('preset(32)');
+    assert.equal(run('landingPreview(pathChoices().find(r=>r.stay)).label'),'Keep watch');
+    assert.ok(document.querySelector('.stage button.keepWatch'));
+    run('keep([2,5]);render()');
+    assert.equal(document.querySelector('.stage button.keepWatch'),null);
+    assert.ok(!run('pathChoices().some(r=>r.stay)'));
+    run('preset(52)');
+    assert.ok(run('observing() && result()==="Light" && pathChoices().some(r=>r.x===3)'));
+    assert.equal(document.querySelector('.stage button.keepWatch'),null);
+    assert.ok(!run('pathChoices().some(r=>r.stay)'));
+    run('preset(51)');
+    assert.equal(run('pathChoices().map(r=>landingPreview(r).label).join()'),'Step to Dark IV,Follow the Watchfire');
+    assert.doesNotMatch(run('stage(null,pathChoices())'),/Confirm Light/);
+    run('s.p[0].x=0;render()');
+    assert.match(run('stage(null,pathChoices())'),/Confirm Light/);
+    assert.equal(run('pathChoices().length'),0);
   }
 });
 test('A guest can choose Skyward, a host can stay on Table, and switching keeps a pending offer intact',async t=>{
@@ -634,6 +940,83 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   await update(a,host);await update(b,guest);
   assert.equal(a.run('JSON.stringify(s)'),b.run('JSON.stringify(s)'));
   assert.equal(b.run('s.p[1].h.length'),2);
+});
+
+test('An online sender can withdraw from Skyward while the recipient retains both choices', async t=>{
+  const rooms=createRooms({createMatch(names){
+    const game=createMatch(names).view().game;
+    game.phase='before';
+    game.p.forEach((p,i)=>{p.h=[i]});
+    game.slot={'-1':4,'-2':5,'-3':6,'-4':7,'-5':8};
+    return createMatch(names,game);
+  }});
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Ada'});
+  const guest=await rooms.request('join',{name:'Kai',code:host.code});
+  await rooms.request('ready',{...guest,ready:true});
+  const start=await rooms.request('start',host);
+  const pending=await rooms.request('act',{...host,revision:start.revision,action:{name:'give',args:[1,0,false]}});
+  const {context,run,document,press}=boot(storage(),false,undefined,{production:true});
+  context.received=pending;
+  context.sent=[];
+  run('session={ready:true,offering:null,outbox:[]};requestRoom=(path,data)=>{sent.push({path,data});return new Promise(()=>{})};receiveRoom(received,true)');
+  assert.ok(run('CelestialWorld.isSkyward()'));
+  const action=document.querySelector('.stage button.withdraw');
+  assert.ok(action);
+  assert.ok(press('Tab',{target:document.querySelector('.stage h2')}));
+  assert.equal(document.activeElement,action);
+  action.click();
+  assert.deepEqual(structuredClone(context.sent),[{path:'act',data:{revision:pending.revision,action:{name:'withdraw',args:[]}}}]);
+  const view=boot(storage(),false,undefined,{production:true});
+  view.context.received=await rooms.request('state',guest);
+  view.run('session={outbox:[]};receiveRoom(received,true)');
+  assert.equal(view.document.querySelector('.stage button.withdraw'),null);
+  assert.match(view.run('stage(null,pathChoices())'),/Accept Guide.*Decline/s);
+});
+
+test('An idle warning leaves the decision playable, extends from a dialog and requires confirmation before reassigning',async t=>{
+  let time=0;
+  const rooms=createRooms({now:()=>time});
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Ada'});
+  const guest=await rooms.request('join',{name:'Kai',code:host.code});
+  await rooms.request('ready',{...guest,ready:true});
+  await rooms.request('start',host);
+  const owner=boot(storage(),false,undefined,{production:true});
+  const observer=boot(storage(),false,undefined,{production:true});
+  async function update(c,player){
+    c.context.received=await rooms.request('state',player);
+    c.run('session??={outbox:[],ready:true};receiveRoom(received,true)');
+  }
+  for (const [c,player] of [[owner,host],[observer,guest]]) {
+    c.context.send=(cmd,data)=>rooms.request(cmd,{...player,...data});
+    c.run('requestRoom=send');
+    await update(c,player);
+  }
+  const hostSocket=rooms.subscribe(host,()=>{},()=>{});
+  const guestSocket=rooms.subscribe(guest,()=>{},()=>{});
+  const advance=ms=>{for(let i=0;i<ms;i+=12000){time+=12000;hostSocket.heartbeat();guestSocket.heartbeat()}};
+  advance(120000);
+  await update(owner,host);await update(observer,guest);
+  assert.ok(owner.document.querySelector('.picking button:enabled'));
+  assert.equal(observer.document.querySelector('.decisionNotice button'),null);
+  owner.run('roomDetails()');
+  const extend=owner.$('modal').querySelector('.decisionNotice button');
+  assert.equal(extend.textContent,'I’m here');
+  await extend.onclick();
+  await update(owner,host);
+  assert.equal(owner.document.querySelector('.decisionNotice'),null);
+  assert.ok(owner.$('modal').open);
+  advance(180000);
+  await update(observer,guest);
+  const reassign=observer.document.querySelector('.decisionNotice button');
+  assert.equal(reassign.textContent,'Reassign');
+  reassign.click();
+  assert.equal((await rooms.request('state',guest)).players.length,2);
+  await observer.$('confirmRecovery').onclick();
+  await update(observer,guest);
+  assert.equal(observer.document.querySelector('.decisionNotice'),null);
+  assert.ok(observer.run('mayPlay() && s.phase==="spread"'));
 });
 
 const travelerDesign={
@@ -1211,6 +1594,48 @@ test('WASD follows the Journey grid, F selects once and returning restores the f
   }
 });
 
+test('Gameplay prompts wait for forward Tab before selecting a legal option in either view',()=>{
+  for(const skyward of [true,false]){
+    const {run,document,press,$,flush}=boot(storage(),true);
+    run('playLocal();CelestialWorld.setView('+skyward+');fresh(defaults(4));render();focusDecision()');flush();
+    const tab=(extra={})=>press('Tab',{target:document.activeElement,...extra});
+    const check=(selector)=>{
+      const first=document.querySelector(selector);
+      assert.ok(first,selector);
+      assert.notEqual(document.activeElement,first);
+      assert.ok(!tab({shiftKey:true}));
+      assert.ok(!tab({target:new Element('input')}));
+      const state=run('JSON.stringify(s)');
+      assert.ok(tab(),selector);
+      assert.equal(document.activeElement,first);
+      assert.ok(!tab(),'subsequent Tab belongs to the browser');
+      assert.equal(run('JSON.stringify(s)'),state);
+    };
+    check('.picking .back:enabled');
+    run('s.rolled=true;s.revealed=[s.spread[0]];s.sky=s.revealed[0];render();focusDecision()');
+    check('.picking .back:enabled');
+    assert.equal(document.activeElement,document.querySelector('.spread').children[1]);
+    run('s.preview=[3,6];render();focusDecision()');
+    check('.picking .preview:enabled');
+    run('preset(42);focusDecision()');
+    check('.stage .controls .primary');
+    run('preset(43);focusDecision()');
+    check(skyward?'.landingRow button':'.tile.reachable');
+    run('preset(3);play("move",1);focusDecision()');
+    check(skyward?'#quickActions button':'.stage .controls button');
+    run('preset(1);play("move",routes()[0].x);focusDecision()');
+    check(skyward?'#quickActions button':'.stage .controls button');
+    run('setTravelPending(true)');
+    assert.ok(!tab({target:document.body}));
+    run('setTravelPending(false);preset(44);dieMenu(0)');
+    assert.equal(document.activeElement,$('modalHeading'));
+    $('modal').querySelector('button.choice').disabled=true;
+    check('#modal button.choice:enabled');
+    run('closeDialog();setup()');
+    assert.ok(!tab({target:$('modalHeading')}),'Setup keeps its form navigation');
+  }
+});
+
 test('Space rolls once with HUD focus and cannot trigger other decisions or interrupt a panel',()=>{
   const client=boot(),{run,$,document,press,flush}=client;
   run('playLocal();setup()');choose(client,'skyward');
@@ -1353,9 +1778,9 @@ test('A Skyward trip dismisses reactions and drops incoming gestures through the
   run('CelestialReactions.receive(1,"cheer")');
   assert.ok(run('CelestialReactions.pose(1)'));
   press('r');assert.ok(!$('reactionMenu').hidden);
-  run('play("move",-5)');
+  run('play("move",routes()[0].x)');
   reactionGate(client,true);
-  const deadline=run('CelestialScene.hopMotion([0,0,0],0,-5,0,s.landingFall).end');
+  const deadline=run('CelestialScene.hopMotion([0,0,0],0,here(),0,s.landingFall).end');
   flush(deadline-1);reactionGate(client,true);
   flush(700);flush(16);reactionGate(client,false);
 });
@@ -1366,7 +1791,7 @@ test('Skyward suppresses reactions for both star flights, Shepherd and Architect
     const reveal='play("reveal",s.spread.findIndex(k=>!s.revealed.includes(k)))';
     for(const [preset,action,duration] of [
       [null,reveal,3120],[6,reveal,2200],
-      [46,'play("requestGuide",1,Guide.Weaver)',run('CelestialProfile.data.giftTime')+900],
+      [46,'play("stay");play("requestGuide",1,Guide.Weaver)',run('CelestialProfile.data.giftTime')+900],
       [5,'play("swap",-2,-1)',1050]
     ]){
       if(preset!=null){run('preset('+preset+')');flush(3000);flush(16)}
@@ -1379,18 +1804,19 @@ test('Skyward suppresses reactions for both star flights, Shepherd and Architect
   }
 });
 
-test('Skyward holds Guide choices through five hops and recovery without queuing early actions',()=>{
+test('Skyward holds Guide choices through two and three hops and recovery without queuing early actions',()=>{
   const {run,flush,document,$}=boot();
   run('playLocal();CelestialWorld.setView(true)');
   const stage=document.querySelector('.stage');
   for(const preset of [1,47]){
     run('preset('+preset+')');flush();
-    run('play("move",-5)');
+    run('play("move",routes()[0].x)');
     const landing=run('JSON.stringify(s)');
+    assert.equal(run('here()'),preset===1?-2:-3);
     assert.equal(run('s.phase'),'discover');
     assert.equal(stage.style.visibility,'hidden');
     assert.ok($('companions').inert);
-    const deadline=run('CelestialScene.hopMotion([0,0,0],0,-5,0,s.landingFall).end');
+    const deadline=run('CelestialScene.hopMotion([0,0,0],0,here(),0,s.landingFall).end');
     flush(480);
     assert.equal(stage.querySelectorAll('.turnDock .die.mdReady').length,2);
     document.querySelector('#quickActions [data-option="take"]').click();
@@ -1433,29 +1859,50 @@ test('Skyward keeps offers available before travel and cancels its wait on Undo 
   flush(run('CelestialProfile.data.giftTime')-trip.pause-1);
   reactionGate(client,true);
   flush(1);flush(16);reactionGate(client,false);
-  run('preset(1);play("move",-5)');
+  run('preset(1);play("move",routes()[0].x)');
   assert.ok(run('travelPending()'));
   run('CelestialWorld.setView(false)');
   assert.equal(run('travelPending()'),false);
   assert.equal(document.querySelector('.stage').style.visibility,'');
 });
-test('Beacon arrivals delay only this decision and reduced motion permits immediate input',()=>{
+test('Keep watch spends movement at the Watchfire without costing the Shepherd a gift',()=>{
+  for(const sendFirst of [false,true]){
+    const {run,flush,document}=boot(storage(),true);
+    run('playLocal();CelestialWorld.setView(true);preset(32)');flush();
+    const send=()=>run('play("give",1,Guide.Seer,true)');
+    const watch=()=>document.querySelector('#quickActions [data-option="keepWatch"]');
+    if(sendFirst)send();
+    watch().click();flush();
+    assert.ok(run('s.phase==="done" && s.keptWatch && here()===-1 && !routes().length'));
+    assert.equal(watch(),null);
+    if(!sendFirst)send();
+    assert.ok(run('s.p[1].h.includes(Guide.Seer) && hand().includes(Guide.Shepherd)'));
+    run('play("nextTurn");roll([5,2]);render()');flush();
+    assert.ok(run('s.test && here()===-5'));
+    assert.equal(run('pathChoices().map(r=>r.x).join()'),'-4,-1');
+    run('preset(52)');flush();
+    assert.equal(watch(),null);
+    assert.ok(run('s.phase==="after" && !s.keptWatch && here()===2 && observing()'));
+  }
+});
+test('A successful Abyss Roll offers an ordinary step or the lit hill and waits for landing',()=>{
   for(const reduced of [false,true]){
-    const {run,flush}=boot(storage(),reduced);
-    run('playLocal();CelestialWorld.setView(true);preset(45)');flush();
-    run('play("beacon",2)');
-    assert.ok(run('s.beaconUsed && s.p[2].x===here()'));
+    const {run,flush,document}=boot(storage(),reduced);
+    run('playLocal();CelestialWorld.setView(true);preset(51)');flush();
+    const landing=x=>document.querySelector('.landingRow [data-landing="'+x+'"]');
+    assert.ok(landing(-4) && landing(-1));
+    landing(-1).click();
+    assert.ok(run('!s.test && here()===-1 && s.phase==="done"'));
     assert.equal(run('travelPending()'),!reduced);
     if(!reduced){
-      flush(300);run('play("move",0)');
-      assert.equal(run('here()'),-1);
-      flush(350);
+      flush(300);run('play("nextTurn")');
+      assert.equal(run('s.a'),1);
+      flush(4000);
     }
-    run('play("move",0)');
-    assert.equal(run('here()'),0);
-    assert.equal(run('travelPending()'),!reduced);
-    flush(650);
     assert.equal(run('travelPending()'),false);
+    run('preset(51)');flush();
+    landing(-4).click();
+    assert.ok(run('here()===-4 && hand().length===2'));
   }
 });
 test('Table waits for the actual token flight, ignores stale completion and skips reduced motion',()=>{
@@ -1471,12 +1918,12 @@ test('Table waits for the actual token flight, ignores stale completion and skip
   try{
     run('preset(1);CelestialReactions.receive(1,"cheer")');
     client.press('r');
-    run('play("move",-5)');
+    run('play("move",routes()[0].x)');
     const first=trip;
     assert.ok(run('travelPending()'));
     reactionGate(client,true);
     run('undo()');reactionGate(client,false);
-    run('play("move",-5)');
+    run('play("move",routes()[0].x)');
     assert.notEqual(first,trip);
     first.onfinish();
     reactionGate(client,true);
@@ -1488,7 +1935,7 @@ test('Table waits for the actual token flight, ignores stale completion and skip
     document.querySelector('.stage .controls button').click();
     assert.ok(run('s.phase==="done"'));
     context.matchMedia=()=>({matches:true});
-    run('preset(1);play("move",-5)');
+    run('preset(1);play("move",routes()[0].x)');
     assert.ok(run('s.phase==="discover" && !travelPending()'));
     reactionGate(client,false);
   }finally{
@@ -1500,21 +1947,21 @@ test('Skyward keeps the roll on first discovery and can pass, undo, or swap from
   const {run,document,$}=boot(undefined,true);
   const action=key=>document.querySelector('#quickActions [data-option="'+key+'"]');
   const roll=()=>document.querySelectorAll('.turnDock .die.mdReady').length;
-  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",-5)');
+  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",routes()[0].x)');
   const landing=run('JSON.stringify(s)');
   assert.equal(roll(),2);
   assert.ok(action('take') && action('swap'));
   document.querySelector('.turnDock .primary').click();
-  assert.ok(run('s.a===1 && s.phase==="before" && s.slot[-5]===Guide.Alchemist && !s.dice'));
+  assert.ok(run('s.a===1 && s.phase==="before" && s.slot[-2]===Guide.Alchemist && !s.dice'));
   assert.equal(roll(),2);
   run('undo()');
   assert.equal(run('JSON.stringify(s)'),landing);
   action('swap').click();
   assert.ok($('modal').open);
   $('modal').querySelector('.choice').click();
-  assert.ok(run('s.phase==="done" && hand().includes(Guide.Alchemist) && s.slot[-5]===Guide.Shepherd'));
+  assert.ok(run('s.phase==="done" && hand().includes(Guide.Alchemist) && s.slot[-2]===Guide.Shepherd'));
   assert.equal(roll(),2);
-  run('preset(1);hand().push(s.p[2].h.pop());render();play("move",-5)');
+  run('preset(1);hand().push(s.p[2].h.pop());render();play("move",routes()[0].x)');
   assert.ok(!action('take') && action('swap'));
   action('swap').click();
   assert.equal($('modal').querySelectorAll('.choice').length,2);
@@ -1549,7 +1996,7 @@ test('The Skyward log is unavailable even after the ending and remains available
 
 test('Skyward uses short primary labels both on discovery and after taking a Guide',()=>{
   const {run}=boot(undefined,true);
-  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",-5)');
+  run('playLocal();CelestialWorld.setView(true);preset(1);play("move",routes()[0].x)');
   const stage=()=>run('stage(null,pathChoices())');
   assert.match(stage(),/>End turn<\/button>/);
   run('play("discover",s.a)');
@@ -1583,7 +2030,7 @@ test('Skyward floats only matching faces, keeping winners and Balance still',()=
   check('nextTurn()','');
   check('preset(3);move(1)','');
   check('cancelMove();keep([3,2])','');
-  check('preset(1);keep([4,5]);play("move",-5)','');
+  check('preset(1);keep([4,5]);play("move",routes()[0].x)','');
   check('play("discover",s.a)','');
   // Receiving the second Guide changes the total, but the fall already happened.
   assert.equal(run('result()'),'Balance');
@@ -1622,4 +2069,136 @@ test('Export copies only the selected traveler and preserves accessories on impo
   other.$('outfitPreviewText').click();
   other.$('outfitSave').click();
   assert.deepEqual(savedDesigns(otherStorage),[design]);
+});
+
+// Start at a resolved threshold roll, but commit it through normal room actions.
+// Keep separate clocks for two browsers and the server.
+for (const [journey,won,shot] of [['5/5',true,3600],['5/9',true,3000],['9/9',true,18975],['9/9',false,2500]]) {
+  test(journey+' '+(won?'return':'Abyss')+' survives a host leaving during playback',async t=>{
+    const f=await endingFixture(t,journey,won), {send,host,guest,advance,watch,finish}=f;
+    const a=boot(storage(),false,undefined,{production:true});
+    const b=boot(storage(),false,undefined,{production:true});
+    await send(host,'appearance',{seat:0,look:3});
+    await watch(a,host);await watch(b,guest);
+    if(won)b.run('reference()');else b.$('hud-view').click();
+    const end=await finish();
+    assert.equal(end.endingWait,shot+2500);
+    await watch(a,host);await watch(b,guest);
+    assert(!b.$('modal').open);
+    assert(!b.document.body.classList.contains('cleanSky'));
+    assert.equal(a.$('skipEnding'),null);
+    assert(a.run('CelestialWorld.watchingEnding()'));
+    assert(b.run('firstDecisionOption($("table").querySelector(".stage"),true)===null'));
+    await assert.rejects(send(host,'reset'),/ending is still playing/);
+    advance(500);b.flush(500);
+    await send(host,'leave');
+    await watch(b,guest);
+    assert(b.run('CelestialWorld.watchingEnding()'));
+    assert.equal(b.run('online.host'),host.you,'Do not replace the scene mid-shot');
+    await assert.rejects(send(guest,'reset'),/ending is still playing/);
+    advance(shot+2000);
+    b.flush(shot+2000);
+    assert.equal(b.run('CelestialWorld.watchingEnding()'),false);
+    assert.equal(b.run('online.host'),guest.you);
+    assert.equal(b.run('s.end'),won?'Enlightenment':'the Abyss');
+    assert.equal(b.run('CelestialWorld.styleFor(0)'),3,'The cast remains the same through the ending');
+    assert.equal((await send(guest,'reset')).match,null);
+  });
+}
+async function endingFixture(t,journey,won=true) {
+  let now=0;
+  const rooms=createRooms({now:()=>now,createMatch(names){
+    const g=createMatch(names,null,journey).checkpoint().game;
+    const light=Number(journey[2]), dark=Number(journey[0]);
+    Object.assign(g,{rolled:true,phase:'after',test:true,dice:won?[6,1]:[1,6],slot:{},log:[[1,'The last roll']]});
+    g.p.forEach(p=>p.h=[]);
+    for(let i=1;i<=9;i++){
+      const n=i<=light?i:light-i;
+      g.slot[n]=i-1;g.seen[n]=true;
+    }
+    g.p[0].x=won?light:-dark;
+    return createMatch(names,g);
+  }});
+  t.after(rooms.shutdown);
+  const send=({code,token},command,details={})=>rooms.request(command,{code,token,...details});
+  const host=await rooms.request('create',{name:'June'});
+  const guest=await rooms.request('join',{code:host.code,name:'Fern'});
+  await send(host,'journey',{journey});
+  await send(guest,'ready',{ready:true});
+  const start=await send(host,'start');
+  const finish=()=>send(host,'act',{revision:start.revision,action:{name:'resolveTest',args:[]}});
+  async function watch(c,p){
+    c.context.received=await send(p,'state');
+    c.run('session??={outbox:[],ready:true};if(online)acceptUpdate(session,received);else receiveRoom(received,true)');
+    c.flush(0);
+  }
+  return {host,guest,send,watch,finish,advance:ms=>now+=ms};
+}
+test('A suspended phone completes its own return after the host resets, without blocking anyone',async t=>{
+  const {host,guest,send,watch,finish,advance}=await endingFixture(t,'9/9');
+  const c=boot(storage(),false,undefined,{production:true});
+  await watch(c,guest);await finish();await watch(c,guest);
+  c.flush(1000);
+  c.document.hidden=true;c.document.handlers.visibilitychange();
+  advance(30000);c.flush(30000);
+  await send(host,'reset');await watch(c,guest);
+  assert(c.run('CelestialWorld.watchingEnding()'));
+  assert.equal(c.run('s.phase'),'end');
+  c.document.hidden=false;c.document.handlers.visibilitychange();
+  c.flush(5000);
+  assert(c.run('CelestialWorld.watchingEnding()'));
+  c.flush(16000);
+  assert.equal(c.run('online.match'),null);
+  assert.equal(c.$('lobby').hidden,false);
+});
+test('A closed host tab does not stop another traveler finishing the scene',async t=>{
+  const {host,guest,send,watch,finish,advance}=await endingFixture(t,'9/9');
+  const c=boot(storage(),false,undefined,{production:true});
+  await watch(c,guest);await finish();await watch(c,guest);
+  advance(32000);c.flush(24000);await watch(c,guest);
+  assert.equal(c.run('CelestialWorld.watchingEnding()'),false);
+  assert(c.document.querySelector('.stage').classList.contains('settled'));
+  assert.equal(c.run('online.players[0].online'),false);
+  advance(31000);await watch(c,guest);
+  assert.match(c.document.querySelector('.stage .sub').textContent,/Open Room to take over/);
+  await send(guest,'remove',{id:host.you});await watch(c,guest);
+  assert.equal(c.run('online.host'),guest.you);
+  assert(!c.run('CelestialWorld.watchingEnding()'));
+});
+test('A phone compares both Stargazer’s Point effects before a separate intentional reveal',()=>{
+  const c=boot();
+  c.resize(390,766);
+  c.run(`playLocal();CelestialWorld.setView(true);
+    fresh(['Sol','Jade','Ash','Mae']);s.rolled=true;s.phase='spread';s.preview=[];
+    s.spread=arr(12,i=>i);s.map[1]=Path.Observatory;s.p[1].x=1;s.seen[1]=true;
+    s.p[0].h=[Guide.Seer];s.p[1].h=[Guide.Architect];render();drawSky(0);`);
+  c.flush();
+  assert(!c.$('compareStars'));
+  c.run('drawSky(1)');c.flush();
+  assert.equal(c.$('compareStars').querySelectorAll('article').length,2);
+  assert.equal(c.run('s.revealed.length'),0);
+  c.run('closeDialog();drawSky(0)');
+  assert.equal(c.run('s.revealed.length'),0,'Tapping the star again reopens comparison');
+  c.$('compareStars').querySelector('[data-star="1"]').click();
+  assert.equal(c.run('s.revealed[0]'),1);
+  assert.equal(c.run('s.revealed.length'),1);
+});
+test('A touch recenter returns from a distant island and preserves the chosen zoom',()=>{
+  const c=boot();
+  c.run('playLocal();CelestialWorld.setView(true);preset(45)');c.flush();
+  const zoom=c.run('CelestialWorld.camera().zoom');
+  c.run('CelestialWorld.lookAt(-1)');c.flush();
+  assert(c.document.body.classList.contains('freeCamera'));
+  c.$('hud-center').click();c.flush();
+  assert(!c.document.body.classList.contains('freeCamera'));
+  assert.equal(c.run('CelestialWorld.camera().zoom'),zoom);
+});
+test('The accessible dice include bonuses and totals only while they apply',()=>{
+  const c=boot();
+  c.run('playLocal();fresh(["Sol","Jade","Ash","Mae"]);s.dice=[3,2];s.phase="after";me().h=[Guide.Seer,Guide.Weaver]');
+  assert.match(c.run('cube(0)'),/Light die, showing 3, plus 1, total 4/);
+  c.run('me().h=[]');
+  assert.match(c.run('cube(1)'),/Dark die, showing 2, plus 1, total 3/);
+  c.run('s.dice=[2,2]');
+  assert.doesNotMatch(c.run('cube(1)'),/plus 1/);
 });

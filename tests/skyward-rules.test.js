@@ -361,7 +361,7 @@ function suite() {
     eq(after.landingFall,'Hard Fall');
     eq(after.p[0].x,-2);
   });
-  test('Observatory hides first candidate, shows pair and then only chosen card',()=>{
+  test('Stargazer’s Point hides first candidate, shows pair and then only chosen card',()=>{
     fixture();
     position(1,1,Path.Observatory);
     roll([4,4]);
@@ -441,22 +441,37 @@ function suite() {
       eq(view().seen[1],yes?true:undefined);
     }
   });
-  test('Beacon can recall a nonactive traveler from Precipice without discovery',()=>{
+  test('Keep watch leaves a companion at the Precipice to win their own escape',()=>{
     fixture();
     position(0,-2,Path.BeaconHill);
     position(1,-5);
-    position(2,-1);
-    same(beaconTargets(),[1]);
+    roll([5,2]);
+    eq(stayReason(),'Keep watch');
     const {act,room,view}=match();
-    act(0,'beacon',1);
-    eq(room.view().prompt.kind,'beacon');
+    act(0,'stay');
+    eq(room.view().prompt,null);
     eq(view().p[1].x,-5);
-    act(1,'respond',true);
-    eq(view().p[1].x,-2);
-    eq(view().beaconUsed,true);
-    eq(view().phase,'before');
-    eq(view().test,false);
-    eq(view().a,0);
+    eq(view().p[0].x,-2);
+    eq(view().phase,'done');
+    eq(view().keptWatch,true);
+    act(0,'nextTurn');
+    eq(view().a,1);
+    eq(view().test,true);
+    eq(view().keptWatch,false);
+    assert.throws(()=>act(0,'beacon',1));
+    assert.throws(()=>act(1,'move',-2));
+    commands.stay();
+    rotate();
+    roll([5,2]);
+    const second=match();
+    second.act(1,'move',-2);
+    eq(second.view().test,false);
+    eq(second.view().phase,'discover');
+    eq(second.view().p[1].x,-2);
+    eq(second.view().p[0].x,-2);
+    commands.move(-2);
+    phase('discover');
+    snapshot();
   });
   test('The Shepherd signals direction only after a distant transfer is accepted',()=>{
     for(const send of [true,false]) {
@@ -464,6 +479,11 @@ function suite() {
       position(0,-2,Path.Rampart);
       position(1,2,Path.GlassRidge);
       roll(send ? [5,2] : [2,6]);
+      if (!send) {
+        eq(canUse(Shepherd),false);
+        commands.stay(); // Resolve the Old Fortress before requesting help.
+        phase('done');
+      }
       const {act,view}=match();
       const offer=()=>send ? act(0,'give',1,Seer,true) : act(0,'requestGuide',1);
       const before=structuredClone(view());
@@ -487,6 +507,11 @@ function suite() {
     position(1,-3);
     roll([3,4]);
     eq(result(),'Dark');
+    same(shepherdDonors(),[]);
+    const locked=snapshot();
+    commands.requestGuide(1,Seer);
+    same(s,locked);
+    roll([3,3]);
     same(shepherdDonors(),[1,3]);
     const before=snapshot();
     commands.requestGuide(1,Guardian);
@@ -495,7 +520,7 @@ function suite() {
     same(hand(),[Shepherd,Seer]);
     same(s.p[1].h,[Weaver]);
     same(journeyCues(before,s),['shepherdReceive']);
-    eq(result(),'Balance');
+    eq(result(),'Celestial');
     eq(canUse(Shepherd),false);
     same(shepherdDonors(),[]);
     const received=snapshot();
@@ -619,24 +644,88 @@ function suite() {
     same(rollDecision(),{outcome:'Light',rule:skyname(Sky.Harmony)});
     snapshot();
   });
-  test('All 48 Skyward practice positions keep unique cards and can be reloaded',()=>{
+  test('All Skyward practice positions keep unique cards and can be reloaded',()=>{
     const previous=practiceAction;
     try {
       practiceAction=fn=>fn();
       for (let n=2;n<=4;n++) {
-        fresh(people.slice(0,n));
-        for (let i=0;i<48;i++) {
+        for (let i=0;i<=55;i++) {
+          fresh(people.slice(0,n));
           preset(i);
           check();
-          eq(new Set(Object.values(s.map)).size,8);
-          eq(decodeSave(JSON.stringify(s)).p.length,n);
+          eq(new Set(Object.values(s.map)).size,darkLimit()+lightLimit()-2);
+          eq(decodeSave(JSON.stringify(s)).p.length,i===48?4:n);
           if (i===40) assert(shepherdDonors().length);
           if (i===41) eq(result(),'Dark');
           if (i===1 || i===47) {
             eq(here(),0);eq(hardFall(),i===47);
-            same(routes().map(r=>r.x),[-5]);
-            commands.move(-5);eq(here(),-5);
+            const landing=i===47?-3:-2;
+            same(routes().map(r=>r.x),[landing]);
+            commands.move(landing);eq(here(),landing);
+            eq(s.slot[landing],Alchemist);
+            phase('discover');
             eq(s.landingFall,i===47?'Hard Fall':'Fall');
+          }
+          if (i===52) {
+            eq(at(here()),Path.Observatory);
+            eq(result(),'Light');assert(observing());
+            eq(stayReason(),'');
+            commands.stay();
+            phase('after');
+            assert(!s.keptWatch);
+            commands.move(3);
+            phase('offer');assert(observing());
+            commands.offer(0,Seer);
+            eq(here(),3);assert(!observing());
+          }
+          if (i===32 || i===45) {
+            const where=here();
+            eq(at(where),Path.BeaconHill);
+            eq(stayReason(),'Keep watch');
+            commands.stay();
+            phase('done');
+            eq(here(),where);
+            eq(s.keptWatch,true);
+            snapshot();
+          }
+          if (i===23) {
+            assert(hardFall() && canLeave() && !canWatch(s.a));
+            commands.leaveGuide(Fool);
+            eq(result(),'Light');eq(stayReason(),'Keep watch');
+            commands.pickUp();
+            assert(hardFall() && !canWatch(s.a));
+            snapshot();
+          }
+          if (i===54) {
+            assert(hardFall() && active(Sky.Undertow));
+            assert(slot(-1) && !slot(-2) && slot(-3));
+            same(routes().map(r=>[r.steps,r.x,r.catchAt]),[[3,-3,null]]);
+            commands.move(-3);
+            phase('discover');
+            eq(here(),-3);
+            snapshot();
+          }
+          if (i===55) {
+            assert(active(Sky.Reversal) && path()===Path.WeepingWillow);
+            same(scores(),[6,6]);
+            eq(result(),'Balance');
+            assert(!hardFall() && !skyOpportunity());
+            snapshot();
+          }
+          if (i===53) {
+            assert(!canWatch(0) && !canWatch(1) && !canKeepWatch());
+            commands.replaceWatcher(Seer);
+            assert(!canWatch(0) && canWatch(1) && !canKeepWatch());
+            snapshot();
+          }
+          if (i===51) {
+            eq(s.test,true);
+            eq(result(),'Light');
+            same(routes().map(r=>[r.travel,r.x]),[['The Watchfire',-1]]);
+            commands.move(-1);
+            eq(here(),-1);
+            eq(s.test,false);
+            snapshot();
           }
           if (i===10 || i===43) {
             const range=routes().filter(r=>!r.block);
@@ -717,7 +806,7 @@ function suite() {
     same(s.spread,order);
     snapshot();
   });
-  test('Providence and Echo Cave reroll their respective dice once',()=>{
+  test('Providence and Echoing Depths reroll their respective dice once',()=>{
     fixture(undefined,[Sky.Providence]);
     position(0,-1,Path.EchoCave);
     roll([1,5]);
@@ -742,7 +831,7 @@ function suite() {
     eq(usedGuide(Seer),true);
     eq(s.slot[seerX],Seer);
   });
-  test('Hallowed Grove and Sunless Court filter sky by alignment',()=>{
+  test('Hallowed Grove and Twilight Terrace filter sky by alignment',()=>{
     fixture(undefined,[Sky.Undertow,Sky.Radiance]);
     position(0,-1,Path.HallowedGrove);
     eq(active(Sky.Undertow),false);
@@ -766,18 +855,18 @@ function suite() {
     eq(s.stats.falls,0);
     snapshot();
   });
-  test('Weeping Willow and Fault Line change the same unequal faces differently',()=>{
-    fixture([[Alchemist,Weaver],[],[Seer],[Guardian]]);
+  test('A Lost traveler wins by one at the Willow and loses by Balance at Narrow Crossing',()=>{
+    fixture([[],[Alchemist,Weaver],[Seer],[Guardian]]);
     position(0,-1,Path.WeepingWillow);
-    roll([2,3]);
-    same(scores(),[4,3]);
+    roll([3,2]);
+    same(scores(),[3,2]);
     eq(result(),'Light');
     position(0,1,Path.FaultLine);
-    roll([2,3]);
+    roll([3,2]);
     same(scores(),[3,3]);
     eq(result(),'Dark');
   });
-  test('Temple of Return is a shortcut only after being revealed and watched',()=>{
+  test('The Waystone is a shortcut only after being revealed and watched',()=>{
     fixture();
     position(1,3,Path.TempleOfReturn);
     roll([5,2]);
@@ -790,7 +879,7 @@ function suite() {
     eq(s.seen[2],undefined);
     snapshot();
   });
-  test('Glass Ridge and Undertow add one step each to a Hard Fall',()=>{
+  test('Cloud’s Edge and Undertow add one step each to a Hard Fall',()=>{
     fixture(undefined,[Sky.Undertow]);
     position(0,1,Path.GlassRidge);
     roll([2,6]);
@@ -801,7 +890,7 @@ function suite() {
     eq(s.seen[-1],undefined);
     eq(s.seen[-2],undefined);
   });
-  test('Sunrise Pass, Radiance, Light 6 and Wanderer stack toward Light',()=>{
+  test('Dawn’s Passage, Radiance, Light 6 and Wanderer stack toward Light',()=>{
     fixture([[Wanderer],[Seer],[Guardian],[Shepherd]],[Sky.Radiance]);
     position(0,-1,Path.SunrisePass);
     roll([6,1]);
@@ -815,7 +904,7 @@ function suite() {
     eq(s.seen[3],undefined);
     snapshot();
   });
-  test('Hidden Valley blocks gifts, but still allows replacing its watcher',()=>{
+  test('Veiled Valley blocks gifts, but still allows replacing its watcher',()=>{
     fixture();
     position(0,1,Path.HiddenValley);
     position(1,1);
@@ -826,7 +915,7 @@ function suite() {
     eq(s.slot[1],Seer);
     snapshot();
   });
-  test('Temple of Silence prevents invoking a Guide even from Transcendence',()=>{
+  test('Abandoned Monastery prevents invoking a Guide even from Transcendence',()=>{
     fixture(undefined,[Sky.Transcendence]);
     position(0,1,Path.TempleOfSilence);
     roll([5,3]);

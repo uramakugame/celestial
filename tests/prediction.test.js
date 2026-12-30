@@ -118,21 +118,21 @@ test('All legal Alchemist flips match the room, including doubles under Duality'
   }
 });
 
-test('Mid-roll Fool changes recalculate the result. Random rerolls wait for the server', () => {
+test('Leaving the Fool during a Hard Fall opens Light actions. Taking it back closes them again', () => {
   const {ui, heard, confirm, busy} = table(game => {
     game.p[0].h = [6, 2];
     delete game.slot[-4];
     delete game.slot[-1];
-    Object.assign(game, {phase: 'after', rolled: true, dice: [5, 2], revealed: [9]});
+    Object.assign(game, {phase: 'after', rolled: true, dice: [2, 6], revealed: [9]});
   });
-  assert.equal(ui.result, 'Light');
-  ui.play('leaveGuide', ui.Guide.Fool);
   assert.equal(ui.result, 'Dark');
-  ui.play('pickUp');
+  ui.play('leaveGuide', ui.Guide.Fool);
   assert.equal(ui.result, 'Light');
+  ui.play('pickUp');
+  assert.equal(ui.result, 'Dark');
   ui.play('change', ui.Guide.Weaver, 0);
   assert.deepEqual(busy, ['change']);
-  assert.deepEqual(ui.game.dice, [5, 2]);
+  assert.deepEqual(ui.game.dice, [2, 6]);
   assert.deepEqual(heard, ['leave', 'take']);
   assert.equal(confirm(), 'leaveGuide');
   assert.equal(confirm(), 'pickUp');
@@ -151,7 +151,7 @@ test('An Architect swap restores Benevolence and immediately enables the watchin
     delete game.slot[-1];
     delete game.slot[-2];
     delete game.slot[-3];
-    game.map[1] = 14; // Sunless Court blocks Benevolence and Transcendence.
+    game.map[1] = 14; // Twilight Terrace blocks Benevolence and Transcendence.
     game.map[2] = 13; // Benevolence suppresses the Shrine after the swap.
     game.seen[1] = game.seen[2] = true;
     Object.assign(game, {phase: 'after', rolled: true, dice: [4, 5], revealed: [2, 10], sky: 10});

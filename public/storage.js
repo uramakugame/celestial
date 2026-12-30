@@ -69,7 +69,6 @@ function decodeSave(raw) {
     !ids(all, 9) ||
     all.length !== 9 ||
     Object.keys(slot).some((k) => !nums.includes(+k) || +k === 0) ||
-    (state.beaconUsed != null && typeof state.beaconUsed !== 'boolean') ||
     (state.landingFall != null && !['Fall', 'Hard Fall'].includes(state.landingFall)) ||
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
@@ -122,7 +121,7 @@ function decodeSave(raw) {
 
   // Preserve old usage limits and any Hermit protection already invoked.
   const formerNames = {
-    Refuge: pathName(Path.EchoCave), Solace: 'path:7', 'The Crossroads': 'path:7',
+    Refuge: pathName(Path.EchoCave), 'Echo Cave': pathName(Path.EchoCave), Solace: 'path:7', 'The Crossroads': 'path:7',
   };
   state.rerolled = state.rerolled.map((name) => rerollId(formerNames[name] ?? name));
   state.rollNotes = (state.rollNotes ?? []).map((note) => note.replace(/^Trial\b/, 'The Narrow Gate'));
@@ -130,7 +129,6 @@ function decodeSave(raw) {
   delete state.hermit;
   state.sky = revealed.at(-1) ?? -1;
   delete state.declared;
-  state.beaconUsed ??= false;
   delete state.templeUsed; // Retired Temple call in local playtest saves.
   state.used ??= null;
   // An older Guardian prompt used a one-step landing for a Dark 6.
@@ -158,6 +156,7 @@ function decodeSave(raw) {
   // The new Lost / Attuned modifiers may change an unfinished move. Preserve
   // the dice and let the player confirm any offer or catch against the new result.
   const oldPending = originalBoard && (phase === 'offer' || phase === 'catch');
+  upgradeWatchRules(state);
   if (oldCenterMove || changedMove || oldPending || oldHardFall) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;

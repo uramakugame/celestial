@@ -29,18 +29,26 @@ function lab() {
       '<button onclick="preset(50)">Departure · final roll</button>' +
       '<button onclick="preset(49)">Awakening · final roll</button>' +
       '<button onclick="preset(48)">Transcendence · final roll</button></div>' +
+      '<h3>Keeping watch and falling · Departure</h3><div class="controls">' +
+      '<button onclick="preset(32)">The Watchfire · Shepherd rescue</button>' +
+      '<button onclick="preset(51)">Follow the Watchfire · Abyss Roll</button>' +
+      '<button onclick="preset(52)">Stargazer’s Point · passing through</button>' +
+      '<button onclick="preset(23)">Fool + Reversal</button>' +
+      '<button onclick="preset(53)">Stargazer’s Point · the Fool</button>' +
+      '<button onclick="preset(54)">Hard Fall + Undertow</button>' +
+      '<button onclick="preset(55)">Willow + Reversal</button>' +
+      '<button onclick="preset(46)">The Old Fortress · Shepherd</button></div>' +
       '<h3>Other situations · Departure</h3><div class="controls">' +
       '<button onclick="preset(42)">Summit and Precipice · both thresholds</button>' +
       '<button onclick="preset(43)">Natural 6 · five steps toward Light</button>' +
-      '<button onclick="preset(1)">Long Fall · five platforms</button>' +
-      '<button onclick="preset(47)">Long Hard Fall · five platforms</button>' +
-      '<button onclick="preset(44)">Echo Cave · die choices</button>' +
-      '<button onclick="preset(45)">Beacon Hill · six actions</button>' +
-      '<button onclick="preset(46)">Rampart · Shepherd</button>' +
+      '<button onclick="preset(1)">Fall · two platforms</button>' +
+      '<button onclick="preset(47)">Hard Fall · three platforms</button>' +
+      '<button onclick="preset(44)">Echoing Depths · die choices</button>' +
+      '<button onclick="preset(45)">The Watchfire · six actions</button>' +
       join(
         [
           'Light IV · final climb',
-          'Dark fall · survival',
+          null, // Fall is listed with Hard Fall above.
           'Wanderer · gap',
           'Martyr · rescue',
           'Guardian · rescue',
@@ -62,7 +70,7 @@ function lab() {
           'Undertow + Duality · fall',
           'Summit · Transcendence',
           'Shepherd · send once',
-          'Fool + Reversal',
+          null, // Grouped with the other watch positions above.
           'Seer · catch a fall',
           'Duality · optional rerolls',
           'Duality + Oppression',
@@ -71,17 +79,17 @@ function lab() {
           'Transcendence · Mercy’s Well',
           'Harmony + Communion · Balance',
           'Guardian · Hard Fall',
-          'Beacon Hill · rescue',
-          'Temple of Return · shortcut',
-          'Shrine of Vows · fixed dice',
+          null, // The Watchfire is grouped with the other watch positions above.
+          'The Waystone · shortcut',
+          'The Oathstone · fixed dice',
           'Light 6 · extra step',
           'Return across a gap',
-          'Temple of Silence + Transcendence',
+          'Abandoned Monastery + Transcendence',
           pathName(Path.HiddenValley) + ' · Martyr',
-          'The Observatory · Communion',
+          'Stargazer’s Point · Communion',
           'Shepherd · request',
-          'The Fault Line + Harmony',
-        ].map((v, i) => '<button onclick="preset(' + i + ')">' + v + '</button>'),
+          'Narrow Crossing + Harmony',
+        ].map((v, i) => !v ? '' : '<button onclick="preset(' + i + ')">' + v + '</button>'),
       ) +
       '</div>',
   );
@@ -165,7 +173,7 @@ function preset(i) {
     if (i === 1 || i === 47) {
       giveTo(0, 4);
       giveTo(1, 2);
-      Object.assign(s.slot, { 1: 6, 2: 7, 3: 3, 4: 5, '-5': 1 });
+      Object.assign(s.slot, { 1: 6, 2: 7, 3: 3, 4: 5, [i === 1 ? -2 : -3]: Guide.Alchemist });
       if (s.p.length > 2) giveTo(2, 0);
       else s.p[1].h.push(0);
       if (s.p.length === 2) s.p[0].h.push(8);
@@ -248,8 +256,7 @@ function preset(i) {
       }
     }
     if (i === 45) {
-      // Two travelers together can give, take and swap. A third can answer
-      // the Beacon. Transcendence makes the watching Architect available.
+      // Try a transfer or keep watch. Transcendence also lends the Architect.
       me().x = s.p[1].x = -1;
       if (s.p[2]) s.p[2].x = -2;
       giveTo(0, Guide.Shepherd);
@@ -259,7 +266,7 @@ function preset(i) {
       overrideSky(Sky.Transcendence);
     }
     if (i === 46) {
-      // A distant gift raises Light by one, changing this Hard Fall to Balance.
+      // The Old Fortress can stop this Hard Fall. Then the Shepherd can ask for help.
       me().x = -3;
       s.map[-3] = Path.Rampart;
       s.p[1].x = 3;
@@ -330,7 +337,10 @@ function preset(i) {
     if (i === 23) {
       me().x = -1;
       giveTo(0, Guide.Fool);
-      Object.assign(s.slot, { 1: Guide.Wanderer, 2: Guide.Guardian, '-1': Guide.Seer });
+      // Leave the Fool on the empty Watchfire. Reversal returns and the Watchfire lights.
+      [s.map[-1], s.map[-4]] = [Path.BeaconHill, Path.EchoCave];
+      Object.assign(s.slot, { 1: Guide.Wanderer, 2: Guide.Guardian, 3: Guide.Shepherd, 4: Guide.Martyr,
+        '-2': Guide.Seer, '-3': Guide.Alchemist, '-4': Guide.Weaver, '-5': Guide.Architect });
       overrideSky(Sky.Reversal);
     }
     if (i === 24) {
@@ -393,15 +403,49 @@ function preset(i) {
       s.revealed = [Sky.Isolation, Sky.Harmony, Sky.Communion];
       s.sky = Sky.Communion;
     }
-    if (i === 32) {
-      me().x = -4;
+    if (i === 32 || i === 51) {
+      // The same two travelers before and after the Shepherd shares the Seer.
+      s.p[0].x = -1;
       s.p[1].x = -5;
-      giveTo(0, Guide.Weaver);
-      giveTo(1, Guide.Alchemist);
-      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer });
+      [s.map[-1], s.map[-4]] = [Path.BeaconHill, Path.EchoCave];
+      giveTo(0, Guide.Shepherd);
+      giveTo(1, Guide.Guardian);
+      s.p[i === 32 ? 0 : 1].h.push(Guide.Seer);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Weaver, 3: Guide.Fool, 4: Guide.Wanderer,
+        '-2': Guide.Architect, '-3': Guide.Alchemist });
+      if (i === 51) { s.a = 1; s.turn = 2; }
+    }
+    if (i === 54) {
+      // Three required steps from Origin. Only Dark II is empty.
+      giveTo(0, Guide.Shepherd);
+      giveTo(1, Guide.Guardian, Guide.Architect);
+      Object.assign(s.slot, { '-1': Guide.Seer, '-3': Guide.Alchemist, 1: Guide.Fool, 2: Guide.Weaver });
+      overrideSky(Sky.Undertow);
+    }
+    if (i === 55) {
+      me().x = -1;
+      s.map[-1] = Path.WeepingWillow;
+      giveTo(0, Guide.Seer, Guide.Wanderer);
+      giveTo(1, Guide.Guardian);
+      Object.assign(s.slot, { 1: Guide.Fool, 2: Guide.Shepherd });
+      overrideSky(Sky.Reversal);
+    }
+    if (i === 53) {
+      // Swap for the Fool. The other traveler can now watch the stars.
+      s.p[0].x = s.p[1].x = 2;
+      giveTo(0, Guide.Seer);
+      giveTo(1, Guide.Shepherd);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Fool });
+      overrideSky(Sky.Transcendence);
+    }
+    if (i === 52) {
+      me().x = 2;
+      giveTo(0, Guide.Seer);
+      giveTo(1, Guide.Shepherd);
+      Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Architect });
     }
     if (i === 33) {
-      // Only the Temple has been explored. Its shortcut leaves the gap intact.
+      // Only the Waystone has been explored. Its shortcut leaves the gap intact.
       s.map[1] = Path.FaultLine;
       s.map[3] = Path.TempleOfReturn;
       giveTo(0, Guide.Seer);
@@ -492,11 +536,12 @@ function preset(i) {
       return;
     }
     log('Practice position.');
-    if ([16, 21, 22, 32, 40].includes(i)) return;
+    if ([16, 21, 22, 40].includes(i)) return;
+    if ([32, 51, 52, 53].includes(i)) return roll([5, 2]);
     if (i === 43) return roll([6, 2]);
     if (i === 45) return roll([5, 2]);
-    if (i === 46) return roll([5, 6]);
-    if (i === 47) return roll([2, 6]);
+    if (i === 46 || i === 55) return roll([5, 6]);
+    if (i === 47 || i === 54) return roll([2, 6]);
     if (i === 15 || i === 30 || i === 41) return roll([4, 5]);
     if (i === 39) return roll([4, 4]);
     if (i === 37 || i === 38) return roll([4, 2]);

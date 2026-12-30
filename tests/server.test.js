@@ -62,13 +62,16 @@ test('Both hosted environments keep the directory private until the host opts in
     });
     const host = await (await post('create', { name: 'Luz' })).json();
     assert.equal(host.listed, false);
+    assert.equal(host.roomName, 'Luz’s Room');
+    const renamed = await post('rename', { code: host.code, token: host.token, roomName: '  Dawn  ' });
+    assert.equal((await renamed.json()).roomName, 'Dawn');
     assert.deepEqual(await (await post('browse', {})).json(), { rooms: [] });
     const listing = await post('listing', { code: host.code, token: host.token, listed: true });
     const browse = await post('browse', {});
     assert.equal(listing.status, 200);
     assert.equal(browse.status, 200);
     assert.equal(browse.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await browse.json(), { rooms: [{ code: host.code, hostName: 'Luz', journey: '5/5', count: 1 }] });
+    assert.deepEqual(await browse.json(), { rooms: [{ code: host.code, roomName: 'Dawn', journey: '5/5', count: 1 }] });
     assert.equal((await post('join', { code: host.code, name: 'Ari' })).status, 200);
   }
 });

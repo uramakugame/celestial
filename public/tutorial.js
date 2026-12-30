@@ -175,7 +175,7 @@ const lessonPlan = [
     },
     () => ({
       title: 'Catch Kai at Dark I',
-      text: 'A fall continues through empty spaces until a Guide catches you. As ' + who(guardianOwner()) + ', place the Guardian at Dark I to catch Kai sooner.',
+      text: 'An empty Dark landing adds just one step to a fall. As ' + who(guardianOwner()) + ', place the Guardian at Dark I to catch Kai sooner.',
       target: lessonMain + ', .seat .gCard.use',
     }),
     {
@@ -217,8 +217,8 @@ const lessonPlan = [
     () => ({
       title: 'The Path beneath your feet',
       text: (here() === 1
-        ? 'At the Shrine of Vows, neither die can be flipped or rerolled.'
-        : 'Sunrise Pass can add a step toward Light on a Light win.') +
+        ? 'At the Oathstone, neither die can be flipped or rerolled.'
+        : 'Dawn’s Passage can add a step toward Light on a Light win.') +
         ' Ari has a Guide this time. Roll again.',
       target: lessonPrimary, dice: [3, 3],
     }),

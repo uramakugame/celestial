@@ -67,17 +67,23 @@ def exercise(page, url):
     page.locator("#displayName").fill("Luz")
     page.locator("#createRoom").click()
     expect(page.locator("#lobbyLooks")).to_be_visible()
-    listing = page.locator("#listRoom")
-    expect(listing).not_to_be_checked()
-    listing.check()
-    expect(page.locator("#roomHeading")).to_have_text("Listed room")
+    expect(page.locator("#roomHeading")).to_have_text("Luz’s Room")
+    page.locator("#editRoomName").click()
+    page.locator("#roomName").fill("Among the Stars")
+    page.locator("#roomName").press("Enter")
+    expect(page.locator("#roomHeading")).to_have_text("Among the Stars")
+    private = page.locator('[data-visibility="private"]')
+    public = page.locator('[data-visibility="public"]')
+    expect(private).to_have_attribute("aria-pressed", "true")
+    public.click()
+    expect(public).to_have_attribute("aria-pressed", "true")
     code = page.locator("#inviteCode").inner_text()
     directory = url.rstrip("/") + "/api/browse"
     assert page.request.post(directory, data={}).json()["rooms"] == [
-        {"code": code, "hostName": "Luz", "journey": "5/5", "count": 1}
+        {"code": code, "roomName": "Among the Stars", "journey": "5/5", "count": 1}
     ]
-    listing.uncheck()
-    expect(page.locator("#roomHeading")).to_have_text("Private room")
+    private.click()
+    expect(private).to_have_attribute("aria-pressed", "true")
     assert page.request.post(directory, data={}).json() == {"rooms": []}
     expect(page.locator("#lobby [data-dress]")).to_have_count(4)
     expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)

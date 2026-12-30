@@ -57,12 +57,12 @@ test('Default old saves to the short board and validate the full extent of long 
   const engine = game.runInNewContext();
   const legacy = JSON.parse(engine.deal());
   delete legacy.journey;
-  delete legacy.beaconUsed;
+  legacy.beaconUsed = true; // A former The Watchfire invitation did not alter the dice.
   legacy.templeUsed = true;
   legacy.declared = -1;
   const migrated = JSON.parse(engine.decode(JSON.stringify(legacy)));
   assert.equal(migrated.journey, '5/5');
-  assert.equal(migrated.beaconUsed, false);
+  assert.ok(!('beaconUsed' in migrated));
   assert.ok(!('templeUsed' in migrated));
   assert.deepEqual(migrated.slot, legacy.slot);
   const long = JSON.parse(engine.deal('5/9'));
@@ -75,7 +75,7 @@ test('Default old saves to the short board and validate the full extent of long 
   long.dice = [4, 4];
   long.rolled = true;
   long.beaconUsed = true;
-  assert.equal(JSON.parse(engine.decode(JSON.stringify(long))).beaconUsed, true);
+  assert.ok(!('beaconUsed' in JSON.parse(engine.decode(JSON.stringify(long)))));
   long.p[0].x = long.origin = 9;
   long.slot[9] = long.p[0].h.pop();
   assert.throws(() => engine.decode(JSON.stringify(long)));

@@ -61,7 +61,7 @@ function roomRequest(rooms, command, req, res) {
   });
 }
 
-function createApp({ localPlay = false, ...options } = {}) {
+function createApp({ localPlay = false, databasePath = null, ...options } = {}) {
   // Only these flat, bundled assets are served. No repository files are public.
   const root = path.join(__dirname, 'public');
   const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mp3': 'audio/mpeg' };
@@ -87,6 +87,7 @@ function createApp({ localPlay = false, ...options } = {}) {
   }
   resources.set('/', resources.get('/index.html'));
   resources.set('/health', { type: 'text/plain', data: Buffer.from('ok') });
+  if (databasePath) options.store = require('./room-store').openRoomStore(databasePath);
   const rooms = createRooms(options);
   const server = createServer((req, res) => {
     const route = req.url.split('?')[0];
@@ -125,7 +126,10 @@ if (require.main === module) {
   const branch = process.env.RAILWAY_GIT_BRANCH;
   const localPlay = branch ? branch === 'development'
     : !process.env.RAILWAY_ENVIRONMENT_ID && process.env.NODE_ENV !== 'production';
-  const app = createApp({ localPlay });
+  const mount = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+  const databasePath = process.env.CELESTIAL_DB_PATH || (mount && path.join(mount, 'rooms.sqlite'));
+  const app = createApp({ localPlay, databasePath });
+  console.log(databasePath ? 'Persistent room storage enabled.' : 'Room storage is in memory only.');
   app.listen(Number(process.env.PORT || 3000), '0.0.0.0', () => {
     console.log('Celestial listening on port ' + app.address().port);
   });

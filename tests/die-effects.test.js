@@ -12,6 +12,12 @@ const scripts = ['cards', 'engine', 'table'].map(name =>
 function check(run) {
   const modal = {
     classList: { remove() {} },
+    querySelector(selector) {
+      assert.equal(selector, 'button.choice:enabled');
+      return this.innerHTML.includes('class="choice"') ? {} : null;
+    },
+    style: {},
+    focus() { this.headingFocused = true; },
     showModal() { this.open = true; },
     insertAdjacentHTML(_, html) { this.innerHTML += html; },
   };
@@ -39,15 +45,16 @@ function check(run) {
   });
 }
 
-test('Sunless Court explains Providence on Light 1 alongside a playable Weaver', () =>
+test('Twilight Terrace explains Providence on Light 1 alongside a playable Weaver', () =>
   check(() => {
     position(Path.SunlessCourt, [Guide.Weaver], [Sky.Providence], [1, 5]);
     const before = JSON.stringify(s);
     assert.match(cube(0), /aria-label="Change Light die, showing 1"/);
     assert.doesNotMatch(cube(0), /blockedOnly/);
     dieMenu(0);
+    assert.equal(m.headingFocused, true);
     assert.match(m.innerHTML, /The Weaver · Reroll Light/);
-    assert.match(m.innerHTML, /blockedEffect" disabled>Providence<span>Sunless Court blocks Providence/);
+    assert.match(m.innerHTML, /blockedEffect" disabled>Providence<span>Twilight Terrace blocks Providence/);
     assert.equal(dlgActions.length, 1);
     assert.equal(JSON.stringify(s), before);
     dieMenu(1);
@@ -64,7 +71,7 @@ test('Locked effects can be inspected without creating a legal action or reveali
     assert.match(cube(0), /blockedOnly/);
     assert.doesNotMatch(cube(1), /dieMenu/);
     dieMenu(0);
-    assert.match(m.innerHTML, /Sunless Court blocks Providence/);
+    assert.match(m.innerHTML, /Twilight Terrace blocks Providence/);
     assert.equal(dlgActions.length, 0);
     assert.equal(diceActions().length, 0);
     s.revealed = [];
@@ -75,14 +82,14 @@ test('Dice distinguish restrictions from legal Duality flips and spent effects',
   check(() => {
     position(Path.ShrineOfVows, [Guide.Weaver], [Sky.Providence], [1, 4]);
     dieMenu(0);
-    assert.match(m.innerHTML, /Shrine of Vows prevents/);
+    assert.match(m.innerHTML, /The Oathstone prevents/);
     assert.equal(dlgActions.length, 0);
     position(Path.TempleOfSilence, [Guide.Seer], [Sky.Transcendence], [2, 4]);
     s.slot[here()] = Guide.Alchemist;
     dieMenu(1);
     assert.match(m.innerHTML, /The Alchemist/);
     assert.match(m.innerHTML, /The Seer/);
-    assert.match(m.innerHTML, /Temple of Silence blocks/);
+    assert.match(m.innerHTML, /Abandoned Monastery blocks/);
     assert.doesNotMatch(cube(0), /Alchemist/);
     position(null, [Guide.Alchemist], [], [4, 4]);
     assert.match(cube(1), /The dice match/);
@@ -96,16 +103,16 @@ test('Dice distinguish restrictions from legal Duality flips and spent effects',
     assert.equal(dlgActions.length, 0);
   }));
 
-test('The Dark die explains a suppressed Echo Cave only on its own Path', () =>
+test('The Dark die explains a suppressed Echoing Depths only on its own Path', () =>
   check(() => {
     position(Path.EchoCave, [], [Sky.Eclipse], [1, 4]);
-    assert.match(cube(1), /Echo Cave · Eclipse suppresses/);
-    assert.doesNotMatch(cube(0), /Echo Cave/);
+    assert.match(cube(1), /Echoing Depths · Eclipse suppresses/);
+    assert.doesNotMatch(cube(0), /Echoing Depths/);
     me().h = [Guide.Fool];
     assert.match(cube(1), /Fool silences this Path/);
     position(null, [], [Sky.Eclipse], [1, 4]);
     s.map[-1] = Path.EchoCave;
-    assert.doesNotMatch(cube(1), /Echo Cave/);
+    assert.doesNotMatch(cube(1), /Echoing Depths/);
   }));
 
 test('Table, lessons, spectators and resolved rolls keep their existing dice behavior', () =>

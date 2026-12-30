@@ -1,5 +1,5 @@
 // Both tables use the same move vocabulary. Only a local playtest can set dice.
-// Selecting a legal spread position commits the roll. Under the Observatory
+// Selecting a legal spread position commits the roll. Under Stargazer’s Point
 // the first selection also commits to awakening rather than quieting a card.
 function selectCelestial(index, closing) {
   if (!Number.isInteger(index) || index < 0 || index >= s.spread.length ||
@@ -14,7 +14,6 @@ const commands = Object.freeze({
   quiet: (index) => selectCelestial(index, true),
   roll: () => roll(),
   rerollOppression,
-  beacon,
   change,
   swap,
   give,

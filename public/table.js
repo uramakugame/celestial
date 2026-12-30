@@ -212,9 +212,7 @@ function chooseArchitectPaths(first = null) {
   if (first !== (architectPick?.first ?? null))
     journeyAudio.play([first === null ? 'architectDeselect' : 'architectSelect']);
   render(null, { first, targets });
-  if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
-  const focus = first ?? [...targets].sort((a, b) => Math.abs(a - here()) - Math.abs(b - here()))[0];
-  document.querySelector('.tile[data-x="' + focus + '"]').focus();
+  focusDecision();
 }
 function cancelArchitect() {
   if (architectPick?.first != null) journeyAudio.play(['architectDeselect']);
@@ -227,6 +225,10 @@ function pathChoices() {
   const all = routes(),
     open = all.filter((r) => !r.block),
     reason = stayReason(all);
+  // A successful Abyss Roll still offers the usual step back. Only show
+  // it as a second landing when there is a real choice of destinations.
+  if (s.test && open.some(r => r.travel === pathName(Path.BeaconHill)))
+    open.unshift({ x: here() + 1, escape: true, effects: [], steps: 1, catchAt: null });
   if (reason) open.push({ x: here(), stay: reason });
   return open;
 }
@@ -237,13 +239,17 @@ function fallSummary(forced) {
   ].join(' · ');
 }
 function routeDescription(r) {
+  if (r.stay === 'Keep watch') return r.stay;
   if (r.stay) return 'Stay here · ' + r.stay;
+  if (r.escape) return 'Step back to ' + loc(r.x);
+  if (r.travel === pathName(Path.BeaconHill)) return 'Follow the Watchfire to ' + loc(r.x);
   const cost = r.x > 0 && !slot(r.x);
   const falling = result() === 'Dark';
   return [
     (falling ? (hardFall() ? 'Hard Fall to ' : 'Fall to ') : 'Move to ') + loc(r.x),
     r.travel,
     ...r.effects.filter((b) => b !== 'Hard Fall').map(b=>b==='Light 6'?'Light 6 win':b),
+    r.fall && r.x < 0 && 'Empty landing +1',
     cost && (hand().length ? 'Offer a Guide' : 'Needs the Martyr'),
     r.catchAt !== null && 'Guardian can catch at ' + loc(r.catchAt),
   ]
@@ -260,7 +266,8 @@ function selectPath(x) {
   }
   const route = pathChoices().find((r) => r.x === x);
   if (!route) return inspect(x);
-  if (route.stay) play('stay');
+  if (route.escape) play('resolveTest');
+  else if (route.stay) play('stay');
   else play('move', x);
 }
 const landscape = new Map();
@@ -277,7 +284,7 @@ function tile(x, options) {
         ? 'The Summit'
         : 'The Precipice';
   // Give longer names natural line breaks on the longer journeys.
-  const caption = n.replace(/(Cross|Preci|Ram|Hallow|Obser)/, '$1<wbr>');
+  const caption = n.replace(/(Cross|Preci|Hallow|Watch|Way|Star|Oath|Monas|Aban|Twi|Echo|Spar|Fort)/, '$1<wbr>');
   const key = darkLimit() + '/' + x + '/' + (found ? at(x) : 'hidden');
   // Keep the scenery as one cached image per Path. Highlighting a move or
   // changing a token should not rebuild dozens of SVG elements on every tab.
@@ -304,7 +311,8 @@ function tile(x, options) {
         : x < 0 && !s.known[x]
           ? '✧'
           : watcher;
-  const info = (isPath(x) && found ? n + ' · ' : '') + status;
+  const info = (isPath(x) && found ? n + ' · ' : '') +
+    (status === 'Empty' && found && at(x) === Path.BeaconHill ? 'No Guide' : status);
   const first = architectPick?.first === x;
   const target = architectPick?.targets.has(x);
   const action = first ? 'Deselect ' + loc(x)
@@ -353,14 +361,15 @@ function cube(i, castIndex) {
   const locked = clickable && !available.length;
   const bonus = n && s.phase === 'after' ? scores()[i] - n : 0;
   const tag = clickable ? 'button' : 'div';
+  const spoken = (i ? 'Dark' : 'Light') + ' die' + (n ? ', showing ' + n : ', unrolled') +
+    (bonus ? ', plus ' + bonus + ', total ' + (n + bonus) : '');
   const attrs = clickable
     ? ' onclick="dieMenu(' +
       i +
       ')" aria-label="' + (locked ? 'Inspect blocked effects for ' : 'Change ') +
-      (i ? 'Dark' : 'Light') +
-      ' die, showing ' + n + '" aria-haspopup="dialog" title="' +
+      spoken + '" aria-haspopup="dialog" title="' +
       esc([...available.map(dieLabel), ...blocked.map(([name, reason]) => name + ' · ' + reason)].join('  /  ')) + '"'
-    : '';
+    : ' role="img" aria-label="' + spoken + '"';
   return (
     '<' +
     tag +
@@ -443,7 +452,15 @@ function pop(title, html) {
     '</h2><button class="x" aria-label="Close" onclick="closeDialog()">×</button></div>' +
     html;
   if (!m.open) m.showModal();
+  if (online?.idle?.id && online.idle.id === online.you) syncRecovery(online);
   m.scrollTop = 0;
+  if (m.querySelector('button.choice:enabled')) focusChoiceHeading();
+}
+function focusChoiceHeading() {
+  const heading = $('modalHeading');
+  heading.tabIndex = -1;
+  heading.style.outline = 'none';
+  heading.focus({preventScroll:true});
 }
 function choose(t, desc, items) {
   dlgActions = [];
@@ -628,7 +645,7 @@ function skyStatus(k = s.sky) {
   if (!active(k)) return pathName(path()) + ' blocks ' + skyname(k) + ' this turn.';
   if (k === Sky.Communion && canQuiet()) return 'Choose a face-up Celestial to quiet it.';
   if (path() === Path.ShrineOfVows && [Sky.Oppression, Sky.Providence, Sky.Duality].includes(k))
-    return 'The Shrine of Vows prevents rerolls and flips.';
+    return 'The Oathstone prevents rerolls and flips.';
   if (k === Sky.Transcendence) {
     if (!slot(here())) return 'No Guide watches here.';
     const watcher = s.slot[here()];
@@ -657,8 +674,12 @@ function pathStatus(x) {
     let name = paths[path()][0];
     if (alreadyRerolled(name)) return name + ' already used this turn.';
     if (path() === Path.EchoCave && active(Sky.Duality)) return 'Duality · Reroll both dice.';
-    if (path() === Path.WeepingWillow)
-      return s.dice[0] === s.dice[1] ? 'Matching faces ignore bonuses.' : 'The Willow adds 1 to Light.';
+    if (path() === Path.WeepingWillow) {
+      if (s.dice[0] === s.dice[1]) return 'Matching faces ignore bonuses.';
+      if (!hand().length) return 'The Willow shelters you. Dark gains no bonus.';
+      if (hand().length === 1) return 'The Willow adds 1 to Light.';
+      return 'You keep the usual Attuned bonus of +1 to Light.';
+    }
     if (path() === Path.Observatory && pickingSky() && observing())
       return 'Choose two face-down cards, then awaken one.';
   }
@@ -681,17 +702,19 @@ function guideReason(k, owner) {
   if (usedGuide(k)) return gname(k) + ' already used this turn.';
   if (!canAct()) return 'Finish the current decision first.';
   if (locationBlocks(Path.TempleOfSilence))
-    return 'The Temple of Silence blocks carried and watching Guides while you’re here.';
+    return 'Abandoned Monastery blocks carried and watching Guides while you’re here.';
   if (path() === Path.ShrineOfVows && [Guide.Seer, Guide.Weaver, Guide.Alchemist].includes(k))
-    return 'The Shrine of Vows prevents rerolls and flips.';
+    return 'The Oathstone prevents rerolls and flips.';
   if (k === Guide.Alchemist && s.phase === 'after' && s.dice[0] === s.dice[1] && !active(Sky.Duality))
     return 'The dice match. The Alchemist leaves them in balance.';
+  if (isPendingFall() && (k === Guide.Shepherd || k === Guide.Architect))
+    return 'Resolve the Fall or change the roll to use this Guide.';
   if (k === Guide.Shepherd) {
     if (active(Sky.Isolation)) return 'Isolation prevents sharing.';
     return shepherdRequestReason();
   }
   if (k === Guide.Architect) return 'Reveal two ordinary Paths on the same side first.';
-  if (k === Guide.Wanderer && s.test) return 'There is no movement to extend during a threshold test.';
+  if (k === Guide.Wanderer && s.test) return 'The Wanderer cannot add steps to a threshold roll.';
   if (['done', 'discover'].includes(s.phase)) return 'This roll has already resolved.';
   if (k === Guide.Wanderer && s.phase === 'after') {
     if (result() !== 'Light') return 'The Wanderer needs a Light win.';
@@ -700,7 +723,7 @@ function guideReason(k, owner) {
   return 'Available after rolling.';
 }
 function shepherdRequestReason() {
-  if (!allowsReceiving(s.a)) return 'The Hidden Valley prevents receiving a Guide here.';
+  if (!allowsReceiving(s.a)) return 'Veiled Valley prevents receiving a Guide here.';
   if (hand().length === 2) return 'Your hand is full. You need an open slot to ask for a Guide.';
   return 'No other traveler has a Guide to send.';
 }
@@ -742,36 +765,21 @@ function share(shepherd = false) {
     items,
   );
 }
-function inviteTraveler(i) {
-  if (!mayPlay() || !beaconTargets().includes(i)) return;
-  if (!controls(i)) return play('beacon', i);
-  choose(
-    pathName(at(here())),
-    esc(who(i)) + ', join ' + esc(who()) + ' at ' + loc(here()) + ' with your Guides?',
-    [['Join traveler', () => play('beacon', i)], ['Decline', closeDialog]],
-  );
-}
-function beaconMenu() {
-  const targets = beaconTargets();
-  if (!mayPlay() || !targets.length) return;
-  choose(
-    pathName(at(here())),
-    'Invite one traveler to join you at ' + loc(here()) + '. Their Guides come with them.',
-    targets.map((i) => [
-      'Call ' + esc(who(i)) + ' · ' + loc(s.p[i].x),
-      () => inviteTraveler(i),
-    ]),
-  );
-}
-// Only the Guides in a traveler's hand determine their roll bonus.
+// The Willow changes roll bonuses without changing the traveler's status.
 const travelerStates = [
   {name:'Lost', label:'Lost · +1 Dark'},
   {name:'Guided', label:'Guided'},
   {name:'Attuned', label:'Attuned · +1 Light'},
 ];
-function travelerStatus(p, short=false) {
-  const state=travelerStates[p.h.length];
-  return '<span class="travelerStatus" data-status="'+state.name+'">'+(short ? state.name : state.label)+'</span>';
+function travelerLabel(i) {
+  const p = s.p[i];
+  if (p.h.length < 2 && pathFor(i, p.x) === Path.WeepingWillow)
+    return p.h.length ? 'Guided · +1 Light' : 'Lost · Sheltered';
+  return travelerStates[p.h.length].label;
+}
+function travelerStatus(i, short=false) {
+  const state=travelerStates[s.p[i].h.length];
+  return '<span class="travelerStatus" data-status="'+state.name+'">'+(short ? state.name : travelerLabel(i))+'</span>';
 }
 function seat(p, i) {
   let active = i === s.a;
@@ -785,7 +793,7 @@ function seat(p, i) {
     '<h3 style="color:' + colors[i] + '">' +
     esc(who(i)) +
     '</h3><small>' +
-    travelerStatus(p) +
+    travelerStatus(i) +
     '</small></div><button class="pos" onclick="inspect(' +
     p.x +
     ')">' +
@@ -876,6 +884,7 @@ function showOpening() {
 }
 function drawSky(i) {
   if (!pickingSky() || s.revealed.includes(s.spread[i])) return;
+  if (s.preview?.length === 2 && window.Skyward?.compareStars?.()) return;
   play('reveal', i);
   if (!online && !practice && !lesson && openingPending) {
     if (window.CelestialWorld?.isSkyward?.()) {
@@ -916,7 +925,7 @@ function stage(castIndex, options) {
     } else {
       if (observing()) {
         const n = s.preview?.length ?? 0;
-        title = n === 2 ? 'Awaken one Celestial' : 'The Observatory';
+        title = n === 2 ? 'Awaken one Celestial' : 'Stargazer’s Point';
         desc = n === 2 ? 'Choose one highlighted star. The other returns face down.'
           : n === 1 ? 'Select a second face-down star to see both.'
           : 'Select two stars to inspect.' + (canQuiet() ? ' Or quiet a face-up card.' : '');
@@ -933,8 +942,12 @@ function stage(castIndex, options) {
       desc =
         here() > 0
           ? 'Light wins the game. Dark returns you to ' + loc(here() - 1) + '.'
-          : 'Light returns you to ' + loc(here() + 1) + '. Dark ends the journey.';
+          : beaconDestination() !== null
+            ? 'Light leads to ' + loc(here() + 1) + ' or the Watchfire. Dark ends the journey.'
+            : 'Light returns you to ' + loc(here() + 1) + '. Dark ends the journey.';
     else if (protectedByFool()) desc = 'The Fool silences Path and sky for this traveler.';
+    else if (skyward && path() === Path.BeaconHill) desc = 'On a Light win, you may stay to keep the Watchfire lit.';
+    else if (skyward && path() === Path.Observatory) desc = 'While you’re here, travelers revealing a Celestial can look at two and awaken one.';
     else if (path() >= 0) desc = '<b>' + pathName(path()) + '</b> · ' + paths[path()][1];
     else if (!here()) desc = 'Light lets you choose. Dark pulls you left.';
     else desc = pathStatus(here());
@@ -970,7 +983,10 @@ function stage(castIndex, options) {
             ? 'One step back'
             : 'The Abyss awaits';
       desc = (rule || testName()) + ' · ' + r + ' wins';
-      main.push(act('Confirm ' + r, 'resolveTest', 'primary'));
+      if (options.some(option => option.escape)) {
+        title = 'Choose your way back';
+        desc = 'Abyss Roll · Step to ' + loc(here() + 1) + ' or follow the Watchfire.';
+      } else main.push(act('Confirm ' + r, 'resolveTest', 'primary'));
     } else {
       title =
         options.length === 1 && !options[0].stay
@@ -988,15 +1004,18 @@ function stage(castIndex, options) {
       ]
         .filter(Boolean)
         .join(' · ');
-      if (options.some((v) => v.stay)) {
+      if (options.some(v => v.stay === 'Keep watch')) {
+        note = 'Move or keep watch at the Watchfire.';
+      } else if (options.some((v) => v.stay)) {
         note = canStayAtRampart()
-          ? 'The Rampart lets you stay.'
+          ? 'The Old Fortress lets you stay.'
           : routes().find((v) => v.block)?.block + ' You may stay.';
       } else if (options.length === 1 && options[0].fall) {
         const gap = loc(here() - options[0].steps);
         const distance = Math.abs(here() - options[0].x);
         note = gap + ' is empty.' + (options[0].catchAt !== null
           ? ' The Guardian can catch you there.'
+          : options[0].x < 0 ? ' One extra step to ' + loc(options[0].x) + '.'
           : ' ' + distance + ' platforms to ' + loc(options[0].x) + '.');
       } else if (options.some((v) => v.travel)) {
         note = '↶ ' + [...new Set(options.map((v) => v.travel).filter(Boolean))].join(' · ');
@@ -1050,7 +1069,7 @@ function stage(castIndex, options) {
     if (localGame()) main.push(button('New journey', setup, 'primary'));
     else if (online && online.host === online.you)
       main.push(button('Return to room', () => roomUpdate('reset'), 'primary'));
-    else if (online) desc += ' Wait for the host to return to the room.';
+    else if (online) desc += ' ' + endingHostHint();
     if (!skyward) main.push(button('Journey log', historyView));
   }
 
@@ -1067,7 +1086,8 @@ function stage(castIndex, options) {
     if (canReplaceWatcher() || (discovering && hand().length))
       extra.push(button('Swap with the ' + gname(s.slot[here()]), watcherMenu, 'swap'));
     if (canLeave()) extra.push(button('Leave Guide', leavePrompt, 'leave'));
-    if (beaconTargets().length) extra.push(button(pathName(at(here())), beaconMenu, 'beacon'));
+    if (options.some(v => v.stay === 'Keep watch'))
+      extra.push(act('Keep watch', 'stay', 'keepWatch'));
   }
   if (online && phase !== 'end' && !mayPlay()) {
     const request = online.match.prompt;
@@ -1079,11 +1099,6 @@ function stage(castIndex, options) {
         title = 'The Shepherd';
         desc = esc(who()) + ' asks ' + esc(who(deciding)) + ' for a Guide.';
         for (const g of s.p[deciding].h) main.push(act('Give the ' + gname(g), 'respond', '', true, g));
-      } else if (request.kind === 'beacon') {
-        title = pathName(at(here()));
-        desc = esc(who()) + ' invites ' + esc(who(deciding)) + ' to move from ' +
-          loc(s.p[deciding].x) + ' to ' + loc(here()) + '.';
-        main.push(act('Join traveler', 'respond', 'primary', true));
       } else if (request.kind === 'martyr') {
         title = 'Offer the Martyr?';
         desc = esc(who()) + ' asks you to watch over ' + loc(s.to) + '.';
@@ -1106,12 +1121,13 @@ function stage(castIndex, options) {
       else if (phase === 'offer') title = 'Choosing a Guide';
       if (request) {
         title = request.kind === 'martyr' ? 'Martyr requested'
-          : request.kind === 'beacon' ? pathName(at(here()))
           : request.kind === 'request' ? 'Guide requested' : 'Guide offered';
         desc = esc(who(deciding)) + ' is deciding.';
       }
       note = 'Waiting for ' + esc(controllerName(deciding));
     }
+    if (request && controls(s.a))
+      main.push(act(request.kind === 'gift' ? 'Withdraw offer' : 'Withdraw request', 'withdraw', 'withdraw'));
   }
   const rolls = !architectPick && (phase === 'after' || castIndex !== null) ? s.rollNotes : [];
   return `<small class="turn">${player}</small>
@@ -1257,26 +1273,62 @@ function focusDecision() {
   if (travelPending() || window.CelestialReactions?.isOpen()) return;
   if (document.body.classList.contains('is-world') && window.Skyward) return window.Skyward.focus();
   if (lesson) return tutorialFocus();
-  if (online && (m.open || !controls(online.match.decision))) return;
-  // Don't let a repeated Enter press make an offering, accept a loss or restart.
-  const confirm =
-    online?.match?.prompt ||
-    ['oppression', 'offer', 'catch', 'discover', 'end'].includes(s.phase) ||
-    (s.phase === 'after' && s.test && !pickingSky());
-  // Retracing may reach all the way to the Precipice. Keep initial keyboard
-  // focus near the traveler even when the leftmost destination is offscreen.
-  const initial = pathChoices().find((r) => !r.travel && !r.stay);
-  const next = confirm
-    ? document.querySelector('.stage h2')
-    : initial
-      ? document.querySelector('.tile.reachable[data-x="' + initial.x + '"]')
-      : document.querySelector('.picking .preview, .picking .back:enabled, .picking .canQuiet, .tile.reachable, .stage .controls button');
-  if (!next) return;
-  next.focus({ preventScroll: true });
-  const rect = next.getBoundingClientRect();
-  if (rect.top < 0 || rect.bottom > innerHeight)
-    next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (online && (m.open || !(controls(online.match.decision) || (online.match.prompt && controls(s.a))))) return;
+  focusDecisionHeading();
 }
+function focusDecisionHeading() {
+  const stage = $('table').querySelector('.stage');
+  if (!stage) return;
+  const heading = stage.querySelector('h2');
+  heading.focus({preventScroll:true});
+  // Compact dice and action layouts hide their heading. Give the group
+  // neutral focus instead of preselecting a Guide, die or primary action.
+  if (document.activeElement !== heading) {
+    stage.tabIndex = -1;
+    stage.style.outline = 'none';
+    stage.focus({preventScroll:true});
+  }
+}
+function firstDecisionOption(stage, skyward) {
+  if (stage.classList.contains('playingFinale')) return null;
+  const table = $('table');
+  const star = table.querySelector('.picking .back:enabled, .picking .preview:enabled') ||
+    table.querySelector('.picking .canQuiet:enabled');
+  if (star) return star;
+  const path = skyward ? stage.querySelector('.landingRow button:enabled') :
+    table.querySelector('.tile.architect-option:enabled, .tile.reachable:enabled');
+  if (path) return path;
+  const actions = skyward && stage.querySelector('#quickActions button:enabled');
+  // Choose the offered Guide or the first action at a newly discovered
+  // Path before the secondary Back / End turn controls.
+  if (actions && (s.phase === 'offer' || s.phase === 'discover')) return actions;
+  const main = stage.querySelector('.controls');
+  return main?.querySelector('button:enabled') || actions ||
+    stage.querySelector('button.die:enabled') || (!skyward && stage.querySelector('.controls.extra button:enabled'));
+}
+// Forward Tab enters a fresh decision. Once a real control has focus,
+// native Tab order and the existing arrow-key handlers take over.
+function enterDecision(e) {
+  if (e.key !== 'Tab' || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing ||
+      e.defaultPrevented || mainTable.hidden || $('opening').open || travelPending() ||
+      window.CelestialReactions?.isOpen()) return;
+  const skyward = document.body.classList.contains('is-world');
+  let first;
+  if (m.open) {
+    if (e.target !== $('modalHeading')) return;
+    first = m.querySelector('button.choice:enabled, #commitPath, .wayChoices button:enabled');
+  } else {
+    if (lesson || document.body.classList.contains('cleanSky') || document.body.classList.contains('editing') ||
+        (online && s.phase !== 'end' && !controls(online.match?.decision) && !(online.match.prompt && controls(s.a)))) return;
+    const stage = $('table').querySelector('.stage');
+    if (!stage || ![document.body,stage,stage.querySelector('h2'),stage.querySelector('.landingRow')].includes(e.target))return;
+    first = firstDecisionOption(stage, skyward);
+  }
+  if (!first || first.disabled || first.closest('[inert]')) return;
+  e.preventDefault();
+  first.focus({preventScroll:skyward && !m.open});
+}
+window.addEventListener('keydown', enterDecision, true);
 function moveFocus(e) {
   if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   const destinations = [...document.querySelectorAll('.tile.reachable, .tile.architect-option, .tile.architect-first')];
@@ -1357,6 +1409,16 @@ function render(castIndex = null, selection = null, localCast = false) {
   syncScore();
   if (lesson) tutorialPaint();
   window.CelestialWorld?.sync(options);
+  // Table view and reduced motion see a still frame. The shared room
+  // still protects everyone else's first viewing for the same interval.
+  if (s.phase==='end' && online && online.host===online.you) {
+    const wait = (session?.endReadyAt ?? 0)-performance.now();
+    const back = turnPanel.querySelector('.controls .primary');
+    if (back && wait>0) {
+      back.disabled=true;
+      setTimeout(()=>{back.disabled=false},Math.ceil(wait));
+    }
+  }
   if(castIndex!==null){
     const dice=turnPanel.querySelector('.dice');
     for(const effect of dice?.getAnimations?.({subtree:true})??[])window.CelestialReactions?.track(effect);

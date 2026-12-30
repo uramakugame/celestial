@@ -111,6 +111,31 @@ function invitation(code) {
   url.searchParams.set('room', code);
   return url.href;
 }
+// Follow a different invitation without discarding this tab's only way back.
+// A new tab opened with noopener starts with its own session storage.
+function offerInvitation(saved, invite) {
+  $('foyer').hidden = $('home').hidden = false;
+  $('titleActions').hidden = $('entry').hidden = true;
+  const panel = document.createElement('section');
+  panel.id = 'inviteChoice';
+  panel.innerHTML = '<h2>A journey awaits</h2><p></p>' +
+    '<button type="button" id="resumeSeat" class="primary"></button>' +
+    (invite ? '<a target="_blank" rel="noopener noreferrer">Open invitation in a new tab</a>' : '');
+  $('home').append(panel);
+  panel.querySelector('p').textContent = invite
+    ? 'This tab holds your seat in ' + saved.code + '. Open ' + invite + ' separately to keep it.'
+    : 'This invitation is invalid. You can still return to your room.';
+  if (invite) panel.querySelector('a').href = invitation(invite);
+  $('resumeSeat').textContent = 'Resume room ' + saved.code;
+  $('resumeSeat').onclick = () => {
+    panel.remove();
+    hideInvitation();
+    $('roomCode').value = '';
+    entryMode();
+    feedback('Rejoining your room…');
+    connectRoom(saved);
+  };
+}
 async function copyInvite(kind = 'link') {
   const codeOnly = kind === 'code';
   const value = codeOnly ? online.code : invitation(online.code);
@@ -148,10 +173,17 @@ function peopleList() {
       join(online.players.map(p => '<option value="' + p.id + '"' +
         (online.seats[0] === p.id ? ' selected' : '') + '>' + esc(p.name) + '</option>')) + '</select></label>' : '');
 }
+const journeyLines = Object.freeze({
+  '5/5': 'A journey begins with a single step.',
+  '5/9': 'The summit lies farther.',
+  '9/9': 'Not all who wander are lost.',
+});
 function journeyField(id, journey, editable = true) {
-  if (!editable)
-    return '<small>Journey</small><strong id="roomJourneyName">' + esc(journeyNames[journey]) + '</strong>';
-  return '<label>Choose your journey ' + select(id, Object.entries(journeyNames), journey) + '</label>';
+  const field = editable
+    ? '<label>Choose your journey ' + select(id, Object.entries(journeyNames), journey) + '</label>'
+    : '<small>Journey</small><strong id="roomJourneyName">' + esc(journeyNames[journey]) + '</strong>';
+  return field + '<span id="' + id + 'Line" class="journeyLine" role="status">' +
+    esc(journeyLines[journey]) + '</span>';
 }
 // Each player chooses how to see the same board, including guests in a room.
 function viewPicker() {
@@ -164,7 +196,99 @@ function viewPicker() {
     '<button type="button" data-view="skyward" aria-pressed="' + skyward +
     '" onclick="window.CelestialWorld.setView(true)">Skyward</button></div></div>';
 }
-function lobbyPanel() {
+// Keep the header mounted through presence and readiness updates so a host
+// who's editing the title keeps their draft, keyboard and cursor position.
+function roomHeader(room, update) {
+  const editable = roomBrowserEnabled && room.you === room.host;
+  const key = room.code + ':' + editable;
+  if ($('roomHeader')?.dataset.room !== key) {
+    $('lobby').innerHTML =
+      '<div id="roomHeader"><div id="roomTitle"><h2 id="roomHeading" dir="auto"></h2>' +
+      (editable ? '<button type="button" id="editRoomName" title="Edit room name" aria-label="Edit room name">' +
+        '<svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
+        '<path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button>' : '') + '</div>' +
+      (editable ? '<form id="roomNameForm" hidden>' +
+        '<input id="roomName" dir="auto" aria-label="Room name" aria-describedby="roomNameError" autocomplete="off" enterkeyhint="done">' +
+        '<button type="submit" id="saveRoomName" class="primary">Save</button>' +
+        '<button type="button" id="cancelRoomName">Cancel</button>' +
+        '<span id="roomNameError" role="alert"></span></form>' : '') +
+      '<div class="between roomMeta">' +
+      (editable ? '<div id="roomVisibility" role="group" aria-label="Room visibility">' +
+        '<button type="button" data-visibility="private" title="Join by code or invite link">Private</button>' +
+        '<button type="button" data-visibility="public" title="Show this room name and code in Browse rooms">Public</button></div>'
+        : '<small id="roomPrivacy"></small>') +
+      '<small id="roomCount"></small></div></div><div id="roomSetup"></div>';
+    $('roomHeader').dataset.room = key;
+    if (editable) bindRoomName(update);
+  }
+  $('roomHeading').textContent = room.roomName;
+  $('roomCount').textContent = room.players.length + ' / 4 players';
+  if (!editable) {
+    $('roomPrivacy').textContent = room.listed ? 'Public room' : 'Private room';
+    return;
+  }
+  const buttons = $('roomVisibility').querySelectorAll('button');
+  const edit = $('editRoomName'), form = $('roomNameForm');
+  for (const button of buttons) {
+    const listed = button.dataset.visibility === 'public';
+    button.setAttribute('aria-pressed', String(room.listed === listed));
+    button.onclick = async () => {
+      if (room.listed === listed || button.disabled || (listed && !form.hidden)) return;
+      for (const b of buttons) b.disabled = true;
+      edit.disabled = true;
+      try { await update('listing', { listed }); }
+      finally {
+        for (const b of buttons) b.disabled = b.dataset.visibility === 'public' && !form.hidden;
+        edit.disabled = false;
+      }
+    };
+  }
+}
+function bindRoomName(update) {
+  const title = $('roomTitle'), heading = $('roomHeading'), edit = $('editRoomName');
+  const form = $('roomNameForm'), field = $('roomName'), error = $('roomNameError');
+  const save = $('saveRoomName'), cancel = $('cancelRoomName');
+  function editing(active) {
+    title.hidden = active;
+    form.hidden = !active;
+    // A private room must never publish the previous title underneath a draft.
+    // The host can always make an already public room private while editing.
+    $('roomVisibility').querySelector('[data-visibility="public"]').disabled = active;
+    error.textContent = '';
+    if (active) {
+      field.value = heading.textContent;
+      field.focus();
+      field.select?.();
+    } else edit.focus();
+  }
+  edit.onclick = () => editing(true);
+  cancel.onclick = () => editing(false);
+  field.oninput = () => { error.textContent = ''; };
+  field.onkeydown = event => {
+    if (event.key === 'Escape' && !event.isComposing && !save.disabled) {
+      event.preventDefault();
+      editing(false);
+    }
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    const name = field.value.normalize('NFC').trim().replace(/\p{Zs}+/gu, ' ');
+    if ([...name].length > 40 || !/[^\s\p{Default_Ignorable_Code_Point}]/u.test(name) ||
+        /[<>\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)) {
+      error.textContent = 'Enter a room name of up to 40 characters.';
+      field.focus();
+      return;
+    }
+    if (name === heading.textContent) return editing(false);
+    field.readOnly = save.disabled = cancel.disabled = true;
+    try { await update('rename', { roomName: name }); }
+    finally { field.readOnly = save.disabled = cancel.disabled = false; }
+    if (heading.textContent === name) editing(false);
+    else error.textContent = 'Couldn’t save the room name. Try again.';
+  };
+}
+function lobbyPanel(updateHeader = roomUpdate) {
   const host = online.you === online.host;
   const allOnline = online.players.every(p => p.online);
   const allReady = online.players.every(p => p.id === online.host || p.ready);
@@ -173,12 +297,8 @@ function lobbyPanel() {
     : online.players.length === 1 ? 'Start solo or share the link to invite friends.'
     : host ? (allReady ? 'Everyone is ready.' : 'Waiting for everyone to mark ready.')
     : myReady ? 'Good tidings, traveler.' : 'Mark ready when you’re set to begin.';
-  const canList = roomBrowserEnabled && host && typeof online.listed === 'boolean';
-  $('lobby').innerHTML =
-    '<div class="between"><h2 id="roomHeading">' + (online.listed ? 'Listed room' : 'Private room') +
-    '</h2><small>' + online.players.length + ' / 4 players</small></div>' +
-    (canList ? '<label class="roomListing"><input type="checkbox" id="listRoom"' + (online.listed ? ' checked' : '') +
-      '><span>List in Browse rooms<small>Anyone can see your name and room code.</small></span></label>' : '') +
+  roomHeader(online, updateHeader);
+  $('roomSetup').innerHTML =
     '<div class="invite"><button type="button" id="copyCode" title="Copy room code" ' +
     'aria-label="Copy room code ' + esc(online.code) + '" onclick="copyInvite(\'code\')">' +
     '<strong id="inviteCode">' + esc(online.code) + '</strong>' +
@@ -220,19 +340,61 @@ function lobbyPanel() {
     b.onclick = () => window.CelestialWorld.chooseStyle(names, +b.dataset.dress);
   }
   window.CelestialWorld.refreshLooks();
-  if (canList) $('listRoom').onchange = async ({ target }) => {
-    target.disabled = true;
-    await roomUpdate('listing', { listed: target.checked });
-    if (target.isConnected && online) {
-      target.checked = online.listed;
-      target.disabled = false;
-    }
+  if (host) $('roomJourney').oninput = event => {
+    $('roomJourneyLine').textContent = journeyLines[event.target.value];
   };
   if (host) $('roomJourney').onchange = async (event) => {
     $('startRoom').disabled = event.target.disabled = true;
     await roomUpdate('journey', { journey: event.target.value });
     if (online && !online.match && event.target.isConnected) lobbyPanel();
   };
+}
+// Presence updates do not redraw the table. Keep the warning independent
+// of the board and available even while the deciding player reads a card.
+function syncRecovery(room) {
+  document.querySelectorAll('.decisionNotice').forEach(el => el.remove());
+  if (!room?.idle) {
+    if (m.open && m.querySelector('#confirmRecovery')) closeDialog();
+    return;
+  }
+  const { idle, revision, version } = room;
+  const owner = idle.id === room.you;
+  const name = room.players.find(player => player.id === idle.id).name;
+  // The sender already has an immediate withdrawal option on the table.
+  if (idle.optional && room.seats[room.match.game.a] === room.you && !owner) return;
+  const waiting = idle.stage === 'warning';
+  const message = owner
+    ? idle.optional ? 'Still deciding? This offer can be withdrawn.'
+      : waiting ? 'Still here? In a minute the room can reassign your travelers.'
+      : 'Your travelers can now be reassigned. Confirm you’re here to keep your turn.'
+    : 'Waiting for ' + name + '.';
+  function notice() {
+    const node = document.createElement('div');
+    node.className = 'decisionNotice';
+    node.setAttribute('role', owner ? 'alert' : 'status');
+    const text = document.createElement('span');
+    text.textContent = message;
+    node.append(text);
+    if (owner || idle.canRecover) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = owner ? 'I’m here' : idle.optional ? 'Clear offer' : 'Reassign';
+      button.onclick = () => {
+        if (owner) return roomUpdate('stillHere', {revision}, {});
+        const confirm = idle.optional ? 'Clear unanswered offer' : 'Reassign travelers';
+        pop(confirm + '?', '<p>' + (idle.optional
+          ? 'Cancel the request without moving anyone or spending a Guide.'
+          : esc(name) + ' will leave this journey. Their travelers will pass to the remaining players.') +
+          '</p><div class="controls"><button onclick="closeDialog()">Wait</button>' +
+          '<button id="confirmRecovery">' + confirm + '</button></div>');
+        $('confirmRecovery').onclick = () => roomUpdate('claimIdle', {id: idle.id, revision, version});
+      };
+      node.append(button);
+    }
+    return node;
+  }
+  mainTable.append(notice());
+  if (owner && m.open && m.firstElementChild) m.firstElementChild.before(notice());
 }
 function roomDetails() {
   pop('Room · ' + online.code,
@@ -321,8 +483,34 @@ function restoreTable() {
   render();
   focusDecision();
 }
+function endingHostHint() {
+  if (!online || online.you === online.host) return '';
+  const host = online.players.find(p => p.id === online.host);
+  if (host?.canRemove) return 'Host disconnected. Open Room to take over.';
+  return host?.online ? 'Waiting for the host to return to the room.' : 'Waiting for the host to reconnect.';
+}
+// The authoritative room may already be in setup while a guest watches
+// the return to Origin. Keep a single latest snapshot and apply it only
+// after this screen has drawn its last frame and held the closing line.
+function finishRoomEnding() {
+  if (!session) return;
+  const next = session.afterEnding;
+  delete session.afterEnding;
+  if (session.endingExit) clearRoom(session.endingExit);
+  else if (next) receiveRoom(next, true);
+}
 function receiveRoom(next, resuming = false) {
-  if (online && online.version >= next.version) return;
+  const latest = session?.afterEnding || online;
+  if (latest && latest.version >= next.version) return;
+  if (session && online?.match?.game.phase === 'end' && window.CelestialWorld?.watchingEnding?.()) {
+    session.afterEnding = next;
+    session.receivedAt = performance.now();
+    return;
+  }
+  if (session) {
+    session.endReadyAt = next.endingWait ? (session.receivedAt ?? performance.now()) + next.endingWait : 0;
+    delete session.receivedAt;
+  }
   const startedHere = sending?.path === 'start';
   const localCue = sending?.cue;
   const request = sending;
@@ -335,7 +523,13 @@ function receiveRoom(next, resuming = false) {
   if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
-  if (!old || next.looks !== old.looks) window.CelestialWorld.syncLooks(next);
+  if (old?.idle || next.idle) syncRecovery(next);
+  const wasFinal = old?.match?.game.phase === 'end';
+  const isFinal = next.match?.game.phase === 'end';
+  // Keep the cast from the last roll through the closing pose and replay,
+  // even if a departing player has already given up their seats.
+  if (!(wasFinal && isFinal) && (!old || wasFinal || next.looks !== old.looks))
+    window.CelestialWorld.syncLooks(next);
   if (old && m.open && next.seats.some((id,i)=>old.seats[i]!==id)) {
     const names = travelerNames(next.players, next.seats);
     $('outfitWindow')?.updateSeats(names);
@@ -370,7 +564,10 @@ function receiveRoom(next, resuming = false) {
   }
   if (old?.revision === next.revision) {
     if (m.open && m.querySelector('#leaveRoom')) roomDetails();
-    if (next.players.some(p => !p.online)) feedback('A player disconnected. Open Room for details.');
+    if (isFinal && next.host !== next.you) {
+      const hint = $('table').querySelector('.stage .sub');
+      if (hint) hint.textContent = (s.end==='the Abyss' ? s.log[0][1]+' ' : '')+endingHostHint();
+    } else if (next.players.some(p => !p.online)) feedback('A player disconnected. Open Room for details.');
     return;
   }
   const prev = old?.match?.game;
@@ -379,7 +576,11 @@ function receiveRoom(next, resuming = false) {
     closeDialog();
     m.replaceChildren();
   }
-  if (m.open && !m.classList.contains('reference') && !$('outfitWindow')) closeDialog();
+  if (m.open && ((isFinal && !wasFinal) || (!m.classList.contains('reference') && !$('outfitWindow')))) closeDialog();
+  if (isFinal && !wasFinal) {
+    const sound = $('soundPanel');
+    if (sound?.hidePopover && sound.matches(':popover-open')) sound.hidePopover();
+  }
   s = next.match.game;
   showTable();
   const takeover = old && old.players.length !== next.players.length;
@@ -395,13 +596,18 @@ function receiveRoom(next, resuming = false) {
   if (live && !startedHere && !prev && !old.match && s.phase === 'spread') showOpening();
   render(live && prev ? next.match.castIndex : null, null, !!localCue);
   if (live) presentAction(prev,appliedCues);
-  if (takeover) feedback('Control has changed. Open Room to see who leads each traveler.');
+  if (takeover && s.phase !== 'end') feedback('Control has changed. Open Room to see who leads each traveler.');
   if (!m.open && !$('opening').open) focusDecision();
 }
 function clearRoom(message = '') {
+  if (message && session && online?.match?.game.phase === 'end' && window.CelestialWorld?.watchingEnding?.()) {
+    session.endingExit = message;
+    return;
+  }
   const last = session;
   if (last) discardPending();
   if (sending) finishUpdate(sending);
+  if (online?.idle) syncRecovery(null);
   session = online = null;
   window.CelestialWorld.syncLooks(null);
   last?.socket.disconnect();
@@ -450,15 +656,16 @@ function acceptUpdate(client, next) {
     client.pending.push(next);
     return;
   }
-  if (next.version <= online.version) return;
+  const base = client.afterEnding || online;
+  if (next.version <= base.version) return;
   if (next.base !== undefined) {
-    // Reconnect with a full snapshot if we ever miss the base for a patch.
-    if (next.base !== online.version || !online.match) return client.socket.io.engine.close();
-    next.looks ??= online.looks;
-    if (!next.match) next.match = online.match;
+    // Decode against the most recent snapshot even during local playback.
+    if (next.base !== base.version || !base.match) return client.socket.io.engine.close();
+    next.looks ??= base.looks;
+    if (!next.match) next.match = base.match;
     else {
       const game = next.match.game;
-      game.log = game.log.concat(online.match.game.log).slice(0, next.logLength);
+      game.log = game.log.concat(base.match.game.log).slice(0, next.logLength);
     }
   }
   receiveRoom(next);
@@ -517,6 +724,8 @@ function connectRoom(auth = null) {
   socket.on('state', next => acceptUpdate(client, next));
 }
 async function roomUpdate(path, data = {}, item = null) {
+  if (path === 'reset' && (window.CelestialWorld?.watchingEnding?.() ||
+      performance.now() < session?.endReadyAt)) return;
   if (sending) return feedback('Waiting for the current action to finish.');
   if (!session?.ready || !online) return;
   const client = session;
@@ -551,7 +760,9 @@ async function roomUpdate(path, data = {}, item = null) {
   }
 }
 function roomAction(name, args) {
-  if (!session?.ready || !online.match || !controls(online.match.decision)) return;
+  if (!session?.ready || !online?.match) return;
+  const owner = name === 'withdraw' && online.match.prompt ? s.a : online.match.decision;
+  if (!controls(owner)) return;
   // Allow immediate follow-ups until a decision needs the server (e.g. Roll
   // or End turn). Never replay a click against a result the player hasn't seen.
   const last = session.outbox.at(-1) ?? sending;
@@ -604,7 +815,7 @@ function roomAction(name, args) {
 }
 function browseRooms() {
   if (!roomBrowserEnabled || session || online) return;
-  pop('Browse rooms', '<div class="roomListBar"><span id="roomListStatus" role="status"></span>' +
+  pop('Public rooms', '<div class="roomListBar"><span id="roomListStatus" role="status"></span>' +
     '<button type="button" id="refreshRooms">Refresh</button></div><div id="roomList"></div>');
   const refresh = $('refreshRooms'), status = $('roomListStatus'), list = $('roomList');
   async function loadRooms() {
@@ -619,12 +830,13 @@ function browseRooms() {
       if (!response.ok) throw Error();
       const { rooms } = await response.json();
       if (!m.open || list !== $('roomList')) return;
-      status.textContent = rooms.length ? 'Choose a room to fill in its code.' : 'No rooms are listed right now.';
+      status.textContent = rooms.length ? 'Choose a room to fill in its code.' : 'No public rooms right now.';
       for (const room of rooms) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.innerHTML = '<span><strong>' + esc(room.hostName) + '</strong><span>' +
+        button.innerHTML = '<span><strong dir="auto"></strong><span>' +
           esc(journeyNames[room.journey]) + ' · ' + esc(room.count) + ' / 4 players</span></span><b>' + esc(room.code) + '</b>';
+        button.querySelector('strong').textContent = room.roomName;
         button.onclick = () => {
           closeDialog();
           $('roomCode').value = room.code;
@@ -671,6 +883,24 @@ function pasteInvitation(event) {
   $('entryError').textContent = valid ? '' : 'Paste a four-character code or an invite link for this site.';
   entryMode();
 }
+// Retain only the current unacknowledged join. This secret belongs to this
+// tab and is never included in an invitation, a local save or a public view.
+const joinKey = tabKey + '-join';
+let pendingJoin = null;
+function rememberJoin(value) {
+  pendingJoin = value;
+  try {
+    if (value) sessionStorage.setItem(joinKey, JSON.stringify(value));
+    else sessionStorage.removeItem(joinKey);
+  } catch {}
+}
+function joinRequest(name, code) {
+  if (pendingJoin?.code === code && pendingJoin.name === name) return pendingJoin;
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const joinRetry = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  rememberJoin({ name, code, joinRetry });
+  return pendingJoin;
+}
 let entering = false;
 async function enterLobby(joining) {
   if (entering || session || offlineFile) return;
@@ -687,12 +917,16 @@ async function enterLobby(joining) {
   $('home').inert = true;
   try {
     connectRoom();
-    const {token, ...initial} = await requestRoom(joining ? 'join' : 'create', {name, code});
+    const {token, ...initial} = joining
+      ? await requestRoom('join', joinRequest(name, code))
+      : await requestRoom('create', {name, code});
     try { localStorage.setItem('celestial-name', name); } catch {}
     session.auth = { code: initial.code, token };
     writeTab(session.auth);
+    rememberJoin(null);
     acceptSnapshot(session, initial, false);
   } catch (e) {
+    if (joining && e.status && e.status < 500) rememberJoin(null);
     clearRoom();
     $('roomCode').value = code;
     entryMode();
@@ -775,6 +1009,16 @@ function bootTable() {
   $('roomCode').value = invalidInvite ? '' : invite;
   entryMode();
   const saved = readTab();
+  if (saved?.token && !offlineFile && invite && invite !== saved.code)
+    return offerInvitation(saved, invalidInvite ? '' : invite);
+  if (!offlineFile && !saved?.token) {
+    try { pendingJoin = JSON.parse(sessionStorage.getItem(joinKey)); } catch {}
+    if (pendingJoin && !invalidInvite && (!invite || invite === pendingJoin.code)) {
+      $('displayName').value = pendingJoin.name;
+      $('roomCode').value = pendingJoin.code;
+      entryMode();
+    }
+  }
   if (saved?.token && !offlineFile && (!invite || invite === saved.code)) {
     feedback('Rejoining your room…');
     connectRoom(saved);

@@ -21,13 +21,13 @@
     pick:svg('<path d="M5 25q11 5 22 0M16 21V4l-8 8m8-8 8 8"/>'),
     leave:svg('<path d="M5 25q11 5 22 0M16 3v17l-8-8m8 8 8-8"/>'),
     view:svg('<path d="M2 16Q16-3 30 16 16 35 2 16Z"/><circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="2" fill="currentColor"/>'),
+    center:svg('<circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3"/><path d="M16 1v7M16 24v7M1 16h7M24 16h7"/>'),
     back:svg('<path d="M12 6L3 15l9 9M3 15h15q11 0 11 11"/>')
   };
   const byX=x=>document.querySelector('.board .tile[data-x="'+x+'"]');
   const sceneOn=()=>document.body.classList.contains('is-world') && !mainTable.hidden;
   let hud,current,styles,camera=false;
   const cbutton=(name,title)=>'<button id="hud-'+name+'" title="'+title+'" aria-label="'+title+'">'+icon[name]+'</button>';
-  const sub=i=>travelerStates[s.p[i].h.length].label;
   function paintPortraits(root){
     for (const c of root.querySelectorAll('canvas[data-face]')) {
       const i=Number(c.dataset.face), pen=c.getContext('2d');
@@ -45,8 +45,8 @@
     // The roster has one control per traveler. Only the book needs portrait buttons.
     if(selected==null)return '<span class="'+cls+'" aria-hidden="true">'+art+'</span>';
     return '<button class="'+cls+'" data-person="'+i+'" aria-pressed="'+
-      (selected===i)+'" style="--tint:'+colors[i]+'" title="'+esc(who(i)+' · '+sub(i))+
-      '" aria-label="'+esc(who(i))+' · '+sub(i)+' · Open Guides">'+art+'</button>';
+      (selected===i)+'" style="--tint:'+colors[i]+'" title="'+esc(who(i)+' · '+travelerLabel(i))+
+      '" aria-label="'+esc(who(i))+' · '+travelerLabel(i)+' · Open Guides">'+art+'</button>';
   }
   function faces(root,selected){
     root.innerHTML=s.p.map((_,i)=>portrait(i,selected)).join('');
@@ -119,7 +119,7 @@
         (viewed?' id="openGuides"':'')+(full!==name?' title="'+esc(full)+'"':'')+' style="--tint:'+colors[i]+'" aria-haspopup="dialog"'+
         ' aria-keyshortcuts="'+(i+1)+(viewed?' G':'')+'" aria-label="'+esc(caption)+'">'+portrait(i)+
         '<span class="companionText"><span class="reader">'+
-        '<b>'+esc(name)+'</b>'+(viewed && locked?icon.pin:'')+travelerStatus(p,true)+'</span>'+
+        '<b>'+esc(name)+'</b>'+(viewed && locked?icon.pin:'')+travelerStatus(i,true)+'</span>'+
         '<span class="lineHand" data-owner="'+i+'"'+(viewed?' id="carried"':'')+'>'+
         hand.map(g=>g.html).join('')+
         '</span></span></button>';
@@ -177,12 +177,14 @@
         add('offer-'+k,label,guideTitle(k),sigil(k),()=>b.click());
         continue;
       }
-      const key=['borrow','give','take','swap','leave','beacon'].find(c=>b.classList.contains(c));
-      if(key==='borrow'){
+      const key=['borrow','give','take','swap','leave','keepWatch'].find(c=>b.classList.contains(c));
+      if(key==='keepWatch'){
+        add(key,'Keep watch',pathName(Path.BeaconHill),icon.sun,()=>b.click());
+      }else if(key==='borrow'){
         const k=s.slot[here()],label=actionName(k);
         if(label)add(key,label,guideTitle(k),sigil(k),()=>b.click(),!!lesson);
       }else{
-        const symbol={give:icon.send,take:icon.pick,leave:icon.leave,swap:icon.swap,beacon:icon.sun}[key];
+        const symbol={give:icon.send,take:icon.pick,leave:icon.leave,swap:icon.swap}[key];
         if(key==='take' || key==='swap'){
           add(key,key==='take'?'Take':'Swap with',guideTitle(s.slot[here()]),symbol,()=>b.click(),!!lesson);
         }else add(key||'extra',b.textContent,'',symbol||icon.guides,()=>b.click(),!!lesson);
@@ -216,7 +218,7 @@
     }).join('');
     pop('<span style="color:'+colors[i]+'">'+esc(who(i))+'</span>’s Guides',
       '<div id="bookFaces" role="navigation" aria-label="Browse travelers" aria-keyshortcuts="1 2 3 4 G A D ArrowLeft ArrowRight"></div>'+
-      '<div class="bookPlace">'+travelerStatus(p)+(owner?'<small>Player '+owner+'</small>':'')+
+      '<div class="bookPlace">'+travelerStatus(i)+(owner?'<small>Player '+owner+'</small>':'')+
       '<button id="visitFoot">'+esc(loc(p.x))+' ›</button></div>'+
       '<div class="bookHand">'+(content||'<p class="emptyHand">No Guide walks beside you. Find one on a Dark Path or receive one from another traveler.</p>')+'</div>');
     m.classList.add('guideBook');
@@ -233,6 +235,7 @@
       items.map(([name],i)=>'<button data-way="'+i+'">'+esc(name)+'</button>').join('')+'</div>');
     const buttons=[...m.querySelectorAll('[data-way]')];
     for(const b of buttons) b.onclick=()=>run(items[+b.dataset.way][1]);
+    if(restore===null)return focusChoiceHeading();
     const index=items.findIndex(([,fn])=>fn===restore);
     buttons[Math.max(0,index)]?.focus();
   }
@@ -261,6 +264,7 @@
     }
   }
   function menu(restore){
+    if(!online && window.CelestialWorld.watchingEnding())return;
     const home=()=>showHome();
     const allowed=localGame();
     const first=online ? ['Room',roomDetails] : lesson ? ['Exit tutorial',exitTutorial] :
@@ -287,7 +291,7 @@
         ['Esc','Open the menu or close a panel'],
         ['W A S D','Navigate the menu'],
         ['F','Select the focused button'],
-        ['Tab','Move between controls'],
+        ['Tab','Focus the first choice, then the next'],
         ['Enter','Activate the focused control']
       ])+
       group('Camera',[
@@ -313,7 +317,7 @@
         ['1–4','Choose a traveler you control'],
         ['W A S D','Choose a reaction'],
         ['F','Send the reaction']
-      ])+'</div><p class="menuLine">Drag with one finger to turn and pinch with two to zoom. With a mouse, drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
+      ])+'</div><p class="menuLine">Drag with one finger to turn, drag with two to pan, or pinch to zoom. With a mouse, drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
     const back=document.createElement('button');
     back.id='backToMenu';
     back.textContent='Back to menu';
@@ -357,55 +361,11 @@
     const choices=current.nodes.filter(p=>p.can && byX(p.n)?.classList.contains('wanderer'));
     if(!choices.length)return;
     overlay('The Wanderer','Choose a longer route. The Wanderer is used when you move.',
-      choices.map(p=>[loc(p.n)+' · '+p.cue,()=>byX(p.n)?.click()]));
-  }
-  function landingHint(compact){
-    const tip=document.querySelector('.stage .landingTip');
-    if(tip)tip.textContent=compact?'Tap a name to preview. Pick an island, then confirm your move.':tip.dataset.normal;
-  }
-  // A single confirmation replaces the help line on a crowded board.
-  // Reuse the real Path button so that costs, consent and offers stay intact.
-  function aimLanding(n){
-    const panel=$('landingPreview');
-    if(!panel || !current || architectPick || lesson || travelPending())return false;
-    const clear=()=>{
-      delete current.aim;
-      panel.classList.remove('confirmRoute');
-      panel.hidden=true;
-      window.CelestialWorld.highlight(null);
-    };
-    if(n==null){clear();return true}
-    const options=current.nodes.filter(p=>p.can && !byX(p.n)?.disabled);
-    const i=options.findIndex(p=>p.n===n);
-    if(i<0)return false;
-    const path=options[i],target=byX(n),shot=current;
-    const title=path.found && Number.isInteger(path.kind)?path.title+' · '+path.place:path.title;
-    const action=path.cue==='Stay'?'Stay':path.cue==='Retrace'?'Retrace':'Move';
-    current.aim=n;
-    window.CelestialWorld.highlight(n);
-    panel.hidden=false;
-    panel.classList.add('confirmRoute');
-    panel.innerHTML='<button type="button" aria-label="Previous destination">‹</button>'+
-      '<button type="button" class="primary" aria-label="'+esc(target.title)+'">'+esc(action+' · '+title)+'</button>'+
-      '<button type="button" aria-label="Next destination">›</button>'+
-      '<button type="button" aria-label="Cancel destination">×</button>';
-    const [prev,move,next,cancel]=panel.children;
-    const browse=step=>aimLanding(options[(i+step+options.length)%options.length].n);
-    prev.onclick=()=>browse(-1);next.onclick=()=>browse(1);cancel.onclick=clear;
-    move.onclick=()=>{
-      if(shot!==current || current.aim!==n || target!==byX(n) || target.disabled || target.closest('[inert]') || travelPending())return;
-      clear();
-      target.click();
-    };
-    return true;
+      choices.map(p=>[loc(p.n)+' · '+p.cue,()=>byX(p.n)?.click()]),null);
   }
   function previewLanding(n,keyboard=false,label=false){
     const panel=$('landingPreview');
     if(!panel)return;
-    if(current.aim!=null){
-      if(!keyboard)return;
-      aimLanding(null);
-    }
     const p=current.nodes.find(node=>node.n===n && node.can && (keyboard || label || node.found));
     panel.hidden=!p;
     if(!p)return;
@@ -413,12 +373,14 @@
     const steps=Math.abs(n-current.here);
     const cost=p.cue==='Offer Guide'?'Offer a Guide':p.cue==='Martyr'?'Needs the Martyr':'';
     const guide=p.watcher==='?'?'Hidden Guide':p.watcher?'The '+p.watcher:'';
-    const action=steps?steps+(steps===1?' step':' steps'):'Stay here';
+    const watch=p.cue==='Keep watch';
+    const action=watch?p.cue:steps?steps+(steps===1?' step':' steps'):'Stay here';
     const info=Number.isInteger(p.kind)?paths[p.kind][1]:
       p.kind==='precipice'?'Face the Abyss Roll.':p.kind==='summit'?'Face the Enlightenment Roll on a later turn.':'';
     const parts=[p.title,p.found && Number.isInteger(p.kind) && p.place,action,guide,cost];
     if(byX(n)?.classList.contains('wanderer'))parts.push('The Wanderer');
-    const help=keyboard?'I to preview · Enter to move':
+    const help=keyboard?'I to preview · Enter to '+(watch?'keep watch':'move'):
+      watch?'Stay here instead of moving':
       label?info || (p.found?'Select the name to preview':'Revealed when you land here'):p.cue==='Stay'?'Select to stay':'Select the island to move';
     panel.innerHTML='<b>'+esc(parts.filter(Boolean).join(' · '))+'</b><span>'+esc(help)+'</span>';
   }
@@ -609,7 +571,7 @@
     if (hud) return;
     hud=$('starHUD');
     hud.innerHTML=
-      '<div id="upperWest"><button id="routeTag"></button><button id="returnGame" hidden></button></div>'+
+      '<div id="upperWest"><button id="routeTag"></button><button id="returnGame" hidden></button>'+cbutton('center','Center on the active traveler')+'</div>'+
       '<div id="upperEast">'+
       (localPlayEnabled?'<button id="undoFlight" hidden title="Undo last action" aria-label="Undo last action">'+icon.back+'</button>':'')+
       cbutton('map','View all islands (M)')+cbutton('view','Cinematic view (V)')+
@@ -630,6 +592,7 @@
     $('hud-view').onclick=()=>showCamera(true);
     $('exitLens').onclick=()=>showCamera(false);
     $('hud-map').onclick=()=>$('entirePath').click();
+    $('hud-center').onclick=()=>window.CelestialWorld.focus();
     if(localPlayEnabled)$('undoFlight').onclick=undo;
     $('pinGuide').onclick=choosePin;
     $('viewPrecipice').onclick=()=>window.CelestialWorld.lookAt(-1);
@@ -640,6 +603,7 @@
       if (typeof $('soundPanel').showPopover==='function' && $('soundPanel').matches(':popover-open')) return;
       const key=e.key.toLowerCase();
       if(current?.epilogue && !m.open && ['v','m'].includes(key))return;
+      if(window.CelestialWorld.watchingEnding() && !m.open && key!=='escape')return;
       // A traveler shortcut may replace the open book, never another dialog.
       if(!camera && (!m.open || m.classList.contains('guideBook'))) {
         if(key==='g') {
@@ -669,7 +633,7 @@
     });
   }
   let flashTimer=null;
-  // Only a committed reveal launches a star. The Observatory's two glimpses,
+  // Only a committed reveal launches a star. Stargazer’s Point's two glimpses,
   // undo, restoring a save and simply inspecting a card do not count.
   function awaken(previous) {
     if(!sceneOn() || !current || s.revealed.length!==previous.revealed.length+1 ||
@@ -707,9 +671,27 @@
     a.style.setProperty('--delay',delay+'ms');
     for(const effect of a.getAnimations?.()??[])window.CelestialReactions?.track(effect);
   }
+  // Phones have no persistent hover state. Compare only the two faces
+  // already disclosed by Stargazer’s Point, and commit on an explicit choice.
+  function compareStars(){
+    if(!sceneOn() || !mayPlay() || lesson || s.preview?.length!==2 || !pickingSky() ||
+       !(innerWidth<760 || innerHeight<=550 || matchMedia('(hover: none), (pointer: coarse)').matches))return false;
+    const turn=s.turn,actor=s.a,indices=s.preview.slice(),faces=indices.map(i=>s.spread[i]);
+    if(faces.some(k=>!skies[k]))return false;
+    pop('Stargazer’s Point','<div id="compareStars">'+faces.map((k,j)=>
+      '<article class="'+alignment(k)+'"><h3>'+esc(skyname(k))+'</h3><p>'+esc(skies[k][1])+'</p>'+
+      '<button type="button" class="choice" data-star="'+j+'" aria-label="Awaken '+esc(skyname(k))+'">Awaken</button></article>'
+    ).join('')+'</div>');
+    for(const button of m.querySelectorAll('[data-star]'))button.onclick=()=>{
+      if(!m.open || !mayPlay() || !pickingSky() || s.turn!==turn || s.a!==actor ||
+          s.preview?.length!==2 || indices.some((i,j)=>s.preview[j]!==i || s.spread[i]!==faces[j]))return;
+      closeDialog();
+      play('reveal',indices[+button.dataset.star]);
+    };
+    return true;
+  }
   let ending=null;
   function endingPrompt(stage,next){
-    if(camera)showCamera(false);
     const title=stage.querySelector('h2'),description=stage.querySelector('.sub');
     const actions=stage.querySelector('.controls');
     const recap=stage.querySelector('.hint');
@@ -724,13 +706,11 @@
     else title.textContent=s.log[0][1];
     prompt.append(title);
     stage.append(prompt);
-    description.textContent=online && online.host!==online.you?'Waiting for the host to return to the room.':'';
-    const skip=document.createElement('button'),replay=document.createElement('button');
-    skip.id='skipEnding';skip.textContent='Skip';
+    description.textContent=online ? endingHostHint() : '';
+    const replay=document.createElement('button');
     replay.id='replayEnding';replay.textContent='Replay';
-    skip.onclick=()=>window.CelestialWorld.replayEnding(false);
-    replay.onclick=()=>window.CelestialWorld.replayEnding(true);
-    stage.append(skip);actions.append(replay);
+    replay.onclick=()=>window.CelestialWorld.replayEnding();
+    actions.append(replay);
     // Use the final, public arrangement of the watch. A Guide may have
     // changed places several times. Count each one once, including the Summit.
     recap.className='rollOfGuides';
@@ -738,6 +718,18 @@
       (count===1?' Celestial':' Celestials')+' awakened</div><div class="names">'+
       roll.map(node=>'<span>The '+esc(node.watcher)+'</span>').join('')+'</div>';
     ending={stage,names:[...recap.querySelectorAll('span')],returning,step:-1,landed:null,done:null};
+  }
+  function endingLock(locked){
+    const stage=$('table').querySelector('.stage');
+    if(!stage)return;
+    stage.classList.toggle('playingFinale',locked);
+    const controls=stage.querySelector('.controls');
+    if(controls)controls.inert=locked;
+    // Practice and Studio have shortcuts outside the normal turn controls.
+    for(const id of ['returnGame','undoFlight','editSkyward']){
+      const button=$(id);
+      if(button)button.disabled=locked;
+    }
   }
   function endingFrame(f){
     if(!ending)return;
@@ -762,6 +754,7 @@
   }
   function sync(next,outfits) {
     mount(); current=next;styles=outfits;
+    if(next.final && camera)showCamera(false);
     current.lights=Array(12).fill(null);
     for(const k of s.revealed) {
       const side=alignment(k),index=s.spread.indexOf(k);
@@ -813,7 +806,6 @@
         tip.className='landingTip';
         tip.textContent=([...stage.querySelectorAll('button.die:enabled')].some(d=>!d.classList.contains('blockedOnly'))?'Glowing dice show options · ':'')+
           'Select a name to preview · Select an island to move';
-        tip.dataset.normal=tip.textContent;
         const panel=document.createElement('div');
         panel.id='landingPreview';panel.hidden=true;
         readout.append(tip,panel);
@@ -858,6 +850,7 @@
     if (next.nodes.some(p=>p.can)) steer(next.nodes);
     window.CelestialStars.sync();
     window.MoonDice.sync();
+    if(!m.open && s.preview?.length===2)compareStars();
   }
   function release() {
     ending=null;
@@ -872,8 +865,9 @@
     if(!sceneOn() || m.open || $('opening').open)return;
     const next=lesson ? document.querySelector('#quickActions .lessonTarget') ||
       document.querySelector('.stage .lessonTarget,.spread .lessonTarget,.landingRow button,#lessonControls .primary,#companions .lit') :
-      document.querySelector('.picking .back:enabled,.picking .preview:enabled') || document.querySelector('.stage .landingRow') || document.querySelector('.stage h2');
+      document.querySelector('.stage .landingRow');
+    if(!lesson && !next)return focusDecisionHeading();
     (next?.closest('.travelerLine')||next)?.focus?.({preventScroll:true});
   }
-  window.Skyward={sync,repaintLooks(){if(styles)paintPortraits(document)},release,awaken,party,guideBook,focus,menu,atlas,extraStep,previewLanding,aimLanding,landingHint,offscreen,endingFrame,unpin(){pins.delete(pinScope())}};
+  window.Skyward={sync,repaintLooks(){if(styles)paintPortraits(document)},release,awaken,party,guideBook,focus,menu,atlas,extraStep,previewLanding,offscreen,endingFrame,endingLock,compareStars,unpin(){pins.delete(pinScope())}};
 })();

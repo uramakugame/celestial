@@ -858,6 +858,21 @@
     }
     g.restore();
   }
+  // Follow the lantern and armillary cores modeled in islands.js. A Guide
+  // alone or a traveler still crossing intermediate islands cannot light them.
+  function watchLight(surface,v,stone,hill,t){
+    const k=stone.scale;
+    const {x,y,q,depth}=project(v,[stone.x+(hill?1:.833)*k,
+      stone.y+(hill?.96:.893)*k,stone.z-(hill?1.26:1.27)*k]);
+    if(depth<=.5 || surface.terrain?.occluded?.(x,y,depth-.23*k))return;
+    const g=surface.front, pulse=.5+.5*sin(t*2.5);
+    const size=clamp(q*k*.115,1.6*v.pixel,14*v.pixel);
+    g.save();
+    g.globalAlpha=stone.alpha;
+    light(g,x,y,size*(5.4+.6*pulse),hill?'#ffd074':'#83eaff',.48+.10*pulse);
+    star(g,x,y,size*(1+.24*pulse),hill?'#fff5cb':'#e3ffff');
+    g.restore();
+  }
   function pathGuide(surface,v,p,guide,t) {
     if(!guide || !guide.alpha)return;
     const {x,y,q,depth}=project(v,[guide.x,guide.y,guide.z]);
@@ -958,7 +973,7 @@
     // Real Path names remain public at every scale. Only undiscovered
     // islands have a numbered title. Costs and distance live in the preview.
     const title=compact && endpoint && small?p.title.replace(/^The /,''):p.title;
-    const instruction=['Select','Deselect','Swap','Stay','Catch','Landing'].includes(p.cue);
+    const instruction=['Select','Deselect','Swap','Stay','Keep watch','Catch','Landing'].includes(p.cue);
     const detail=instruction?p.cue:'';
     const tight=compact && small;
     const regular=compact?(tight?11.5:12):(small?12:15)+(active?1:0);
@@ -1122,6 +1137,13 @@
       if(!p.faceDown)islandGlow(surface.sky,v,stone,p);
       if(p.mist<1 && g.drawImage)pathMist(g,v,p,t);
       if(p.picked && !v.cinema)architectMark(surface,v,p,stone,t);
+      if(p.kind===Path.BeaconHill || p.kind===Path.Observatory){
+        const watching=scene.pawns.some((person,i)=>{
+          const m=anim.motions[i];
+          return person.canWatch && person.n===p.n && (!m.moved || (!m.to && m.walk===1));
+        });
+        if(watching)watchLight(surface,v,stone,p.kind===Path.BeaconHill,t);
+      }
       pathGuide(surface,v,p,guide,t);
       if(v.epilogue?.home && p.n>0 && p.lamp){
         const pass=v.epilogue.depart+(scene.light-p.n)*v.epilogue.stride;

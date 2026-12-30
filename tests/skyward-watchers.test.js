@@ -14,7 +14,7 @@ const {snapshot,seatAt,view,project,item,guideItem,cm}=world.CelestialScene;
 const {pick,draw}=world.CelestialArt;
 function sceneAt(n=0,slots={1:0,'-1':8},known=false) {
   const sample={
-    journey:'5/5',p:[{x:n,h:[],name:'Jade'}],a:0,turn:6,phase:'before',
+    journey:'5/5',p:[{x:n,h:[],name:'Jade'}],a:0,turn:6,phase:'before',origin:n,revealed:[],
     map:{1:8,'-1':1},seen:{0:true,1:true,'-1':known},known:{'-1':known},slot:slots
   };
   world.sample=sample;
@@ -40,7 +40,7 @@ function render(scene,{
   const surface={front:ctx,sky:ctx,terrain};
   const paint=(time,redraw=false)=>draw(surface,v,scene,{motions,reveals},time,[0],redraw);
   const nodes=paint(0,true);
-  return {nodes,words,v,terrain,paint,ctx,get:n=>nodes.find(p=>p.n===n)};
+  return {nodes,words,v,terrain,paint,ctx,motions,get:n=>nodes.find(p=>p.n===n)};
 }
 test('Celestial impact rings follow Origin or the original traveler on a shared island',()=>{
   const scene=sceneAt();
@@ -89,7 +89,7 @@ function checkTrails(scene,expected,wide=false) {
     assert.deepEqual(ends.sort((a,b)=>a-b),expected,'one trail per landing, hover='+hover);
   }
 }
-test('Sunrise Pass, Radiance and the Wanderer show every trail on a modified six and a natural six',()=>{
+test('Dawn’s Passage, Radiance and the Wanderer show every trail on a modified six and a natural six',()=>{
   sceneAt(-2,{1:8,'-2':5},true);
   vm.runInContext(`
     s.log=[]; s.map[-2]=Path.SunrisePass; s.seen={0:true,1:true,'-2':true};
@@ -99,6 +99,69 @@ test('Sunrise Pass, Radiance and the Wanderer show every trail on a modified six
   checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-4,-3,-1,0,1,2]);
   world.roll([6,2]);
   checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-5,-4,-3,-1,0,1,2,3]);
+});
+// Count just the glint at the modeled flame or lens, independent of all
+// other Guide, island and sky lights on the drawing surface.
+const watchPoints=[[-1,0,[1,.96,-1.26]],[1,9,[.833,.893,-1.27]]];
+function meterWatch({ctx,get,v,paint},n,local){
+  const stone=item(get(n));
+  const center=project(v,local.map((u,i)=>[stone.x,stone.y,stone.z][i]+u*stone.scale));
+  let lights=0;
+  ctx.createRadialGradient=(x,y)=>{
+    if(Math.hypot(x-center.x,y-center.y)<.01)lights++;
+    return {addColorStop(){}};
+  };
+  return (time,redraw=false)=>{lights=0;paint(time,redraw);return lights};
+}
+test('Both landmarks light with a traveler but only the Watchfire offers Keep watch',()=>{
+  for(const [n,kind,local] of watchPoints){
+    sceneAt(n,{[n]:0},true);
+    world.sample.map[n]=kind;
+    Object.assign(world.sample,{phase:'after',dice:[5,2],rolled:true});
+    const scene=snapshot(world.canKeepWatch()?[{x:n,stay:'Keep watch'}]:[]);
+    const view=render(scene,{zoom:.8,pitch:.48});
+    const lights=meterWatch(view,n,local);
+    assert.equal(view.words.some(w=>w.s==='Keep watch'),kind===0);
+    assert.equal(view.get(n).watcher,'Seer');
+    const m=view.motions[0];
+    assert.equal(lights(.5),1);
+    m.moved=true;m.walk=.5;
+    assert.equal(lights(.9),0,'a traveler mid-hop does not light the watch');
+    m.walk=1;m.to=[0,0,0];
+    assert.equal(lights(1.2),0,'intermediate contact does not light the destination');
+    m.to=null;
+    assert.equal(lights(1.4),1,'landing lights the watch');
+    scene.pawns[0].n=0;
+    assert.equal(lights(1.8),0,'a Guide alone cannot maintain the watch');
+  }
+});
+test('The lantern and armillary follow eligible keepers between turns and as Transcendence changes',()=>{
+  const {Fool,Transcendence}=vm.runInContext('({Fool:Guide.Fool,Transcendence:Sky.Transcendence})',world);
+  for(const [n,kind,local] of watchPoints){
+    sceneAt(0,{[n]:0},true);
+    const s=world.sample;
+    s.map[n]=kind;
+    s.p.push({x:n,h:[Fool],name:'Pearl'},{x:0,h:[],name:'Iris'});
+    const scene=snapshot([]);
+    const view=render(scene,{zoom:.8,pitch:.48});
+    const lights=meterWatch(view,n,local);
+    const check=(expected,reason)=>{
+      Object.assign(scene,snapshot([]));
+      assert.equal(lights(.6,true),expected,reason);
+    };
+    check(0,'only the Fool carrier stands there');
+    s.p[2].x=n;
+    Object.assign(view.motions[2],{moved:true,walk:.75});
+    check(0,'the eligible companion has not landed yet');
+    view.motions[2].walk=1;
+    check(1,'an eligible companion joins the carrier');
+    s.p[1].h=[];s.slot[n]=Fool;
+    check(1,'the placed Fool has no effect alone');
+    s.revealed=[Transcendence];
+    check(0,'the placed Fool affects both keepers even on another turn');
+    s.revealed=[];
+    check(1,'quieting Transcendence restores the watch immediately');
+  }
 });
 test('Current and reachable islands show just their names, including at a distance',()=>{
   sceneAt(0,{1:0,'-1':8},true);
@@ -174,7 +237,7 @@ test('A waiting Guide does not leak its name or hidden Path through the 3D scene
   const {get,words}=render(before,{zoom:.9});
   assert.ok(get(-1).lamp);
   assert.ok(words.some(({s})=>s==='Hidden Guide'));
-  assert.ok(!words.some(({s})=>s.includes('Architect')||s.includes('Echo Cave')));
+  assert.ok(!words.some(({s})=>s.includes('Architect')||s.includes('Echoing Depths')));
   const known=sceneAt(0,{1:0,'-1':8},true);
   assert.equal(known.nodes.find(p=>p.n===-1).watcher,'Architect');
   // Zoom out enough to include the full-size revealed island and its name.
@@ -217,7 +280,7 @@ test('The Guide and separate name both select the Path at either pixel density',
     checkPath(v,p);
     assert.ok(separate(p.rect,p.watchRect));
     assert.equal(words.filter(a=>a.s==='The Seer').length,1);
-    assert.equal(words.find(a=>a.s==='Temple of Return').y,p.rect.py);
+    assert.equal(words.find(a=>a.s==='The Waystone').y,p.rect.py);
     for(const rect of [p.rect,p.watchRect])assert.equal(pick(nodes,rect.px,rect.py),p);
     assert.equal(pick(nodes,p.lamp.x,p.lamp.y),p);
     assert.ok(!get(0).lamp && !get(0).watchRect);
@@ -263,7 +326,7 @@ test('A waiting Guide rises by the chosen distance, including the 50 cm default'
 test('The Guide stays above the center during reveal and never bobs with its glow',()=>{
   const {tiles}=world.CelestialProfile.data;
   const scene=sceneAt(1,{1:0},true);
-  scene.nodes.find(p=>p.n===1).kind=10; // Glass Ridge
+  scene.nodes.find(p=>p.n===1).kind=10; // Cloud’s Edge
   try {
     for(const [yaw,pitch,zoom,scale,amount] of [
       [.39,.23,.95,100,1],[-.75,.23,.75,125,1],[.75,.35,1.2,70,1],[.12,.28,.8,125,.7]
@@ -299,7 +362,7 @@ test('At low and steep angles the current Guide, its name and the Path remain vi
     assert.equal(p.lamp.x,pt.x);
     assert.equal(p.lamp.y,pt.y);
     assert.equal(words.filter(({s})=>s==='The Seer').length,1);
-    assert.equal(words.filter(({s})=>s==='Temple of Return').length,1);
+    assert.equal(words.filter(({s})=>s==='The Waystone').length,1);
     for(const box of [p.lamp,p.watchRect,p.rect])assert.equal(pick(nodes,box.px,box.py),p);
     // The jewel has a near face of its own. Its stone stays behind it.
     assert.ok(terrain.occluded(pt.x,pt.y,pt.depth));

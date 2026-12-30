@@ -355,7 +355,7 @@ function suite(){
     delete saved.journey;
     delete saved.hermit;
     delete saved.usedGuides;
-    delete saved.beaconUsed;
+    delete saved.keptWatch;
     delete saved.landingFall;
     delete saved.shieldedLegacy;
     start('9/9');
@@ -638,6 +638,44 @@ function suite(){
     eq(s.phase,'done');
     eq(here(),0);
   });
+  test('The Watchfire offers Keep watch, with no travel or duplicate sound',()=>{
+    controlled();
+    s.map[-1]=Path.BeaconHill;arrive(me(),-1);begin();roll([5,2]);
+    const a=worldHarness(false);a.sync();
+    const node=inspectNode(a.scene(),-1);
+    assert(node.can && node.primary);eq(node.cue,'Keep watch');
+    const prior=structuredClone(s);
+    a.tap(-1);
+    eq(s.phase,'done');eq(here(),-1);assert(s.keptWatch);
+    same(journeyCues(prior,s),['beacon']);
+    a.sync();assert(!a.motion().moved);
+    same(journeyCues(s,s),[]);
+    eq(inspectNode(a.scene(),-1).can,false);
+  });
+  test('Stargazer’s Point reads the sky without offering a stay on a Light win',()=>{
+    controlled();guarded(1);
+    s.map[1]=Path.Observatory;arrive(me(),1);begin();roll([5,2]);
+    const scene=read();
+    assert(observing());
+    const node=inspectNode(scene,1);
+    eq(node.can,false);eq(node.cue,'');
+    assert(inspectNode(scene,2).can);
+  });
+  test('An occupied beacon gives a successful Abyss roll a distant landing without revealing skipped Paths',()=>{
+    controlled();
+    s.map[-1]=Path.BeaconHill;arrive(me(),-5);begin();roll([5,2]);
+    assert(!inspectNode(read(),-1).can,'a Guide alone cannot light the Watchfire');
+    arrive(s.p[1],-1);
+    const a=worldHarness(false);a.sync();
+    const hill=inspectNode(a.scene(),-1);
+    eq(hill.cue,'The Watchfire');assert(hill.can);
+    const prior=structuredClone(s);
+    a.tap(-1);eq(here(),-1);eq(s.test,false);
+    same(s.seen,prior.seen);same(journeyCues(prior,s),['move','move','move','move']);
+    window.CelestialWorld.sync(pathChoices());a.flush(215);
+    eq(a.motion().step,-4);assert(a.motion().walk<1);
+    a.flush(2400);eq(a.motion().walk,1);
+  });
   test('All discovered Paths and both thresholds remain individually targetable in wide view',()=>{
     const scene=complete('9/9');
     for(const [w,h] of [[340,240],[680,360],[1240,360]]){
@@ -768,6 +806,11 @@ function suite(){
         preventDefault:noop,...options,
       });
     };
+    // Captured fingers stay at screen coordinates even if a pan takes
+    // the original island entirely out of the rendered view.
+    const touch=(name,id,x=0,y=180)=>pointerEvents[name]({
+      button:0,pointerId:id,isPrimary:id===7,pointerType:'touch',clientX:x,clientY:y,preventDefault:noop
+    });
     const tap=(n,pointerType='touch',part)=>{
       event('pointerdown',n,0,0,{pointerType},part);
       event('pointerup',n,0,0,{pointerType},part);
@@ -783,11 +826,35 @@ function suite(){
       return prevented;
     };
     const up=key=>documentEvents.keyup({key});
-    return {flush,advance,ui,taps,tap,hover,key,root,flags,local,event,sync,boardNodes,painted,views,scene:()=>worldScene,
+    return {flush,advance,ui,taps,tap,touch,hover,key,root,flags,local,event,sync,boardNodes,painted,views,scene:()=>worldScene,
       motion:()=>motions[s.a],shown:()=>shown,
       area,down,up,blur:()=>windowEvents.blur(),visible:()=>documentEvents.visibilitychange(),
       finale:()=>finale,people:()=>shown.people.map(person=>person.i)};
   }
+  test('Crowded phone boards inspect labels and commit a single island tap without guessing a swipe',t=>{
+    const previews=inspectionLog(t);
+    for(const [w,h] of [[390,844],[667,320]]){
+      controlled();roll([6,2]);
+      const a=worldHarness();
+      a.area.clientWidth=w;a.area.clientHeight=h;
+      a.ui.routeLens={getBoundingClientRect:()=>({left:w/2-106,top:h-64,width:212,height:64})};
+      a.sync();
+      const state=before();
+      const target=inspectNode(a.scene(),-1);
+      assert(target.can && !target.found);
+      a.tap(-1,'touch','rect');
+      same(previews.splice(0),[['path',-1]]);
+      // No intervening pointermove on a fast swipe ending over a legal island.
+      a.event('pointerdown',-1,9,0,{pointerType:'touch'});
+      a.event('pointerup',-1,0,0,{pointerType:'touch'});
+      same(a.taps,[]);
+      eq(before(),state);
+      a.tap(-1,'touch');
+      same(a.taps,[-1]);
+      eq(here(),-1);
+      eq(s.phase,'discover');
+    }
+  });
   test('An unrevealed Light label previews without starting an offer until the island is tapped',t=>{
     controlled();roll([5,2]);
     const a=worldHarness(),previews=inspectionLog(t);
@@ -938,6 +1005,10 @@ function suite(){
         a.event('pointermove',0,25,8,options);
         a.event('pointerup',0,25,8,options);
       }
+      const touch=a.touch;
+      touch('pointerdown',7,100);touch('pointerdown',8,200);
+      touch('pointermove',7,130);touch('pointermove',8,230);
+      touch('pointerup',7,130);touch('pointerup',8,230);
       world.lookAt(1);world.followTraveler(2);
       assert(!a.flags.has('freeCamera'));
     };
@@ -994,7 +1065,7 @@ function suite(){
     const initial=a.views.at(-1);assert(!initial.wide);
     a.sync();eq(initial.yaw,a.views.at(-1).yaw);
   });
-  test('The Observatory on turn one keeps the traveler in view throughout both inspections',()=>{
+  test('Stargazer’s Point on turn one keeps the traveler in view throughout both inspections',()=>{
     controlled();
     s.map[2]=Path.Observatory;
     s.p[1].x=2;
@@ -1041,13 +1112,59 @@ function suite(){
     eq(a.local.get('celestial-3d-view'),'true');
     eq(before(),beforeCamera);
   });
+  test('Two-finger drags preserve zoom and tilt, then let go without picking a Path',()=>{
+    for(const [w,h,firstUp] of [[390,844,7],[844,390,8]]){
+      controlled();roll([5,2]);
+      const a=worldHarness(),camera=window.CelestialWorld,touch=a.touch;
+      a.area.clientWidth=w;a.area.clientHeight=h;a.sync();
+      const state=before(),lens=camera.camera(),center=()=>project(a.views.at(-1),worldPoint(0));
+      const origin=center();
+      touch('pointerdown',7,100);touch('pointerdown',8,200);
+      // Simulate a little finger-spacing noise during a parallel swipe.
+      touch('pointermove',7,130,195);touch('pointermove',8,231,195);a.flush();
+      assert(a.flags.has('freeCamera'));
+      assert(center().x>origin.x && center().y>origin.y);
+      same(camera.camera(),lens);
+      const moved=center();
+      touch('pointerup',firstUp,160);touch('lostpointercapture',firstUp,160);
+      touch('pointermove',15-firstUp,320);touch('pointerup',15-firstUp,320);a.flush();
+      same(center(),moved);same(camera.camera(),lens);
+      camera.focus();a.flush();
+      assert(!a.flags.has('freeCamera'));
+      same(a.taps,[]);eq(before(),state);
+    }
+  });
+  test('Two fingers combine zoom and pan, suppress symmetric drift and discard canceled motion',()=>{
+    controlled();roll([5,2]);
+    const a=worldHarness(),camera=window.CelestialWorld,touch=a.touch;
+    a.sync();
+    const state=before(),lens=camera.camera(),distance=a.views.at(-1).distance;
+    touch('pointerdown',7,100);touch('pointerdown',8,200);
+    touch('pointermove',7,90);touch('pointermove',8,210);a.flush();
+    assert(!a.flags.has('freeCamera'));
+    assert(a.views.at(-1).distance<distance);
+    const zoom=camera.camera().zoom;
+    touch('pointermove',7,100,195);touch('pointermove',8,250,195);
+    // Finishing before the next frame still applies the last complete pair.
+    touch('pointerup',8,250,195);touch('pointerup',7,100,195);a.flush();
+    assert(a.flags.has('freeCamera'));
+    assert(Math.abs(camera.camera().zoom-zoom*1.25)<1e-6);
+    eq(camera.camera().yaw,lens.yaw);eq(camera.camera().pitch,lens.pitch);
+    camera.focus();a.flush();
+    const held=camera.camera();
+    touch('pointerdown',7,100);touch('pointerdown',8,200);
+    touch('pointermove',7,160);touch('pointercancel',7,160);
+    touch('pointermove',8,280);touch('pointerup',8,280);a.flush();
+    assert(!a.flags.has('freeCamera'));same(camera.camera(),held);
+    same(a.taps,[]);eq(before(),state);
+  });
   test('Pinch uses both fingers to zoom the camera without moving a traveler or changing tilt',()=>{
     for(const [w,h,firstUp] of [[390,844,7],[844,390,8]]){
       controlled();roll([5,2]);
       const a=worldHarness(),camera=window.CelestialWorld;
       a.area.clientWidth=w;a.area.clientHeight=h;a.sync();
       const state=before(),lens=camera.camera(),start=a.views.at(-1).distance;
-      const touch=(name,id,x)=>a.event(name,1,0,0,{pointerId:id,isPrimary:id===7,pointerType:'touch',clientX:x,clientY:180});
+      const touch=a.touch;
       touch('pointerdown',7,120);touch('pointerdown',8,220);
       touch('pointermove',8,260);a.flush();
       assert(a.views.at(-1).distance<start);
@@ -1065,15 +1182,15 @@ function suite(){
     controlled();roll([5,2]);
     const a=worldHarness(),camera=window.CelestialWorld;
     a.sync();
-    const touch=(name,id,x=0)=>a.event(name,1,x,0,{pointerId:id,isPrimary:id===7,pointerType:'touch'});
+    const touch=a.touch;
     const state=before();
     touch('pointerdown',7);touch('pointerdown',8,80);touch('pointerdown',9,35);
     const initial=camera.camera();
     touch('pointermove',8,120);
     same(camera.camera(),initial);
-    touch('pointercancel',9);touch('pointermove',8,1200);
+    touch('pointercancel',9);touch('pointermove',8,1200);a.flush();
     eq(camera.camera().zoom,180);
-    touch('pointermove',8,16);
+    touch('pointermove',8,16);a.flush();
     assert(Math.abs(camera.camera().zoom-28)<1e-8);
     touch('lostpointercapture',8);touch('pointerup',7);
     touch('pointerdown',7);touch('pointerdown',8,90);a.blur();touch('pointerup',7);
@@ -1381,22 +1498,30 @@ function suite(){
       }
     }finally{journeyAudio.play=saved}
   });
-  test('Both five-island falls schedule four distinct contacts and a final impact at every speed',()=>{
+  test('An empty landing adds one footfall, then the final impact, at every speed',()=>{
     const saved=journeyAudio.play,original=window.CelestialProfile.data.speed;
     try{
-      for(const speed of [45,100,180])for(const kind of ['fall','hardFall']){
+      for(const speed of [45,100,180])for(const kind of ['fall','hardFall'])for(const modifiers of [false,true]){
         controlled();window.CelestialProfile.data.speed=speed;
+        // Empty every Dark Path. The slide still ends on the next island.
+        for(let n=1;n<=5;n++){s.slot[n]=s.slot[-n];delete s.slot[-n];s.seen[n]=true}
+        if(modifiers){
+          s.map[1]=Path.GlassRidge;arrive(me(),1);resetSpread(Sky.Undertow);begin();
+        }
+        roll([1,kind==='fall'?5:6]);
+        const origin=here(),count=(kind==='fall'?2:3)+(modifiers?2:0);
+        commands.move(origin-count);eq(s.phase,'catch');commands.fall();eq(here(),origin-count);
         const heard=[];
         journeyAudio.play=([key],at)=>heard.push([key,at]);
-        const motion=window.CelestialScene.hopMotion([0,0,0],0,-5,100,kind==='fall'?'Fall':'Hard Fall');
+        const motion=window.CelestialScene.hopMotion(worldPoint(origin),origin,here(),100,s.landingFall);
         beginFootfalls(motion,[kind]);
         for(let n=100;n<motion.end;n+=16)soundFootfalls(motion,n);
-        eq(heard.length,6);eq(heard[0][0],'fallAir');
-        for(let i=1;i<=5;i++){
+        eq(heard.length,count+1);eq(heard[0][0],'fallAir');
+        for(let i=1;i<=count;i++){
           const [key,at]=heard[i];
-          eq(key,kind+(i===5?'Impact':'Step'));
+          eq(key,kind+(i===count?'Impact':'Step'));
           const touch=window.CelestialScene.hopFrame(motion,at+.001,read());
-          eq(touch.step,-i);eq(touch.walk,1);
+          eq(touch.step,origin-i);eq(touch.walk,1);
           assert(touch.contact<.001);
         }
       }
@@ -1513,7 +1638,7 @@ function suite(){
       me().h=send?[Shepherd,Seer]:[Shepherd];
       s.p[3].h=send?[]:[Seer];
       s.map[-3]=Path.Rampart;
-      s.map[3]=Path.FaultLine; // Hidden Valley would prevent the outgoing transfer.
+      s.map[3]=Path.FaultLine; // Veiled Valley would prevent the outgoing transfer.
       s.slot[3]=s.slot[-3];delete s.slot[-3];
       arrive(me(),-3);arrive(s.p[1],3);
       resetSpread(Sky.Duality);begin();
@@ -1653,6 +1778,8 @@ function suite(){
     window.CelestialWorld.replayEnding(true);a.flush();
     assert(!shot().landed && !shot().done);
     window.CelestialWorld.replayEnding(false);a.flush();
+    assert(!shot().done,'A second click cannot fast-forward a replay');
+    a.flush(duration);
     verifyHome(a);
     for(const reduced of [false,true]){
       const restored=worldHarness(reduced);

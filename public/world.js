@@ -19,6 +19,15 @@
   const {worldPoint,cm}=window.CelestialScene;
   let locked=false,editor=null,live=null,pinned=null;
   const editing=()=>!!live;
+  // Endings are local playback. A guest can be a full shot behind the host
+  // after backgrounding a phone. A closed tab never holds a room open.
+  let watching=false, hiddenSince=null;
+  function watchEnding(on) {
+    watching=on;
+    window.Skyward?.endingLock?.(on);
+    if(!on)hiddenSince=null;
+    else if(document.hidden && hiddenSince===null)hiddenSince=performance.now();
+  }
   const maxTilt=SceneProfile.cameraBounds.pitch[1]*Math.PI/180;
   const camera=()=>({zoom:zoom*100,yaw:yaw*180/Math.PI,pitch:pitch*180/Math.PI,locked,
     limits:SceneProfile.cameraBounds});
@@ -327,31 +336,17 @@
     clearTimeout(pendingPick.timer);
     pendingPick=null;
   }
-  // Measure the actual projected hit areas. A zoomed-in phone can still move
-  // directly, while even a long route on a tablet may need a second tap.
-  function compactLanding(){
-    if(!scene || architectPick || lesson || scene.phase!=='after' || !shown.length ||
-       (area.clientWidth>=940 && area.clientHeight>550))return false;
-    const choices=shown.filter(p=>p.can);
-    return choices.length>1 && choices.some((p,i)=>
-      (choices.length>=4 && p.pt.q<18*ratio) ||
-      choices.slice(i+1).some(q=>Math.hypot(q.pt.x-p.pt.x,q.pt.y-p.pt.y)<44*ratio));
-  }
-  function selectAt(e) {
+  function selectAt(e,pressed) {
     // Capture what was under the cursor on release. The scene keeps animating
     // while a mouse click waits for the possible second press.
-    let node=hit(e);
+    const node=hit(e);
+    // A moving camera must not turn a touch on a caption, another island
+    // or empty sky into a move when the finger lifts.
+    if(e.pointerType==='touch' && node?.can && !node.pathLabel &&
+       (pressed?.n!==node.n || pressed.pathLabel || pressed.badge))return;
     const box=area.getBoundingClientRect();
     const x=(e.clientX-box.left)*ratio,y=(e.clientY-box.top-hover)*ratio;
     const person=shown.people?.find(p=>Math.abs(x-p.x)<p.size*.36 && y>p.y-p.size && y<p.y+5);
-    const compact=compactLanding();
-    if(compact && !node && !person){
-      let nearest=22*ratio;
-      for(const p of shown)if(p.can){
-        const d=Math.hypot(p.pt.x-x,p.pt.y-y);
-        if(d<nearest){nearest=d;node=p}
-      }
-    }
     const target=node ? tileAt(node.n) : null;
     const activate=()=>{
       // Reading a Guide never commits a landing, even on a legal destination.
@@ -365,9 +360,8 @@
       }
       if (person && !node?.can && !architectPick && window.Skyward) {window.Skyward.guideBook(person.i);return}
       if (target && target===tileAt(node.n) && !target.disabled && !target.closest('[inert]')){
-        if(node.can && (compact || scene.aim!=null) && window.Skyward?.aimLanding?.(node.n))return;
         target.click();
-      }else if(scene.aim!=null)window.Skyward?.aimLanding?.(null);
+      }
     };
     if(e.pointerType!=='mouse'){activate();return}
     const pick=pendingPick={x:e.clientX,y:e.clientY};
@@ -383,11 +377,37 @@
     drag=null;
     area.style.cursor='grab';
   }
+  function pinch(prior,gap) {
+    if(prior<8 || gap<8 || gap===prior || busy() || scene.epilogue)return;
+    zoomBy(gap/prior);
+    limitCamera();
+  }
+  function touchPair(touches){
+    if(touches.size!==2)return null;
+    const [a,b]=touches.values();
+    return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+      gap:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+  }
+  // Pointer moves arrive one finger at a time. Read both together before
+  // painting so parallel drags don't briefly pinch or clip the zoom limit.
+  function applyTouch(){
+    if(!drag?.touchMoved)return;
+    drag.touchMoved=false;
+    const prev=drag.pair,now=touchPair(drag.touches);
+    if(!prev || !now || busy() || scene.epilogue || !cam){drag.pair=now;return}
+    // Accumulate small movements independently so a steady hand doesn't
+    // switch off the automatic lens or detach the camera from the traveler.
+    if(Math.abs(now.gap-prev.gap)>=Math.max(2,prev.gap*.015)){
+      pinch(prev.gap,now.gap);
+      prev.gap=now.gap;
+    }
+    const dx=now.x-prev.x,dy=now.y-prev.y;
+    if(panLocked() || Math.hypot(dx,dy)>=2){
+      panBy(-dx,dy);
+      prev.x=now.x;prev.y=now.y;
+    }
+  }
   function bindCamera() {
-    const span=touches=>{
-      const [a,b]=touches.values();
-      return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-    };
     area.addEventListener('pointerleave',()=>highlight(null));
     area.addEventListener('contextmenu',e=>e.preventDefault());
     area.addEventListener('pointerdown',e=>{
@@ -398,6 +418,8 @@
         drag.touches.set(e.pointerId,e);
         if(drag.tile){editor.drop(drag.tile,true);drag.tile=null}
         drag.pinching=drag.moved=true;
+        drag.pair=touchPair(drag.touches);
+        drag.touchMoved=false;
         return;
       }
       if (![0,1,2].includes(e.button) || !e.isPrimary) return;
@@ -413,7 +435,10 @@
         Math.hypot(e.clientX-pendingPick.x,e.clientY-pendingPick.y)<9;
       cancelPick();
       drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,moved:false,key:scene,panning,double};
-      if(e.pointerType==='touch')drag.touches=new Map([[e.pointerId,e]]);
+      if(e.pointerType==='touch'){
+        drag.touches=new Map([[e.pointerId,e]]);
+        if(!editing())drag.pressed=hit(e);
+      }
       if(editing() && !drag.panning) {
         const node=hit(e);
         if(node)drag.tile=editor.grab(node,cam,ratio,surface.layers[0]);
@@ -424,12 +449,11 @@
       if(e.pointerType==='touch'){
         const touches=drag?.touches;
         if(!touches?.has(e.pointerId))return;
-        const prior=touches.size===2?span(touches):0;
         touches.set(e.pointerId,e);
         if(drag.pinching){
-          if(prior>=8 && !busy() && !scene.epilogue){
-            const gap=span(touches);
-            if(gap>=8 && gap!==prior){zoomBy(gap/prior);limitCamera()}
+          if(touches.size===2){
+            drag.touchMoved=true;
+            wake();
           }
           return;
         }
@@ -460,7 +484,16 @@
     });
     function release(e,canceled){
       if(drag?.touches){
-        if(!drag.touches.delete(e.pointerId) || drag.touches.size)return;
+        if(!drag.touches.has(e.pointerId))return;
+        // Keep a short drag that ended between frames. Canceled input and
+        // extra contacts only reset the baseline for the remaining fingers.
+        if(!canceled)applyTouch();
+        drag.touches.delete(e.pointerId);
+        if(drag.touches.size){
+          drag.pair=touchPair(drag.touches);
+          drag.touchMoved=false;
+          return;
+        }
         if(drag.pinching)return cancelDrag();
       }
       if (drag?.id!==e.pointerId) return;
@@ -470,9 +503,11 @@
         drag=null;area.style.cursor='grab';return;
       }
       const tap=e.button===0 && !drag.panning && !drag.moved && scene===drag.key && !document.body.classList.contains?.('cleanSky');
-      const double=drag.double;
+      const {double,pressed}=drag;
+      // A quick swipe can end without an intermediate pointermove.
+      if(drag.touches && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>=5)return cancelDrag();
       drag=null; area.style.cursor='grab';
-      if(tap && !busy())double?focus():selectAt(e);
+      if(tap && !busy())double?focus():selectAt(e,pressed);
     }
     area.addEventListener('pointerup',e=>release(e,false));
     area.addEventListener('pointercancel',e=>release(e,true));
@@ -499,7 +534,7 @@
   }
 
   function setView(value) {
-    if(!localPlayEnabled || typeof value!=='boolean' || editing())return;
+    if(!localPlayEnabled || typeof value!=='boolean' || editing() || watching)return;
     const changed=mode!==value;
     mode=value;
     if(typeof journeyPreview==='undefined' || !journeyPreview)write('view',mode);
@@ -517,7 +552,17 @@
     document.addEventListener('keydown',keyPan,true);
     document.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()),true);
     document.addEventListener('focusin',()=>held.clear());
-    document.addEventListener('visibilitychange',()=>{held.clear();cancelPick();if(document.hidden)cancelDrag();else wake()});
+    document.addEventListener('visibilitychange',()=>{
+      held.clear();cancelPick();
+      if(document.hidden){
+        if(watching && hiddenSince===null)hiddenSince=performance.now();
+        cancelDrag();
+      }else{
+        if(watching && hiddenSince!==null && finaleAt!==null)finaleAt+=performance.now()-hiddenSince;
+        hiddenSince=null;
+        wake();
+      }
+    });
     window.addEventListener('blur',()=>{held.clear();cancelPick();cancelDrag()});
     // A short object URL also works on engines which cap CSS variable lengths.
     let imageURL=window.CelestialSky;
@@ -541,7 +586,7 @@
     root.innerHTML='<div class="worldSky"></div>'+
       '<div class="shootingStars" aria-hidden="true"><i></i><i></i><i></i></div>'+
       '<div class="space" tabindex="0" role="group" '+
-      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Pinch, scroll or use plus and minus to zoom. Zero resets. Select any Path name to preview. Select a highlighted island to move.">'+
+      'aria-label="3D camera. Drag or use arrow keys to turn. After the first star lands, drag with two fingers, right-drag, Shift-drag, middle-drag or use WASD to pan. Double-click or press F to focus the active traveler. Pinch, scroll or use plus and minus to zoom. Zero resets. Select any Path name to preview. Select a highlighted island to move.">'+
       '<canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas><canvas aria-hidden="true"></canvas></div>'+
       '<div class="lens"><button id="entirePath" aria-pressed="false">View all</button>'+
       '<button id="zoomOut3D" aria-label="Zoom out" title="Zoom out">−</button>'+
@@ -603,7 +648,7 @@
       button.hidden=!localPlayEnabled || !!lesson;
       button.textContent=on?'Table':'Skyward';
     }
-    if (!on) {setTravelPending(false);document.body.classList.toggle('starFlight',false);resetPan();window.Skyward?.release();scene=null;cam=null;shown=[];return}
+    if (!on) {watchEnding(false);setTravelPending(false);document.body.classList.toggle('starFlight',false);resetPan();window.Skyward?.release();scene=null;cam=null;shown=[];return}
     if(localPlayEnabled)return syncBoard(options);
     if($('skywardFailure').open)return skywardUnavailable();
     try {syncBoard(options)} catch(e) {
@@ -700,8 +745,8 @@
     }else if(next.final!==prev.final || (wide && prev.opening && !next.opening))toggleAll(false);
     if(next.opening && !lesson)next.orbitStart=prev?.orbitStart??stamp;
     if(!next.arrival?.opening)document.body.classList.toggle('starFlight',false);
-    if (!next.final || !prev || reduced.matches) finaleAt=null;
-    else if (!prev.final) finaleAt=stamp;
+    if (!next.final || reduced.matches) finaleAt=null;
+    else if (!prev || !prev.final) finaleAt=prev || online?.endingWait>0 ? stamp : null;
     // This is the journey length, independent of the identically named card.
     next.epilogue=next.final>0 && !lesson;
     if(next.epilogue){
@@ -714,6 +759,7 @@
     scene=next;
     if(!prev || prev.opening!==next.opening)area.title='';
     window.Skyward?.sync(next,styles);
+    watchEnding(finaleAt!==null && !editing() && !lesson);
     syncTravel(stamp);
     measureParty=true;
     editor?.button();
@@ -736,11 +782,12 @@
     }
   }
   let launchView=null,lastView=null;
-  function replayEnding(replay) {
-    if(!scene?.epilogue || editing())return;
-    finaleAt=replay && !reduced.matches?performance.now():null;
+  function replayEnding() {
+    if(!scene?.epilogue || editing() || watching || reduced.matches)return;
+    finaleAt=performance.now();
+    watchEnding(true);
     scene.launch=null;
-    if(finaleAt!==null)journeyAudio.play(['enlightenment']);
+    journeyAudio.play(['enlightenment']);
     redraw();
   }
   function followEnding(v,flight){
@@ -846,7 +893,7 @@
       const top=stage?.getBoundingClientRect?.().top;
       stageTop=top>0?top/h:1;
       const rects=[...(stage?.querySelectorAll?.('#turnTools,.controls button,.dice,h2,.turnReadout,.openingWays')||[]),
-        $('routeLens'),$('upperWest'),$('upperEast'),
+        $('routeLens'),$('upperWest'),$('upperEast'),...(lesson?[$('lessonStrip')]:[]),
         ...($('table')?.querySelectorAll?.('.skyRow button, .skyRow .starName, .starPrompt')||[]),
         ...(architectPick ? stage?.querySelectorAll?.('.sub,.hint')||[] : [])]
         .map(el=>el?.getBoundingClientRect?.()).filter(b=>b?.width && b.height && b.height<h*.7);
@@ -864,6 +911,7 @@
     const shift=unobstructed?0:landscape?inset*.5:partyWidth*ratio*.4;
     const frameWidth=Math.max(.5*width,width-2*(inset-shift));
     const dt=clamp(now-lastTime,0,64);
+    applyTouch();
     advancePan(dt);
     const orbit=!!(film && shotStart!==null && !reduced.matches && !drag);
     const beat=orbit?(now-shotStart)*.00026:0;
@@ -1014,8 +1062,7 @@
       const amount=reduced.matches?1:clamp((now-contact)/680,0,1);
       if(amount===1)mistLandings.delete(n);else clearing.set(n,amount);
     }
-    for(const p of scene.nodes)p.hover=p.can && (scene.aim!=null?p.n===scene.aim:
-      highlightedPart==='island' && p.n===highlighted);
+    for(const p of scene.nodes)p.hover=p.can && highlightedPart==='island' && p.n===highlighted;
     const motions=movements.map(m=>m.count && !reduced.matches && now<m.end
       ? hopFrame(m,now,scene)
       : {...m,walk:reduced.matches || m.start===m.end?1:clamp((now-m.start)/(m.end-m.start),0,1)});
@@ -1051,11 +1098,6 @@
            [v.party,...(v.tray||[])].some(b=>b && Math.abs(b.px-p.x)<b.w/2 && Math.abs(b.py-p.y)<b.h/2))outside++;
       }
       window.Skyward.offscreen(outside);
-      const compact=compactLanding();
-      if(scene.compactLanding!==compact) {
-        scene.compactLanding=compact;
-        window.Skyward.landingHint?.(compact);
-      }
     }
     if(scene.arrival && (reduced.matches || now>=scene.arrival.start+scene.arrival.duration)){
       if(scene.arrival.opening)document.body.classList.toggle('starFlight',false);
@@ -1064,9 +1106,14 @@
     // Unlock after drawing the final pose, including any Fall recovery or
     // Martyr lead-in. A hidden tab catches up with the same animation clock.
     if(travelPending())syncTravel(now,true);
+    if(watching && elapsed>=endingDuration(scene.journey,s.end)+(online?endingReadMs:0)){
+      finaleAt=null;
+      watchEnding(false);
+      if(online && typeof finishRoomEnding==='function')finishRoomEnding();
+    }
     if(scene.shine && (reduced.matches || now>=scene.shine.start+scene.shine.duration))delete scene.shine;
     if (!reduced.matches) {
-      if (moving || orbit || waiting || finale<1 || (v.epilogue && !v.epilogue.done) || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || mistLandings.size || movements.some(m=>m.end>now)) wake();
+      if (watching || moving || orbit || waiting || finale<1 || (v.epilogue && !v.epilogue.done) || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || mistLandings.size || movements.some(m=>m.end>now)) wake();
       else {clearTimeout(idleTimer);idleTimer=setTimeout(wake,32)}
     }
   }
@@ -1079,6 +1126,6 @@
     return {x:p.x/ratio,y:p.y/ratio+hover,size};
   }
   init();
-  window.CelestialWorld={sync,startDescent,replayEnding,setView,isSkyward,cinema,highlight,transfer,pathExchange,beginTravel,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
+  window.CelestialWorld={sync,startDescent,replayEnding,watchingEnding:()=>watching,setView,isSkyward,cinema,highlight,transfer,pathExchange,beginTravel,stepSounds,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
     scriptedAnimation,reactionTarget,chooseStyle,syncLooks,refreshLooks,styleFor:i=>styles[i]};
 })();

@@ -37,9 +37,55 @@ test('Only the host can list a room, and the directory exposes only join informa
   assert.equal(updates[0].listed, true);
   assert.equal(updates[0].version, receipt.version);
   await request('journey', { ...auth(host), journey: '9/9' });
-  assert.deepEqual(await browse(), { rooms: [{ code: host.code, hostName: 'Luz', journey: '9/9', count: 2 }] });
+  assert.deepEqual(await browse(), { rooms: [{ code: host.code, roomName: 'Luz’s Room', journey: '9/9', count: 2 }] });
   await request('listing', { ...auth(host), listed: false });
   assert.deepEqual(await browse(), { rooms: [] });
+});
+
+test('Only the host can rename before play, without changing visibility or guest readiness', async t => {
+  const { request, subscribe } = table(t);
+  const host = await request('create', { name: 'Luz' });
+  const guest = await join(request, host, 'Ari');
+  const rename = roomName => request('rename', { ...auth(host), roomName });
+  assert.equal(host.roomName, 'Luz’s Room');
+  assert.equal(guest.roomName, host.roomName);
+  await assert.rejects(request('rename', { ...auth(guest), roomName: 'Stars' }), { status: 403 });
+  for (const bad of [null, 2, {}, '', '   ', '<b>', 'a\nb', 'x\u202ey', 'x\u2066y', '\ud800', '\u200b', '🌙'.repeat(41)])
+    await assert.rejects(rename(bad), { status: 400 });
+  assert.equal((await rename('🌙'.repeat(40))).roomName, '🌙'.repeat(40));
+  assert.deepEqual(await request('browse', {}), { rooms: [] });
+  await request('listing', { ...auth(host), listed: true });
+  const before = await ready(request, guest);
+  const updates = [];
+  const sub = subscribe(auth(guest), next => updates.push(next), assert.fail);
+  const named = await rename('  Cafe\u0301    &  "Stars"  ');
+  sub.detach();
+  assert.equal(named.roomName, 'Café & "Stars"');
+  assert.equal(named.listed, true);
+  assert.equal(named.revision, before.revision);
+  assert.equal(named.players[1].ready, true);
+  assert.deepEqual(updates.map(next => next.roomName), [named.roomName]);
+  assert.deepEqual(await request('browse', {}), {
+    rooms: [{ code: host.code, roomName: named.roomName, journey: '5/5', count: 2 }],
+  });
+  const started = await request('start', auth(host));
+  assert.equal(started.roomName, named.roomName);
+  await assert.rejects(rename('Too late'), { status: 409 });
+});
+
+test('When the host leaves, the default name follows the next host and chosen names persist', async t => {
+  const { request } = table(t);
+  for (const custom of [null, 'Aurora', 'Luz’s Room']) {
+    const host = await request('create', { name: 'Luz' });
+    const guest = await join(request, host, 'Ari');
+    if (custom) await request('rename', { ...auth(host), roomName: custom });
+    await request('listing', { ...auth(host), listed: true });
+    await request('leave', auth(host));
+    const inherited = await request('state', auth(guest));
+    assert.equal(inherited.roomName, custom ?? 'Ari’s Room');
+    assert.equal(inherited.listed, false);
+    assert.deepEqual(await request('browse', {}), { rooms: [] });
+  }
 });
 
 test('Full, offline and expired rooms disappear and a new host must opt in again', async t => {
@@ -341,6 +387,44 @@ test('Only the assigned player can act and the server rejects duplicate or inval
   assert.equal(after.match.game.phase, needsReroll ? 'oppression' : 'after');
   assert.equal(after.match.game.p[0].x, 0);
   assert.ok(after.match.game.dice.every((die) => die >= 1 && die <= 6));
+});
+
+test('A lost join receipt can be retried in a full room without reseating, resetting readiness or revealing the retry key', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ada' });
+  const data = { code: host.code, name: 'Luz', joinRetry: 'ab'.repeat(32) };
+  await request('listing', { ...auth(host), listed: true });
+  for (const invalid of [null, 123, 'x', 'zz'.repeat(32)])
+    await assert.rejects(request('join', { ...data, joinRetry: invalid }), { status: 400 });
+  const guest = await request('join', data);
+  const current = await request('state', auth(host));
+  for (const view of [current, await request('browse', {})]) {
+    assert.ok(!JSON.stringify(view).includes(data.joinRetry));
+    assert.ok(!JSON.stringify(view).includes(guest.token));
+  }
+  assert.ok(!JSON.stringify(guest).includes(data.joinRetry));
+  await assert.rejects(request('join', { ...data, name: 'Kai' }), { status: 409 });
+  await assert.rejects(request('join', { ...data, joinRetry: 'ef'.repeat(32) }), { status: 409 });
+  const third = await join(request, host, 'Kai');
+  const fourth = await join(request, host, 'Nova');
+  for (const person of [guest, third, fourth]) await ready(request, person);
+  const before = await request('state', auth(guest));
+  assert.deepEqual(await request('join', data), { ...before, token: guest.token });
+  await request('start', auth(host));
+  const playing = await request('state', auth(guest));
+  assert.deepEqual(await request('join', data), { ...playing, token: guest.token });
+});
+
+test('Reusing a join request after removal never restores the old credentials', async t => {
+  const { request } = table(t);
+  const host = await request('create', { name: 'Ada' });
+  const data = { code: host.code, name: 'Luz', joinRetry: 'ab'.repeat(32) };
+  const guest = await request('join', data);
+  await request('remove', { ...auth(host), id: guest.you });
+  const next = await request('join', data);
+  assert.notEqual(next.you, guest.you);
+  assert.notEqual(next.token, guest.token);
+  await assert.rejects(request('state', auth(guest)), { status: 401 });
 });
 
 test('Session tokens bind to one room only, removed sessions cannot rejoin by token', async (t) => {

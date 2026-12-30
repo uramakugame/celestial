@@ -173,11 +173,11 @@ test('The opening roll, rerolls, and flips sound different, even on repeated fac
     game.practiceReroll = [6];
   } });
   forced(['reroll'], 'rerollOppression');
-  table({ x: -1, dice: [1, 1] })(['reroll'], 'change', 'Echo Cave', 1);
+  table({ x: -1, dice: [1, 1] })(['reroll'], 'change', 'Echoing Depths', 1);
   table({ dice: [1, 2], sky: [Sky.Providence] })(['reroll'], 'change', 'Providence', 0);
 });
 
-test('The Observatory sounds only when a choice is committed, and Communion differs from Quiet Skies', () => {
+test('Stargazer’s Point sounds only when a choice is committed, and Communion differs from Quiet Skies', () => {
   const step = table({ x: 1, tile: Path.Observatory, dice: [2, 2] });
   step([], 'reveal', Sky.Radiance);
   step([], 'reveal', Sky.Harmony);
@@ -211,11 +211,12 @@ test('A voluntary descent, a fall and a hard fall differ, including Guardian res
   step(['leave'], 'leaveGuide', Guide.Fool);
   for (const [dark, cue] of [[5, 'fall'], [6, 'hardFall']]) {
     const rescue = table({ dice: [1, dark], ally: [Guide.Guardian] });
-    rescue([], 'move', -5);
+    const stop=dark===6?-3:-2;
+    rescue([], 'move', stop);
     rescue([cue, 'guardian'], 'catchFall');
     rescue(['take'], 'discover', 0);
     const decline = table({ dice: [1, dark], ally: [Guide.Guardian] });
-    decline([], 'move', -5);
+    decline([], 'move', stop);
     decline([cue], 'fall');
   }
 });
@@ -230,7 +231,31 @@ test('Swapping Guides sounds alike on both sides, distinct from swapping Paths',
   }
 });
 
-test('Giving and Beacon Hill wait for agreement, with distinct Shepherd send and receive cues', () => {
+test('Only deliberate watch plays the Watchfire, once, independently of the Shepherd', () => {
+  for (const [x, tile] of [[-1, Path.BeaconHill], [1, Path.Observatory]]) {
+    const watch = table({ x, tile, hand: [Guide.Shepherd, Guide.Seer], dice: [5, 2],
+      setup(game) { game.p[1].x = -5; } });
+    if (tile === Path.BeaconHill) {
+      watch(['beacon'], 'stay');
+      watch([], 'give', 1, Guide.Seer, true);
+      watch(['shepherdSend'], 'respond', true);
+      watch([], 'nextTurn');
+    } else {
+      assert.throws(() => watch([], 'stay'), /no longer available/);
+      watch(['move'], 'move', 0);
+    }
+    const balance = table({ x, tile, hand: [Guide.Shepherd, Guide.Seer], dice: [2, 3] });
+    balance([], 'settleTie');
+  }
+  const escape = table({ x: -5, dice: [5, 2], setup(game) {
+    game.map[-1] = Path.BeaconHill;
+    game.seen[-1] = true;
+    game.p[1].x = -1;
+  } });
+  escape(['move', 'move', 'move', 'move'], 'move', -1);
+});
+
+test('Giving waits for agreement, with distinct Shepherd send and receive cues', () => {
   for (const remote of [false, true]) {
     const step = table({ hand: [Guide.Shepherd, Guide.Seer], setup(game) {
       if (remote) game.p[1].x = -1;
@@ -240,9 +265,6 @@ test('Giving and Beacon Hill wait for agreement, with distinct Shepherd send and
     step([], 'give', 1, Guide.Seer, remote);
     step([remote ? 'shepherdSend' : 'give'], 'respond', true);
   }
-  const call = table({ x: -1, tile: Path.BeaconHill, setup(game) { game.p[1].x = -5; } });
-  call([], 'beacon', 1);
-  call(['beacon'], 'respond', true);
   const request = table({ hand: [Guide.Shepherd], ally: [Guide.Wanderer, Guide.Guardian] });
   request([], 'requestGuide', 1);
   request([], 'respond', false);
@@ -261,7 +283,7 @@ test('A borrowed Shepherd has its own cue even beside the recipient. A later gif
   step(['give'], 'respond', true);
 });
 
-test('Travel to the Temple of Return plays the movement cue', () => {
+test('Travel to the Waystone plays the movement cue', () => {
   const move = table({ dice: [4, 3], sky: [Sky.Benevolence], slot: {3: Guide.Weaver}, setup(game) {
     game.map[3] = Path.TempleOfReturn;
     game.seen[3] = true;

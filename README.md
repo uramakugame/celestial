@@ -8,14 +8,14 @@ Choose **Begin journey** to see **Gather your companions**. Enter a name and cre
 
 Production uses Skyward for every journey and for the Tutorial. In development, choose **Table** or **Skyward** under **Your view** while setting up the room. Table is the development default. Everyone can choose independently and change views from **Room** during play. The choice stays in this browser. Both views share the same rules, turn, decisions and sounds.
 
-In Skyward, choose a star above Origin to begin. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. On a touchscreen, drag with one finger to orbit and pinch with two to zoom. After the first star lands, right-drag or use WASD to pan. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On crowded phone boards, use the arrows to check your destination and tap **Move** to confirm. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
+In Skyward, choose a star above Origin to begin. At each decision, press **Tab** to highlight the first available choice. Tab again to move through the controls, or press **Enter** to confirm. The camera follows the first star to the starting traveler. Drag to orbit and scroll to zoom. On a touchscreen, drag with one finger to orbit and pinch with two to zoom. After the first star lands, drag with two fingers to pan, even while pinching. You can also right-drag or use WASD. Double-click the board to focus on the active traveler. Select an island to travel there. Select any Path name to preview it without moving. An undiscovered Path shows the location and any visible signs of a Guide. Its card stays hidden until someone lands there. On a phone, tap the island once to choose it. Pinch to zoom in if the islands are close together. Only the final landing clears the mist and resolves the Path. Arrival choices wait until the traveler finishes moving. Press **G** to open or close the Guide book and **1–4** to switch travelers. Facing Light, a falling traveler stumbles backward. Facing Dark, they fall forward.
 
 In Skyward, press **Space** to roll. Press **Esc** to open the Journey menu, move with **WASD** or the arrow keys, and press **F** to select **Keyboard shortcuts**. On the board, **F** focuses the active traveler.
 
 - **Tutorial** takes you through an opening round on the real table. Choose a direction, use a Guide, help a companion, explore matching dice and skip ahead to the Summit. The rolls are scripted. Back, Replay and Exit tutorial leave existing games and practice history intact.
 - **Solo play** uses the same room. Start the journey without inviting anyone to lead all four travelers.
 - **Play on this device** is available for development and the offline test export. The public beta leaves local saves untouched and only reconnects to online games.
-- **Browse rooms** shows online rooms whose hosts opted in. Rooms start private. Selecting **List in Browse rooms** publishes the room code, host name, journey and player count. Unlisting hides the room from new searches. Anyone who already has the code can still join. Full rooms and rooms without a connected host disappear from the list. Starting a game or changing hosts clears the listing.
+- **Browse rooms** shows public rooms. New rooms start private with a name such as **Luz’s Room**. Before play, the host can use the pencil to rename the room (up to 40 characters). Choosing **Public** shares the room name, code, journey and player count. Choosing **Private** hides it from new searches. Anyone who already has the code can still join. Full rooms and rooms without a connected host disappear from the list. Starting a game or changing hosts makes a room private again.
 - **Create room** starts a private online table. Enter a name, then select the room code to copy it or choose **Copy invite link**. Friends can paste either into the room code field on the same site and choose **Join room**. Joining reserves a place until someone leaves. Guests choose **Mark ready** and can select **Wait** to withdraw their confirmation. The host is ready by default and can choose **Begin journey** when everyone is online and ready. Changing the journey, group or seat assignment clears guest readiness. Everyone must join before play starts.
 
 | People | Turn order | Travelers per person |
@@ -39,11 +39,19 @@ Choose your journey in local setup or as room host.
 
 ## Online decisions and reconnects
 
-The server deals cards, rolls dice, validates actions and sends the same visible board to every participant. It withholds unrevealed cards. Only the person leading the current traveler acts, except when another person's decision is needed. A traveler can accept or decline a Guide or a call from Beacon Hill. When the Shepherd asks for help, the traveler chooses which Guide to send or may decline. The owner of the Martyr or Guardian decides whether to intervene. When someone controls both travelers, that person makes both decisions. Undo and Playtest stay on the local table.
+The server deals cards, rolls dice, validates actions and sends the same visible board to every participant. It withholds unrevealed cards. Only the person leading the current traveler acts, except when another person's decision is needed. A traveler can accept or decline a Guide. When the Shepherd asks for help, the traveler chooses which Guide to send or may decline. The owner of the Martyr or Guardian decides whether to intervene. When someone controls both travelers, that person makes both decisions. Undo and Playtest stay on the local table.
 
 Your table immediately shows choices about a visible Guide at your location, the Architect's swap and the Alchemist's flip. You can follow these with another action, including **Roll dice** or **End turn**. The server checks each action in order. Other players see confirmed changes. If a decision is rejected or the connection drops, your table returns to the confirmed board and cancels pending choices.
 
-Refresh in the same tab to recover your place. The invite contains only the room code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. A finished group's host can return everyone to the room.
+Refresh in the same tab to recover your place. The invite contains only the room code. A private credential stays in session storage, so closing a tab can lose access. A disconnected traveler waits for the player to return. After a minute, the remaining players can open **Room** and remove the disconnected player to take over their travelers. Leaving deliberately hands off control immediately. The host role passes on if needed. Opening a different invitation in that tab preserves the first seat and offers a separate tab for the new room. A retry after a lost join reply can recover the seat it just reserved.
+
+### The last roll
+
+Every ending plays through. The host can return the group to the room only after the shot and a brief pause for the closing line. Each Skyward screen keeps its own playback clock. A background tab pauses its animation and finishes when visible, even if the room has already moved on. No one has to acknowledge the ending. Leaving passes control without changing the returning traveler's appearance for those watching. On a closed host tab the usual one-minute disconnect grace period applies. Reduced motion shows a still ending while the shared timer runs.
+
+While a Guide offer, Shepherd request or Martyr request is unanswered, the sender can withdraw it. The travelers keep their positions, Guides and abilities. If a reply and a withdrawal cross, only the first one the server receives applies.
+
+After two minutes without a decision, the player can choose **I’m here** for more time. After another full minute, the host can confirm **Reassign** to remove the idle player and pass their travelers to the group. If the host is the one deciding, another player can do this. An unanswered optional request can only be cleared. No one loses their seat for taking time over an optional request. The game never rolls, moves, accepts an offer or removes a connected player automatically.
 
 ## Playing at the table
 
@@ -107,71 +115,87 @@ In each environment, set **Healthcheck Path** to `/health` and **Healthcheck Tim
 
 Deploy the public beta from `main`. The server uses Railway’s `RAILWAY_GIT_BRANCH` to enable local play and practice only on `development`. Production containers without a branch also default to rooms and Tutorial.
 
-Run **one replica**. Online rooms live in the server process and expire after six hours without contact. A restart or deployment ends active rooms. Local saves are separate. Allow WebSocket upgrades and Socket.IO polling on `/socket.io/`. The browser prefers WebSocket and falls back to polling when necessary. On reconnect, the tab authenticates again and fetches the full public board without resending any move.
+Run **one replica**. Allow WebSocket upgrades and Socket.IO polling on `/socket.io/`. The browser prefers WebSocket and falls back to polling when necessary. On reconnect, the original tab authenticates again and fetches the full public board without resending moves.
+
+### Persistent rooms
+
+1. Attach a separate private, writable volume for each environment, for example at `/data`. The container runs as `node`. Give that user write access to the mounted directory and keep it outside `public`.
+2. The server uses `rooms.sqlite` inside `RAILWAY_VOLUME_MOUNT_PATH`. To specify a different location, set `CELESTIAL_DB_PATH` to an absolute file path on the volume, for example `/data/rooms.sqlite`. The directory must already exist. The optional store uses built-in SQLite on Node 22.13+ or the bundled Node 26 container.
+3. Check the startup log for **Persistent room storage enabled.** A configured database that is unwritable, already locked or incompatible prevents startup. With both settings absent the server runs in memory, and restarting loses active rooms. Existing in-memory journeys cannot be migrated by the first deployment.
+
+Each accepted change saves the current private board, pending choices, traveler assignments and room setup before clients receive it. Seat credentials are stored as hashes. The room code alone cannot recover a player's seat. Rooms expire after six hours without contact, or immediately when the last participant explicitly leaves. Presence-only contact is checkpointed up to once per minute and on shutdown. Public rooms reappear after the host reconnects. Browser saves and the offline game remain separate.
+
+The private `journey_totals` table keeps anonymous totals per difficulty for starts, both outcomes, unfinished journeys that expired or were left by everyone, and turns and elapsed milliseconds for completed journeys. Elapsed time includes breaks and server downtime. No analytics endpoint or external tracker is used. To review the totals, query `SELECT * FROM journey_totals` on a consistent offline backup. The running server holds an exclusive lock. Protect the entire database and any backups because the active rooms table contains private game data.
 
 ## Public release checklist
 
-- [ ] Persist online rooms in SQLite on a writable Railway volume. Test reconnecting after a restart or deployment with traveler assignments, hidden cards, dice and pending decisions intact.
+- [ ] Check the development volume and restart during a live roll, then during a pending Guide offer. Confirm the same seats, hidden cards, dice and pending decision return, and that a late retry cannot replay the move. Verify production uses its own volume.
 
 ## Playtest dice and card interactions
 
 Open **Playtest** and choose a scenario. Presets use Departure. Use **Undo** to reverse individual changes. Practice stays separate in the current tab, including across refreshes when storage is available. Select **Return to journey** to leave practice.
 
-- **Light and Dark rerolls** puts the Weaver on Echo Cave under Providence. The Weaver can reroll either die. Echo Cave can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
+- **Light and Dark rerolls** puts the Weaver on Echoing Depths under Providence. The Weaver can reroll either die. Echoing Depths can reroll Dark. Providence needs a Light face of 1. Tap the highlighted dice or the relevant card to see the options.
 - **Oppression · Light 6** pauses on the opening six. Press **Reroll Light** to continue. A second six stands.
-- **The Observatory · choose a star** gives you matching 3s. Select two face-down Celestials, then awaken one. The other returns face down.
-- **The Rampart + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Rampart because Dark won and either die can supply the 6. The Alchemist can flip only Light 6 to 1 here. Replace the dice with matching faces to see the Alchemist fall silent.
+- **Stargazer’s Point · choose a star** gives you matching 3s. Select two face-down Celestials, then awaken one. The other returns face down.
+- **The Old Fortress + Reversal** starts at Light 6 and Dark 2. The lower die wins under Reversal. You may stay at the Old Fortress because Dark won and either die can supply the 6. The Alchemist can flip only Light 6 to 1 here. Replace the dice with matching faces to see the Alchemist fall silent.
 - **Meet on Light I** lets Player 1 move one step into Light to meet Player 2. Choose **Give Guide** to give the Shepherd before ending the turn. Player 2 keeps the Seer.
-- **Sunless Court · blocked sky** shows why a visible Celestial can be inactive for one turn.
-- **The Weeping Willow · Lost** adds 1 to Light on unequal faces. A Lost traveler also adds 1 to Dark. Try taking a Guide and watch the totals change.
+- **Twilight Terrace · blocked sky** shows why a visible Celestial can be inactive for one turn.
+- **Hard Fall + Undertow** crosses a guided Dark I and an empty Dark II to stop at guided Dark III.
+- **Willow + Reversal** shows an Attuned roll of Light 5 against Dark 6. The result is Balance at 6–6.
+- **The Weeping Willow · Lost** keeps the printed faces of Light 4 and Dark 5. The Willow shelters a Lost traveler from the usual +1 to Dark. Take any waiting Guide before rolling or after resolving the Fall.
 - **Stacked skies** shows Radiance, Duality, Communion, Isolation and Transcendence together. Borrow the Seer or set the dice to 3 / 3 and use Communion to quiet Isolation.
 - **Guardian · rescue** starts at Light 2 and Dark 5. Accept the rescue and pick up the Guardian to protect another traveler on their turn.
 - **Guardian · Hard Fall** starts at Origin with Light 2 and Dark 6. Select the fall to Dark III. The Guardian can catch you at Dark II, where you can pick it up and protect another traveler. Decline the rescue to land on Dark III instead.
-- **Undertow + Duality · fall** starts at Dark I with an empty Dark III. The Guardian can catch you at Dark III. Decline to fall all the way to the Precipice.
+- **Undertow + Duality · fall** starts at Dark I with an empty Dark III. The Guardian can catch you at Dark III. Decline to land on Dark IV.
 - **Summit · Transcendence** starts at the Summit with the Alchemist in hand and the Architect watching. Use the Architect before rolling or while deciding the roll. Both Guides can help in the same test.
 - **Shepherd · send once** starts at Dark I with the Shepherd and Weaver. Send the Weaver, then pick up the Seer. The Shepherd has acted this turn. Try leaving the Seer and moving to Dark II to see that a new pickup still uses the same turn.
 - **Shepherd · request** starts Lost at Light II. Use Transcendence to ask Player 2 for help through the watching Shepherd. Player 2 can send the Guardian or Wanderer, or decline.
-- **Fool + Reversal** shows Light 2 and Dark 6. Swap the Fool for the Seer to change the winner without rerolling.
-- **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Dark higher at Origin. The Seer catches the fall.
-- **Duality · optional rerolls** starts on Echo Cave with Light 1 and Dark 5. Tap either die to see the Weaver, Echo Cave and Providence. Each rerolls both dice. The Alchemist can flip the pair to Light 6 and Dark 2.
+- **Fool + Reversal** shows Light 2 and Dark 6. Choose **Leave Guide** and leave the Fool at the Watchfire. Reversal turns the Hard Fall into a Light win without rerolling. You can now choose **Keep watch**.
+- **Seer · catch a fall** starts at Dark IV. Move to Dark III and leave the Seer behind. On the next turn, use Playtest to roll Light 2 and Dark 6 at Origin. The empty landing on Dark II carries you one more step to the Seer.
+- **Duality · optional rerolls** starts on Echoing Depths with Light 1 and Dark 5. Tap either die to see the Weaver, Echoing Depths and Providence. Each rerolls both dice. The Alchemist can flip the pair to Light 6 and Dark 2.
 - **Duality + Oppression** starts at Light 6 and Dark 4. Press **Reroll both dice** to get Light 3 and Dark 5.
 - **Duality · double sixes** lets you choose a Celestial or flip both dice with the Alchemist for Quiet Skies. Try replacing the dice with double ones to reverse the choice.
-- **Origin · Undertow** starts Lost with Light 4 and Dark 5. The Lost bonus brings Dark to 6, so this is an ordinary fall. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark IV.
+- **Origin · Undertow** starts Lost with Light 4 and Dark 5. The Lost bonus brings Dark to 6, so this is an ordinary fall. Undertow carries you past the Weaver at Dark I. The Guardian can catch you at Dark II. Otherwise you fall to Dark III.
 - **Transcendence · Mercy’s Well** starts Lost with Light 4 and Dark 3. The extra point for Dark creates Balance, which Mercy’s Well turns into Light. Take the Wanderer and Reversal gives Dark the win. Leave the Wanderer watching Dark I to restore Balance and borrow its extra step toward Light I.
-- **Beacon Hill · rescue** invites a traveler back from the Precipice. Their next turn starts on Beacon Hill, safely away from the Abyss Roll.
-- **Temple of Return · shortcut** allows a direct move from Origin to Light III. Light I and II stay hidden and still need Guides before anyone can enter the Summit.
-- **Shrine of Vows · fixed dice** keeps Light 6 and Dark 2 despite Oppression, the Weaver and the Alchemist. The extra step from the Light 6 is still available.
+- **The Watchfire · Shepherd rescue** starts with the Shepherd and the Seer at the Watchfire. Send the Seer to the traveler at the Precipice and choose **Keep watch**. You can do these in either order.
+- **Follow the Watchfire · Abyss Roll** picks up with that traveler after a Light win. Choose Dark IV for the regular escape or the Watchfire to join the keeper.
+- **Stargazer’s Point · the Fool** starts with two travelers and the Fool on the Path under Transcendence. Swap the Seer for the Fool. Your companion can watch again while you carry the Fool.
+- **The Old Fortress · Shepherd** starts during a Hard Fall. Choose the Old Fortress to stay. The Shepherd can now request a Guide.
+- **Stargazer’s Point · passing through** starts with a Light win. Choose a destination as usual. If you are the last traveler to leave, the sky bonus ends.
+- **The Waystone · shortcut** allows a direct move from Origin to Light III. Light I and II stay hidden and still need Guides before anyone can enter the Summit.
+- **The Oathstone · fixed dice** keeps Light 6 and Dark 2 despite Oppression, the Weaver and the Alchemist. The extra step from the Light 6 is still available.
 - **Light 6 · extra step** gives one or two steps in either direction. Offer the Architect on Light II to leave a gap at Light I.
 - **Return across a gap** starts Lost at Light III. Stay there or go back to the Guide at Light I, crossing an unguarded Light II.
 - **Harmony + Communion · Balance** starts Attuned at Light 4 and Dark 5. Harmony turns the equal totals into a Light win. Replace the dice with double fives to reveal a Celestial or use Communion.
-- **The Fault Line + Harmony** starts with the same Balance. The active Fault Line takes precedence over Harmony and gives a Dark win.
-- **Temple of Silence + Transcendence** shows a watching Weaver and two carried Guides. Try a swap. All three still fall under the Temple’s rule.
-- **The Hidden Valley · Martyr** lets another player offer the Martyr as you enter. Swap your Weaver for the Martyr after landing.
-- **The Observatory · Communion** starts with double fours. A traveler at the Observatory lets you look at two hidden cards and awaken one. You can also quiet Isolation through Communion before looking.
+- **Narrow Crossing + Harmony** starts with the same Balance. The active Narrow Crossing takes precedence over Harmony and gives a Dark win.
+- **Abandoned Monastery + Transcendence** shows a watching Weaver and two carried Guides. Try a swap. All three still fall under the monastery’s rule.
+- **Veiled Valley · Martyr** lets another player offer the Martyr as you enter. Swap your Weaver for the Martyr after landing.
+- **Stargazer’s Point · Communion** starts with double fours. A traveler at Stargazer’s Point lets you look at two hidden cards and awaken one. You can also quiet Isolation through Communion before looking.
 
 ## Rules at a glance
 
 Shuffle the twelve Celestials once at setup. Choose one face-down Celestial to begin. Each card keeps its place for the whole journey. Resolve the dice after any rerolls and flips, including at a threshold.
 
 1. **Matching faces** take precedence over bonuses. Stay in place. Double ones bring Quiet Skies. Turn all Celestials face down in place, ending their effects. Pairs from 2 to 6 let you awaken a face-down Celestial. If you remember a card’s position, you can awaken it again.
-2. **Different faces** use the Guides in hand. Lost (zero) adds 1 to Dark, Guided (one) gives no bonus and Attuned (two) adds 1 to Light. The Weeping Willow adds 1 to Light, so an Attuned traveler there adds 2. The higher total wins, or the lower under Reversal.
-3. **Balance** means different die faces with equal totals. You usually stay in place. Mercy’s Well and Harmony each grant a Light win. The Fault Line gives a Dark win.
+2. **Different faces** use the Guides in hand. Lost (zero) adds 1 to Dark, Guided (one) gives no bonus and Attuned (two) adds 1 to Light. At the Weeping Willow, Lost travelers ignore the +1 to Dark and Guided travelers gain +1 to Light. Attuned travelers keep their usual +1 to Light. The higher total wins, or the lower under Reversal.
+3. **Balance** means different die faces with equal totals. You usually stay in place. Mercy’s Well and Harmony each grant a Light win. Narrow Crossing gives a Dark win.
 
 **Card effects** apply together whenever possible. When effects conflict, active Paths take precedence over Celestials.
 
 **Communion** lets you quiet a Celestial instead of awakening one on a pair of 2s through 6s. Turn one face-up card face down in its own spot. You can choose Communion itself. This works even under Isolation or with all twelve cards face up. Double ones still clear the entire sky.
 
-**The Observatory** is open while any traveler stands there, including one affected by the Fool. If the Fool affects the traveler revealing a Celestial, they reveal just one card. Otherwise, choose two face-down cards, look at both and awaken one. Return the other face down in its spot. If only one remains, reveal it as usual. Choose whether to use Communion before looking. Double ones still clear the sky.
+**Stargazer’s Point** is open while at least one traveler there is unaffected by the Fool. If the Fool affects the traveler revealing a Celestial, they reveal just one card. Otherwise, choose two face-down cards, look at both and awaken one. Return the other face down in its spot. If only one remains, reveal it as usual. Choose whether to use Communion before looking. Double ones still clear the sky.
 
 **Oppression** pauses the turn when the initial Light die shows 6, even on double sixes. The active player must reroll Light once, or both dice under Duality. Then resolve the new roll normally. A later six cannot trigger Oppression again.
 
-At the Shrine of Vows, the dice cannot be flipped or rerolled, including by Oppression. Hand bonuses and Reversal still apply.
+At the Oathstone, the dice cannot be flipped or rerolled, including by Oppression. Hand bonuses and Reversal still apply.
 
-**Benevolence** automatically makes Light Path effects dormant, even for Lost travelers. The Observatory and Temple of Return stay available. Sunless Court blocks Benevolence along with the other Light Celestials. While the Shrine of Vows is dormant, flips and rerolls work as usual, including the required Oppression reroll.
+**Benevolence** automatically makes Light Path effects dormant, even for Lost travelers. Stargazer’s Point and the Waystone stay available. Twilight Terrace blocks Benevolence along with the other Light Celestials. While the Oathstone is dormant, flips and rerolls work as usual, including the required Oppression reroll.
 
 All travelers start at Origin. Only Origin, the Summit and the Precipice start face up. A traveler reveals the Path and any waiting Guide where they land. Jumping or falling past a hidden Path leaves it hidden. A discovered Path stays visible for everyone.
 
-You may pick up, leave or swap a Dark Guide before rolling, while deciding the roll and after landing. A Light watcher always needs a replacement. Celestials apply at Origin from the opening reveal. Entering Origin still requires no Guide.
+You can take, leave or swap a Dark Guide before rolling, after landing and during rolls that do not show a Fall. During a Fall, you can still leave a Guide on an empty Dark space. A Light watcher always needs a replacement. Celestials apply at Origin from the opening reveal. Entering Origin still requires no Guide.
 
 **Share Guides before rolling, while deciding a roll or after landing.** The active traveler initiates each transfer. Changing your hand immediately updates bonuses, abilities and destinations for an open roll. Resolve mandatory rerolls first. Once you commit to a move or sky change, finish resolving it before sharing again.
 
@@ -179,31 +203,35 @@ Use **Give Guide** to offer any Guide, including the Shepherd, to a traveler on 
 
 **The Shepherd** can send another Guide or request one across any distance. The traveler you ask chooses which companion to send or declines. Once a Guide changes hands through the Shepherd, its ability is spent for the turn. With Transcendence, even a Lost traveler can ask through the Shepherd watching their space.
 
-In **the Hidden Valley**, you cannot receive Guides from other travelers, even through the Shepherd. You can still swap a companion with the Guide watching that space. Another traveler may offer the Martyr to watch the Hidden Valley as you enter, or to watch your next Light destination as you leave.
+In **Veiled Valley**, you cannot receive Guides from other travelers, even through the Shepherd. You can still swap a companion with the Guide watching that space. Another traveler may offer the Martyr to watch Veiled Valley as you enter, or to watch your next Light destination as you leave.
 
 Each active Guide may act once per turn when eligible. Exchanging a Guide never refreshes its ability. The Fool passively ignores helpful and harmful Path and Celestial effects. After a swap, ongoing effects and legal destinations update immediately. Completed actions stand.
 
-**Transcendence** lets you use the Guide watching your location without changing your hand. Sunless Court blocks Light Celestials, including Transcendence. Neutral Celestials still apply there.
+**Transcendence** lets you use the Guide watching your location without changing your hand. Twilight Terrace blocks Light Celestials, including Transcendence. Neutral Celestials still apply there.
 
-**Temple of Silence** prevents you from invoking Guides while you stand there, including a Guide borrowed through Transcendence. The restriction starts on arrival and ends as soon as you leave. The Fool’s passive protection overrides the Temple when you carry the Fool or when the Fool watches your space under Transcendence. Other travelers can still offer the Martyr or Guardian.
+**Abandoned Monastery** prevents you from invoking Guides while you stand there, including a Guide borrowed through Transcendence. The restriction starts on arrival and ends as soon as you leave. The Fool’s passive protection overrides the monastery when you carry the Fool or when the Fool watches your space under Transcendence. Other travelers can still offer the Martyr or Guardian.
 
-**Fall.** On a Dark win you must move one step toward Dark. Use eligible Guides and other abilities before committing, including the Architect. Select the highlighted destination to move, even if there is only one.
+**Fall.** On a Dark win, move one step toward Dark. Select the highlighted destination even if there is only one.
+
+**While a Fall or Hard Fall is pending**, you can reroll or flip the dice with available abilities, leave a Guide on an empty Dark space, or give a Guide to a traveler here. You cannot take or swap a Guide, invoke the Shepherd or exchange Paths with the Architect. A change of outcome immediately restores the usual choices. Once the Fall resolves, normal actions resume. Threshold rolls are exempt.
 
 **Hard Fall.** If Dark wins outright with a final 6 on the Dark die, move two steps toward Dark. A 6 with a bonus counts. A 5 with a bonus, double sixes and threshold tests are exempt. After either kind of fall, you may pick up, leave, swap, use and give Guides as usual before choosing **End turn**.
 
-Undertow and Glass Ridge each add one required step. Together they can bring a Hard Fall to four steps. Count those steps first. An empty landing drops you to the next Guide or the end of that side. In Darkness the Guardian can catch you at the first empty landing after the required steps. The Ledge can stop you there. The Rampart lets you stay on a Dark win with a 6.
+Undertow and Cloud’s Edge each add one required step. Together they can bring a Hard Fall to four steps. Count those steps first. Guides on spaces you cross have no effect. If you land on an empty Dark space, fall one extra step, stopping at the Precipice at the farthest. Do not check again. On the Light side, cross empty spaces until you reach a Guide or Origin. In Darkness the Guardian can catch you at the first empty landing after the required steps. Sparrow’s Rest can stop you there. The Old Fortress lets you stay on a Dark win with a 6.
 
-On a Light win, choose a step in either direction. A 6 showing on the Light die and the Wanderer each offer an extra step either way. Radiance and Sunrise Pass each offer one toward Light. These bonuses stack. You can jump gaps. A Light destination needs a Guide, which you can offer on arrival.
+On a Light win, choose a step in either direction. A 6 showing on the Light die and the Wanderer each offer an extra step either way. Radiance and Dawn’s Passage each offer one toward Light. These bonuses stack. You can jump gaps. A Light destination needs a Guide, which you can offer on arrival.
 
 **Retrace** toward Dark along a continuous stretch of discovered locations, even through Origin. If an empty Light space is immediately behind you, you may return directly to the nearest lower guided Light space or Origin. Each option uses your whole move.
 
-**Temple of Return** lets you travel directly to the revealed Temple on a Light win from Origin or Light if a Guide watches it. The trip uses your whole move. You can cross gaps, but you can only land at the Temple. If the Fool affects you where you start, you cannot take the shortcut. The Fool watching the Temple counts as a Guide and can affect you upon arrival under Transcendence.
+**The Waystone** lets you travel directly to the revealed Waystone on a Light win from Origin or Light if a Guide watches it. The trip uses your whole move. You can cross gaps, but you can only land at the Waystone. If the Fool affects you where you start, you cannot take the shortcut. The Fool watching the Waystone counts as a Guide and can affect you upon arrival under Transcendence.
 
-**Beacon Hill** lets you call one willing traveler per turn from deeper in Darkness, including the Precipice. You can call while standing there, even on arrival. You keep your move and the traveler brings their companions. Watching Guides stay in place. The Fool and Eclipse block the call.
+**The Watchfire** lights up while at least one traveler there is unaffected by the Fool. On your own Light win from deeper in Darkness, you may spend your movement to travel directly to the Watchfire. This includes a successful Abyss Roll. Eclipse or the Fool affecting you blocks this route.
+
+**Keep watch.** Only at the Watchfire can you spend a Light win to keep the fire lit. You can still share Guides, including through the Shepherd. The fire lights as soon as an eligible traveler arrives. Anyone carrying the Fool cannot keep watch. If the Fool is on the Path and Transcendence is active, nobody there can keep watch. A Guide alone cannot keep watch.
 
 Use the Architect once during your turn, even after arriving. Select a highlighted Path on the board, then another revealed ordinary Path on the same side. Selecting the first again clears the choice. Cancel or Escape exits without spending the ability. The dice, players and watching Guides stay in place.
 
-Every ordinary Light Path needs a Guide before anyone enters the Summit. You can offer the last Guide on the Summit itself. Finish the turn on arrival at either threshold and test on your next turn. At the Summit, Light wins the game for everyone. At the Precipice, Dark ends the journey in the Abyss. An opposite result takes you back one space toward Origin. You may give after returning. Matching faces keep you at the threshold until your next turn. Balance does the same unless Harmony grants a Light win. Tests offer no movement bonuses and cannot cause a Hard Fall.
+Every ordinary Light Path needs a Guide before anyone enters the Summit. You can offer the last Guide on the Summit itself. Finish the turn on arrival at either threshold and test on your next turn. At the Summit, Light wins the game for everyone. At the Precipice, Dark ends the journey in the Abyss. An opposite result takes you back one space toward Origin, with the option of a lit Watchfire on a successful Abyss Roll. You may give after returning. Matching faces keep you at the threshold until your next turn. Balance does the same unless Harmony grants a Light win. Tests offer no movement bonuses and cannot cause a Hard Fall.
 
 **Duality** makes every reroll and flip affect both dice together. Each ability keeps its own use limit. The Alchemist normally flips only the higher face once after rolling, including at a threshold, before bonuses or Reversal. With Duality the Alchemist can also flip doubles. Each die turns to its opposite face, so 1 becomes 6, 2 becomes 5 and 3 becomes 4, or vice versa.
 

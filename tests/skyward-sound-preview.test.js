@@ -80,7 +80,7 @@ function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:asyn
     localStorage:{getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)},
   });
   const close=()=>elements.soundPanel.beforetoggle({newState:'closed'});
-  return {api,ui:elements,picker,voices,themes,saved,close};
+  return {api,ui:elements,picker,voices,themes,saved,close,document};
 }
 
 test('Master preserves the previous mix and restores the scaled levels on reload',async()=>{
@@ -280,4 +280,21 @@ test('Recovering effects leaves an unrelated music error visible',async()=>{
   assert.deepEqual(voices.map(v=>v.slice),expected('take'));
   assert.equal(ui.soundNotice.hidden,false);
   assert.match(ui.soundNotice.textContent,/unavailable/);
+});
+
+test('Returning to the game retries a failed theme without replaying missed effects',async()=>{
+  let attempts=0;
+  const {document,themes,voices}=soundPanel(new Map(),async file=>{
+    if(file==='journey.mp3' && ++attempts===1)return {ok:false};
+    return {ok:true,arrayBuffer:async()=>file};
+  });
+  await settle();
+  assert.equal(attempts,1);
+  assert.equal(themes.length,0);
+  document.visibilitychange();await settle();
+  assert.equal(attempts,2);
+  assert.equal(themes.length,1);
+  assert.equal(voices.length,0);
+  document.visibilitychange();await settle();
+  assert.equal(attempts,2);
 });

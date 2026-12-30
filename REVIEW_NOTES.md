@@ -1,10 +1,47 @@
-# Celestial · Review follow-up
+# Celestial · Development review
 
-## Design status
+## Paths and landmarks
 
-The nine Guides and twelve Celestials are mechanically complete for this playtest. Benevolence applies automatically, including to Lost travelers. Check that the Observatory and Temple of Return still work and Sunless Court still blocks Benevolence.
+Select a revealed name on the board to see its flavor line above the effect. The card collection lists all sixteen Paths. The atlas keeps undiscovered locations hidden. Check Origin, the Summit and the Precipice as well. Existing card numbers and saved reroll limits carry over.
 
-Keep the sixteen Path effects for this playtest. Echo Cave, the Weeping Willow and Mercy’s Well each help travelers recover in Darkness. Watch for which one players seek out when Lost, Guided or Attuned.
+| Previous name | Current name | What to check |
+| --- | --- | --- |
+| Beacon Hill | The Watchfire | A traveler keeps the fire lit. A traveler deeper in Darkness can follow it on their own Light win. |
+| Echo Cave | Echoing Depths | Reroll Dark once, even across a reload. |
+| Sunrise Pass | Dawn’s Passage | On a Light win, take an optional step toward Light. |
+| Mercy’s Well | Mercy’s Well | Balance favors Light. The water rises to meet you. |
+| Hallowed Grove | Hallowed Grove | Dark Celestials have no effect here. |
+| The Rampart | The Old Fortress | A Dark win with either die showing 6 lets you stay. |
+| The Ledge | Sparrow’s Rest | Stop on an empty Dark landing after the required steps. |
+| The Weeping Willow | The Weeping Willow | Lost ignores +1 Dark. Guided gets +1 Light. Attuned keeps its usual +1 Light. |
+| Temple of Return | The Waystone | A Guide watching the revealed Path enables travel on a Light win from Origin or Light. |
+| The Observatory | Stargazer’s Point | While an eligible traveler is here, look at two and awaken one if at least two remain. A Light win still requires normal movement. |
+| Glass Ridge | Cloud’s Edge | Add one required step to a Fall or Hard Fall. |
+| The Fault Line | Narrow Crossing | Balance favors Dark. |
+| The Hidden Valley | Veiled Valley | Swapping with the watcher works even though you cannot receive a Guide. |
+| Shrine of Vows | The Oathstone | Rerolls and flips are blocked, including Oppression. |
+| Sunless Court | Twilight Terrace | Only Light Celestials are blocked. |
+| Temple of Silence | Abandoned Monastery | You cannot invoke Guides, including those borrowed through Transcendence. |
+
+## Rules to play through
+
+- **Hard Fall + Undertow** crosses a guided Dark I and an empty Dark II to land on guided Dark III. Check only the required landing. An empty Dark landing adds a single step, even if the next space is empty. Check the Guardian at the required landing. The Precipice remains the limit.
+- **The Old Fortress · Shepherd** offers the choice to stay. Resolve the Fall before asking for a Guide. Before a Fall, available dice actions, leaving a Guide and giving one to someone here still work. After resolving it, normal actions return.
+- **The Watchfire · Shepherd rescue** lets the keeper share a Guide remotely and spend a Light win staying put. In **Follow the Watchfire · Abyss Roll**, the traveler at the Precipice has already won Light and chooses between a single step and the shortcut.
+- **Fool + Reversal** starts with the Fool in hand. Leave the Fool, check the changed roll and choose Keep watch. In **Stargazer’s Point · the Fool**, Transcendence lets the watching Fool affect both occupants. Swap for the Fool. Your companion now enables the sky bonus while you cannot. A Guide alone cannot activate either Path.
+- **Willow + Reversal** gives Attuned Light 5 and Dark 6. The totals are 6–6 and resolve as Balance. Matching faces bypass bonuses. Test the Willow when Lost and Guided, and with Eclipse active.
+
+## Rooms, controls and endings
+
+- Rename a room and switch between Private and Public. Check the room name and headcount in Public rooms. Guests can mark ready or wait. Only the host can change room settings.
+- Refresh in the same tab during an offer. Withdraw it before the other traveler answers. No Guide changes hands. Test the idle warning after two minutes and manual recovery after another minute. An optional offer can be cleared without removing its recipient.
+- Let one tab finish the ending while another is hidden. Reopen the hidden tab after the host returns to the room. Its ending should finish independently. Repeat with a departing player.
+- In Skyward, check the first Tab on a fresh decision, one-tap travel on touchscreens, two-finger panning while zooming and the travelers standing on Origin at the title. Check the tutorial controls and all three journey descriptions.
+- Follow the [Railway checklist](README.md#persistent-rooms) before relying on recovery across deployments. With a writable volume, verify the private room checkpoint and anonymous totals per difficulty. Without a volume, restarts clear rooms.
+
+## Historical playtest notes
+
+The sections below document earlier builds. The review above and the current [rules](README.md) supersede their older Path names and mechanics.
 
 ## 0.12.0 · Harmony, Benevolence and the Shepherd
 

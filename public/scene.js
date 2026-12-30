@@ -16,7 +16,9 @@
   const meshes = new Map();
 
   function snapshot(options) {
-    const pawns = s.p.map((p,i)=>({n:p.x, i, h:p.h.slice(), name:who(i), color:colors[i]}));
+    const pawns = s.p.map((p,i)=>({
+      n:p.x, i, h:p.h.slice(), name:who(i), color:colors[i], canWatch:canWatch(i)
+    }));
     const nodes = [], hereNow = here();
     const pending = s.phase==='offer' || s.phase==='catch';
     const finishing = s.phase==='end';
@@ -40,8 +42,9 @@
       const status = watcher==='?' ? 'Waiting' : watcher || (!n ? '' : n<0 ? 'Empty' : 'Unguarded');
       const cue = arch ? (picked ? 'Deselect' : architectPick.first==null ? 'Select' : 'Swap') :
         chosen ? (n===s.catchAt && s.phase==='catch' ? 'Catch' : 'Landing') :
-        !route ? '' : route.stay ? 'Stay' : n>0 && !slot(n) ? hand().length ? 'Offer Guide' : 'Martyr' :
-        route.travel==='Retrace' ? 'Retrace' : route.travel ? 'Return' : 'Move';
+        !route ? '' : route.stay==='Keep watch' ? route.stay : route.stay ? 'Stay' :
+        n>0 && !slot(n) ? hand().length ? 'Offer Guide' : 'Martyr' :
+        route.travel==='Retrace' || route.travel===pathName(Path.BeaconHill) ? route.travel : route.travel ? 'Return' : 'Move';
       nodes.push({n,extent:n<0?darkLimit():lightLimit(),kind,title,place:loc(n),found,faceDown,status,watcher,cue,picked,can:!!(route||arch),primary:n===hereNow});
       if (chosen || arch || route) focus.push(n);
     }
@@ -105,7 +108,7 @@
   function victoryFrame(scene,elapsed) {
     const {active,light}=scene;
     if(scene.journey!=='9/9'){
-      const duration=scene.journey==='5/5'?3600:3000,time=clamp(elapsed,0,duration);
+      const duration=endingDuration(scene.journey),time=clamp(elapsed,0,duration);
       return {time,duration,progress:light*clamp(time/(duration-400),0,1),
         landed:time>=duration-600,done:time>=duration};
     }
@@ -116,7 +119,7 @@
     const home={...scene,pawns:scene.pawns.map(p=>p.i===active?{...p,n:0}:p)};
     const seat=seatAt(home,active);
     const stride=1550;
-    const arrival=depart+light*stride, duration=arrival+2050;
+    const arrival=depart+light*stride, duration=endingDuration(scene.journey);
     const time=clamp(elapsed,0,duration);
     const progress=clamp((time-depart)/stride,0,light);
     // Ease past each jewel without stopping between islands. A short rise in

@@ -39,6 +39,8 @@ function landingTile(x) {
   return tile && !tile.disabled && !tile.closest('[inert]') ? tile : null;
 }
 function landingPreview(route) {
+  if (route.stay === 'Keep watch') return { label:'Keep watch', detail:'Stay here instead of moving' };
+  if (route.escape) return { label:'Step to ' + loc(route.x), detail:'Leave the Precipice · 1 step' };
   if (route.stay) return { label:'Stay here', detail:route.stay === 'Blocked'
     ? routes().find(r => r.block)?.block || 'The way ahead is blocked.' : route.stay };
   const { x, travel, effects, fall, catchAt, soft } = route;
@@ -48,14 +50,18 @@ function landingPreview(route) {
     ...effects.map(name => name === 'Light 6' ? 'Light 6 win' :
       (name === gname(Guide.Wanderer) ? 'The ' : '') + name + ' +1'),
     soft && pathName(Path.Ledge),
-    fall && 'Through empty spaces',
+    fall && (x < 0 ? 'Empty landing +1' : 'Through empty spaces'),
     x > 0 && !slot(x) && (hand().length ? 'Offer a Guide' : 'Needs the Martyr'),
     catchAt !== null && 'The Guardian can catch you at ' + loc(catchAt),
   ].filter(Boolean).join(' · ');
+  if (travel === pathName(Path.BeaconHill)) return { label:'Follow the Watchfire', detail };
   return { label:(result() === 'Dark' ? 'Fall to ' : 'Move to ') + loc(x), detail };
 }
 function inspectWatcher(x) {
   inspect(x, undefined, 0, true);
+}
+function pathFlavor(line) {
+  return '<em class="pathFlavor">' + esc(line) + '</em>';
 }
 function inspect(x, owner, direction = 0, watching = false) {
   const places = boardNums();
@@ -84,7 +90,8 @@ function inspect(x, owner, direction = 0, watching = false) {
           : 'This space is empty. ' +
             (x > 0
               ? 'Someone must relinquish a Guide to enter.'
-              : 'Forced falls continue through it unless you reach the threshold.');
+              : isThreshold(x) ? 'No Guide waits here.'
+              : 'A fall landing here carries you one extra step, then stops.');
   const option = !watching && pathChoices().find((r) => r.x === x);
   const tile = option && landingTile(x);
   const preview = tile && landingPreview(option);
@@ -94,17 +101,19 @@ function inspect(x, owner, direction = 0, watching = false) {
       esc(preview.label) + '</button></div>' : back;
   const t = x === lightLimit() ? 'The Summit' : x === -darkLimit() ? 'The Precipice' : loc(x);
   const players = s.p.flatMap((p, i) => (p.x === x ? [esc(who(i))] : [])).join(', ');
+  const noKeeper = reveal && players && (k === Path.BeaconHill || k === Path.Observatory) &&
+    !s.p.some((p, i) => p.x === x && canWatch(i));
   pop(
     t,
     '<div class="pathReading">' +
     (preview ? '<p class="aqua" id="pathCost">' + esc(who()) + ' · ' + esc(preview.detail) + '</p>' : '') +
     (isPath(x)
       ? reveal
-        ? '<h3>' + paths[k][0] + '</h3><p>' + paths[k][1] + '</p>'
+        ? '<h3>' + paths[k][0] + '</h3>' + pathFlavor(paths[k][3]) + '<p>' + paths[k][1] + '</p>'
         : '<p>This Path is revealed when someone lands here.</p>'
       : !x
-        ? ''
-        : '<p>' +
+        ? pathFlavor(landmarkFlavor.origin)
+        : pathFlavor(x > 0 ? landmarkFlavor.summit : landmarkFlavor.precipice) + '<p>' +
           (x > 0
             ? 'Every Light Path needs a Guide before you enter. Offer a Guide here if needed. Win the Enlightenment Roll on a later turn.'
             : 'You must face an Abyss Roll here, even when no Guide remains. A Dark win ends the game for everyone.') +
@@ -116,6 +125,9 @@ function inspect(x, owner, direction = 0, watching = false) {
       '</p>' +
       (slot(x) && (x>0 || s.known[x])
         ? '<h3>The '+gname(s.slot[x])+'</h3><p>'+guides[s.slot[x]][1]+' · '+guides[s.slot[x]][2]+'</p>' : '') +
+      (noKeeper ? '<p class="aqua">' + (k === Path.Observatory
+        ? 'The Fool prevents everyone here from reading the sky.'
+        : 'No one here can keep watch while affected by the Fool.') + '</p>' : '') +
       (players ? '<p class="aqua">' + players + '</p>' : '') + '</div>' + footer + pager,
   );
   if (preview) {
@@ -154,7 +166,7 @@ const guideNotes = [
   'The Guardian leaves your hand and stays on the Path where the traveler lands.',
   'If they decline, you can ask again. To pass the Shepherd itself, choose Give Guide.',
   'Volunteer the Martyr when another traveler reaches an unguarded Light space. It stays there until replaced.',
-  'Movement, offerings and threshold rules still apply.',
+  'The Fool also affects you while watching your Path under Transcendence. You cannot light the Watchfire or read the sky at Stargazer’s Point. Movement, offerings and threshold rules still apply.',
   'You can skip a gap, but every ordinary Light Path needs a Guide before you enter the Summit.',
   'Choose two Paths on the same side. Select the first again to change your choice. Travelers and Guides stay in place.',
 ];
@@ -234,7 +246,7 @@ function showCards(index, focus = true) {
       effect,
     ]);
     note =
-      'Use each active ability once per turn. The Shepherd can send or request a Guide even while deciding a roll. The Fool is passive. The same timing applies at thresholds.';
+      'Use each active ability once per turn. During a Fall, you may change the dice, leave a Guide or give one to a traveler here. Other actions return after landing or if the outcome changes. Threshold rolls are exempt.';
   } else if (index === 3) {
     headers = ['Celestial', 'Alignment', 'Effect'];
     rows = Object.values(alignments).flat().map((i) => [
@@ -247,7 +259,9 @@ function showCards(index, focus = true) {
     headers = ['Path', 'Timing', 'Effect'];
     rows = paths
       .slice(dark ? 0 : 8, dark ? 8 : 16)
-      .map(([name, effect, timing]) => [name, timing, effect]);
+      .map(([name, effect, timing, line]) => [
+        name, timing, '<div>' + pathFlavor(line) + effect + '</div>',
+      ]);
     note =
       ((dark ? darkLimit() : lightLimit()) === 9 ? 'All eight Paths are dealt. ' : 'Four of eight Paths are dealt. ') +
       (dark ? 'The Precipice is the Dark threshold.' : 'The Summit is the Light threshold.');
@@ -323,7 +337,7 @@ function historyView() {
       s.stats.draws +
       ' Celestials · ' +
       s.stats.falls +
-      ' long falls · ' +
+      ' extended falls · ' +
       s.stats.tests +
       ' thresholds</div>' +
       join(s.log.map(([i, t]) => '<p><b>' + i + '</b> &nbsp; ' + esc(t) + '</p>')),
@@ -394,6 +408,9 @@ function setup() {
       '</button>',
   );
   // Keep the four names in turn order. Only the people controlling them change.
+  $('localJourney').onchange = event => {
+    $('localJourneyLine').textContent = journeyLines[event.target.value];
+  };
   $('count').value = String(count);
   $('localExtra').value = String(extra);
   $('count').onchange = $('localExtra').onchange = () => {
@@ -419,7 +436,7 @@ function newJourney() {
   fresh(names, $('localJourney').value);
   s.localPlayers = players;
   s.localExtra = extra;
-  // Focus the first Celestial before opening the dialog so dismissal
+  // Focus the prompt before opening the dialog so dismissal
   // restores keyboard control without bringing up the music early.
   if (!practice) openingPending = true;
   render();

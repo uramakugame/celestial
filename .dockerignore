@@ -4,5 +4,6 @@
 !realtime.js
 !server.js
 !rooms.js
+!room-store.js
 !match.js
 !public/

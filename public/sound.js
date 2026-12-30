@@ -74,7 +74,7 @@ const journeyAudio = (() => {
     ['architectSelect', 'Architect · Select Path', 'The Architect selects the first Path.'],
     ['architectDeselect', 'Architect · Deselect Path', 'The Architect releases the selected Path.'],
     ['architect', 'The Architect', 'Two revealed Paths trade places.'],
-    ['beacon', 'Beacon Hill', 'Call another traveler to the hill.'],
+    ['beacon', 'Keep watch', 'Remain at the Watchfire on a Light win.'],
     ['awaken', 'Awaken a Celestial', 'A new star lights up in the sky.'],
     ['quiet', 'Quiet a Celestial', 'A revealed star fades.'],
     ['clear', 'Quiet Skies', 'Double ones turn all Celestials face down.'],
@@ -134,7 +134,7 @@ const journeyAudio = (() => {
         return track;
       }, () => {
         // Drop the missed cues. The next action or preview can try again.
-        if (name === 'effects') buffers.delete(name);
+        if (buffers.get(name) === next) buffers.delete(name);
         audioStatus(name, true);
         return null;
       });
@@ -462,13 +462,20 @@ const journeyAudio = (() => {
   document.addEventListener('keydown', e => {
     if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) unlock();
   }, true);
+  function retryTheme() {
+    if (!document.hidden && context && unavailable.has(theme()) && !buffers.has(theme())) mix();
+  }
+  window.addEventListener('online', retryTheme);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (!context) return;
       endAudition();
       stopVoices();
       context.suspend().catch(() => audioStatus('context', true));
-    } else if (context || level('music')) unlock();
+    } else if (context || level('music')) {
+      unlock();
+      retryTheme();
+    }
   });
 
   function refresh() {

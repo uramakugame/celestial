@@ -42,7 +42,7 @@ function shepherdDirection(before, after) {
 }
 
 // One applied action, whether played here or confirmed by the room. A pending
-// offer, an Observatory preview or a canceled move hasn't changed the board.
+// offer, a Stargazer’s Point preview or a canceled move hasn't changed the board.
 function journeyCues(before, after, castIndex = null) {
   if (!before || !after || before.turn !== after.turn || before.a !== after.a ||
       before.phase === 'end') return [];
@@ -61,7 +61,8 @@ function journeyCues(before, after, castIndex = null) {
   if (after.revealed.length > before.revealed.length) return ['awaken'];
   if (after.revealed.length < before.revealed.length) return ['quiet'];
   if (invoked(Guide.Architect)) return ['architect'];
-  if (after.beaconUsed && !before.beaconUsed) return ['beacon'];
+  // Keep watch is one deliberate choice. A following gift has its own sound.
+  if (after.keptWatch && !before.keptWatch) return ['beacon'];
 
   if (x !== before.p[a].x) {
     // Distinguish a voluntary descent from a forced fall, even across a gap.
