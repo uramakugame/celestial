@@ -28,6 +28,7 @@
     if(!on)hiddenSince=null;
     else if(document.hidden && hiddenSince===null)hiddenSince=performance.now();
   }
+  const [minZoom,maxZoom]=SceneProfile.cameraBounds.zoom.map(percent=>percent/100);
   const maxTilt=SceneProfile.cameraBounds.pitch[1]*Math.PI/180;
   const camera=()=>({zoom:zoom*100,yaw:yaw*180/Math.PI,pitch:pitch*180/Math.PI,locked,
     limits:SceneProfile.cameraBounds});
@@ -170,10 +171,13 @@
     const unit=ratio*cam.distance/cam.focal;
     const stride=cm*model.data.stride,rise=cm*model.data.rise;
     const xs=scene.nodes.map(node=>worldPoint(node.n)[0]);
-    const margin=unit*area.clientWidth*.28;
+    // Freeze both horizontal stops at the closest lens. Zooming out
+    // reveals more sky without allowing the aim to drift beyond either end.
+    const closestUnit=ratio/(surface.layers[0].height*baseScale()*maxZoom);
+    const margin=closestUnit*area.clientWidth*.28;
     const x=clamp(pan.x+right*unit/Math.cos(cam.yaw),Math.min(...xs)-margin,Math.max(...xs)+margin);
     const level=x*rise/stride;
-    const reach=area.clientHeight*unit*.34/Math.cos(cam.pitch);
+    const reach=area.clientHeight*unit*.306/Math.cos(cam.pitch);
     const y=pan.y+up*unit/Math.cos(cam.pitch)-(x-pan.x)*Math.sin(cam.yaw)*Math.tan(cam.pitch);
     pan.x=x;pan.y=clamp(y,level-reach,level+reach);
     highlight(null);
@@ -327,7 +331,7 @@
     cancelPick();
     shotStart=null;
     yaw=clamp(yaw,-.76,.76);pitch=clamp(pitch,.22,maxTilt);
-    zoom=clamp(zoom,.28,1.8);
+    zoom=clamp(zoom,minZoom,maxZoom);
     editor?.sync();
     wake();
   }

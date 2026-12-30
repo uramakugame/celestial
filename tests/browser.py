@@ -891,7 +891,8 @@ def exercise(page):
     assert page.locator(".spread .face.Neutral").inner_text() == "Duality"
     page.emulate_media(reduced_motion="no-preference")
     page.evaluate("() => {const seq = [1,4,3,2,4,1]; die = () => seq.shift()}")
-    for die in ["Light die, showing 1", "Dark die, showing 5"]:
+    state("s.dice.join()==='1,5' && scores().join()==='2,5'")
+    for die in ["Light die, showing 1, plus 1, total 2", "Dark die, showing 5"]:
         click("Change " + die)
         assert page.locator("dialog .choice").filter(has_text="Flip").all_text_contents() == [
             "The Alchemist · Flip both · Light 1 → 6 · Dark 5 → 2",

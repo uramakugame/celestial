@@ -1351,6 +1351,37 @@ function suite(){
       a.advance(500);same(a.taps,[1]);
     }
   });
+  test('Zooming out cannot extend the closest horizontal pan stops, and vertical reach is symmetric',()=>{
+    for(const [width,height] of [[800,500],[390,844]]){
+      controlled();
+      const a=worldHarness(),camera=window.CelestialWorld,view=()=>a.views.at(-1);
+      a.area.clientWidth=width;a.area.clientHeight=height;a.sync();
+      const drag=(dx,dy)=>{
+        a.event('pointerdown',0,0,0,{button:2});
+        a.event('pointermove',0,dx,dy,{button:2});
+        a.event('pointerup',0,dx,dy,{button:2});a.flush();
+      };
+      const close=(actual,want)=>assert(Math.abs(actual-want)<1e-6,actual+' should equal '+want);
+      for(const dir of [-1,1]){
+        for(let i=0;i<20 && camera.camera().zoom<180;i++)a.key('+');
+        eq(camera.camera().zoom,180);
+        const near=view();
+        const edge=worldPoint(dir<0?-darkLimit():lightLimit())[0];
+        drag(-dir*50000,0);
+        const stop=view().x;
+        close(stop,edge+dir*.28*width*near.pixel*near.distance/near.focal);
+        for(let i=0;i<20 && camera.camera().zoom>28.001;i++)a.key('-');
+        close(camera.camera().zoom,28);close(view().x,stop);
+        const key=dir<0?'a':'d';
+        a.down(key);a.flush();a.up(key);close(view().x,stop);
+        camera.focus();a.flush();
+        drag(0,dir*50000);
+        const far=view();
+        close(far.y,dir*.306*height*far.pixel*far.distance/far.focal/Math.cos(far.pitch));
+        camera.focus();a.flush();
+      }
+    }
+  });
   test('A pan stops near either threshold and releases for a landing, new turn or map focus',()=>{
     controlled();roll([5,2]);const a=worldHarness();a.sync();
     const camera=window.CelestialWorld;
