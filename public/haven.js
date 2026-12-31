@@ -11,20 +11,17 @@
   const node={n:0,found:true,kind:'origin',extent:1,primary:true};
   const pawns=[0,1,2,3].map(i=>({n:0,i}));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  let seats=[], timer, view;
+  let seats=[], timer, view, stone, tracks;
 
   // Composite the particles, island and travelers in that order on every frame.
   function animate(){
     if (document.hidden) return;
     const seconds=reduced.matches?1:performance.now()/1000;
-    // Whole device pixels keep the fine compass inlay steady as Origin floats.
-    const ratio=window.devicePixelRatio||1;
-    const lift=Math.round(Math.cos(seconds*2*Math.PI/6.8)*frame.height*.013*ratio/view.pixel);
-    box.style.transform=reduced.matches?'none':`translateY(${lift/ratio}px)`;
     g.clearRect(0,0,frame.width,frame.height);
     g.save();
     window.CelestialAir.flecks(g,view,node,seconds,true);
     g.restore();
+    window.CelestialArt.islandCrystals(g,view,stone,node,seconds,true,tracks);
     g.drawImage(base,0,0);
     g.globalCompositeOperation='source-over';
     for (const {x,y,q,i} of seats) {
@@ -48,8 +45,9 @@
     view.pixel=r;
     view.cy=h*.52;
     node.pt=S.project(view,S.worldPoint(0));
-    const stone=S.item(node);
+    stone=S.item(node);
     draw(view,[stone]);
+    tracks=window.CelestialArt.crystalTracks(view,stone,draw);
     // Origin's illumination is time-independent, so cache both layers.
     const terrain=base.getContext('2d');
     terrain.save();

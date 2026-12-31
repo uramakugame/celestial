@@ -28,7 +28,7 @@ window.CelestialReactions=(()=>{
   const effects=new Set();
   const sky=()=>document.body.classList.contains('is-world');
   const isOpen=()=>!menu.hidden;
-  const isPlaying=()=>!locked && s && !mainTable.hidden && !lesson && s.phase!=='end' && (!online || online.match) &&
+  const isPlaying=()=>!locked && !window.JourneyPause?.active() && s && !mainTable.hidden && !lesson && s.phase!=='end' && (!online || online.match) &&
     !['editing','cleanSky','starFlight'].some(key=>document.body.classList.contains(key));
   const skin=i=>window.CelestialWorld.styleFor(i);
   function paint(canvas,i,kind,u,mini=false){
@@ -61,7 +61,10 @@ window.CelestialReactions=(()=>{
   function select(i){
     owner=i;
     const name=$('reactionWho');
-    name.textContent=who(i);name.title=who(i);name.style.color=colors[i];
+    const label=who(i),base=s.p[i].name;
+    name.title=label;name.style.color=colors[i];
+    if(label===base)name.textContent=label;
+    else name.innerHTML='<bdi>'+esc(base)+'</bdi><bdi>'+esc(label.slice(base.length))+'</bdi>';
     for(const el of menu.querySelectorAll('[data-speaker]'))el.setAttribute('aria-pressed',String(+el.dataset.speaker===i));
     for(const b of menu.querySelectorAll('[data-react]'))paint(b.querySelector('canvas'),i,b.dataset.react,peak[b.dataset.react]);
   }
@@ -280,5 +283,5 @@ window.CelestialReactions=(()=>{
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
   if(typeof MutationObserver!=='undefined')new MutationObserver(()=>{if(mainTable.hidden)clear()})
     .observe(mainTable,{attributes:true,attributeFilter:['hidden']});
-  return {sync,track,pose,receive,isOpen};
+  return {sync,track,pose,receive,isOpen,close};
 })();

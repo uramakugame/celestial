@@ -68,7 +68,9 @@
 #modal #outfitWindow .outfitChoices .outfitRow button {padding-inline:.6em}
 #modal #outfitWindow #outfitCreate {color:var(--aqua);border-color:#8ff3df55;background:#143844}
 .outfitFooter {margin-top:18px;border-top:1px solid var(--line);padding-top:15px;justify-content:space-between}
-#outfitContext {color:var(--dim);font-size:.87em}
+#outfitContext {min-width:0;color:var(--dim);font-size:.87em}
+#outfitGallery .outfitFooter .outfitRow {flex:none}
+#outfitSave {overflow-wrap:anywhere}
 #modal #outfitWindow #outfitDelete {color:#ffb8b2;border-color:transparent;background:transparent}
 #modal #outfitWindow #outfitConfirmDelete {background:#ffc6b8;border-color:#ffd3b8}
 #modal #outfitWindow #outfitName {display:block;width:100%;border-radius:9px;margin-top:-5px;min-height:42px;padding:.55em .85em;font-size:16px;color:#ffe8b7;background:#09172d;border:1px solid #92b6d659}
@@ -100,15 +102,18 @@
 #outfitEditor .outfitLayout {min-height:385px}
 #outfitSave {min-width:100px!important}
 .outfitPainter {display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,28%);align-items:center;gap:12px}
-#outfitPixels {display:grid;grid-template-columns:repeat(9,1fr);gap:1px;aspect-ratio:1;background:#50607b;padding:1px;touch-action:manipulation}
+#outfitPixels {display:grid;grid-template-columns:repeat(9,1fr);gap:1px;aspect-ratio:1;background:#50607b;padding:1px;touch-action:none;user-select:none}
 #modal #outfitWindow #outfitPixels button {padding:0;border:none;background:linear-gradient(var(--ink),var(--ink)),#12213b;min-height:0;border-radius:1px}
 #modal #outfitWindow #outfitPixels button:hover {outline:1px solid #fff}
+#modal #outfitWindow #outfitPixels button:focus-visible {outline:2px solid #fff;outline-offset:-2px;box-shadow:inset 0 0 0 3px #182040}
 .outfitBrush {display:flex;flex-direction:column;gap:6px}
 .outfitBrush>div:not(.outfitCaption) {display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
 #modal #outfitWindow .outfitBrush [data-ink]:not([data-ink="."]):before {background:var(--ink)}
 #modal #outfitWindow .outfitBrush button {padding:.36em;min-height:32px}
 #modal #outfitText {width:100%;display:block;margin:.5em 0;padding:.85em;resize:vertical;min-height:95px;border:1px solid #9ee4e380;background:#061426;color:#edffff;border-radius:9px;font:16px/1.45 ui-monospace,monospace;user-select:text}
-.outfitImport .outfitRow button {white-space:nowrap}
+.outfitImport .outfitRow {flex-wrap:wrap}
+    .outfitImport .outfitRow p {flex:1 1 11em;min-width:0}
+    .outfitImport .outfitRow button {flex:none;white-space:nowrap}
 .outfitConfirm .outfitRow {justify-content:flex-end}
 .outfitConfirm .outfitGrid {margin:15px auto}
 #outfitConfirmReplace,#outfitConfirmDelete {min-width:106px}
@@ -132,6 +137,9 @@
   #outfitHair canvas {width:min(96%,62px)}
   #modal #outfitWindow button {padding:.48em .65em}
   .outfitFooter {padding-top:10px;margin-top:11px}
+  #outfitGallery .outfitFooter .outfitRow {gap:4px}
+  #outfitEditor .outfitFooter .outfitRow {gap:6px}
+  #outfitEditor #outfitRandom {flex:none}
   #outfitSave {min-width:78px!important}
   #outfitName {min-height:39px!important}
   .outfitSwatches {gap:2px}

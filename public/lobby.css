@@ -120,7 +120,7 @@
 #roomList button b { letter-spacing:.12em; font-family:var(--serif); font-size:1.1em; }
 @media (max-width:365px) { .roomChoices button { font-size:.91em; min-height:44px; } }
 #foyer .primary:hover { color:#251b11; background:linear-gradient(110deg,#ffe7bb,#efba75); }
-.codeRow, .frontLinks, .invite, .roomActions { display:flex; align-items:center; gap:.65em; }
+.codeRow, .invite, .roomActions { display:flex; align-items:center; gap:.65em; }
 .codeRow button { flex:none; padding-inline:1.25em; }
 .divider { display:flex; align-items:center; gap:.95em; margin:2em 0; font-size:.7em; color:var(--mist); }
 .divider::before, .divider::after { content:''; flex:1; height:1px; background:#c6d7f930; }
@@ -128,11 +128,20 @@
   border-top: 1px solid var(--line);
   margin-top:1.5em;
   padding-top:.94em;
-  justify-content:space-between;
+  display:grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,.76fr) minmax(0,1fr);
+  gap:.45em;
 }
-.frontLinks button { background:transparent; padding:.5em .1em; border:0; font-size:.94em; color:var(--action); }
-.frontLinks button:only-child { margin-inline:auto; }
-.frontLinks button:hover { color:#ffe3ad; }
+.frontLinks button {
+  padding:.5em .18em;
+  font-size:.94em;
+  min-height:44px;
+  color:var(--action);
+  border-color:#82cecb50;
+  background:#172d3b;
+}
+.frontLinks button:enabled:hover { background:#203c4b; border-color:var(--action); }
+#entry > #localPlay { width:100%; margin-top:.82em; }
 #entryError:not(:empty) { color: #ffba9a; margin-top:.86em; }
 #inviteChoice button { width:100%; }
 #inviteChoice a {
@@ -197,7 +206,7 @@ main > .decisionNotice {
 /* Acknowledge input while the server decides the outcome. */
 .stage[aria-busy="true"] { border-color:var(--active); cursor:progress; }
 #table button.submitted { outline:2px solid var(--active); outline-offset:-3px; cursor:progress; }
-.stage[aria-busy="true"] .dice > span { animation:waitingStar 1s linear .12s infinite; }
+.stage[aria-busy="true"] .dice > span.gold { animation:waitingStar 1s linear .12s infinite; }
 @keyframes waitingStar { to { transform:rotate(1turn); } }
 @media (prefers-reduced-motion: no-preference) {
   /* Wind up only the selected dice. The new faces land from this same
@@ -288,7 +297,7 @@ main > .decisionNotice {
   #titleActions #learnHome {min-height:40px;}
 }
 
-/* Keep both entry actions within reach on short landscape screens. */
+/* Keep the entry actions within reach on short landscape screens. */
 @media (orientation:landscape) and (max-height:560px) and (min-width:580px) {
   #foyer .front:has(#home:not([hidden]) #entry:not([hidden])) {
     width:94%;padding:8px 0;gap:1em;
@@ -300,10 +309,15 @@ main > .decisionNotice {
   #entry p {font-size:.91em;margin:.3em 0 .65em;}
   #entry input,#entry button {min-height:40px;padding:.48em .7em;}
   #entry #displayName {margin-top:.22em;}
-  #entry .roomChoices {margin-top:.5em;}
+  #entry .roomChoices, #entry > #localPlay {margin-top:.5em;}
   #entry .divider {margin:1em 0;}
   #entry .frontLinks {margin-top:.6em;padding-top:.2em;}
   #entry .frontLinks button {padding-inline:0;}
+}
+@media (orientation:landscape) and (max-height:420px) {
+  #entry:has(> #localPlay) #entryHint {display:none;}
+  #entry:has(> #localPlay) #entryTitle {margin-bottom:.35em;}
+  #entry:has(> #localPlay) .divider {margin:.6em 0;}
 }
 @media (orientation:landscape) and (max-height:360px) {
   #entry #entryHint {display:none;}
@@ -382,3 +396,10 @@ main > .decisionNotice {
   0%,6.10526%,100% {opacity:0;transform:scale(.3);}
   2.28947% {opacity:.9;transform:scale(1.1);}
 }
+
+    @media(max-width:420px){
+      .allocation {column-gap:.4em}
+      .allocation [data-traveler] {grid-column:1/-1;gap:.5em}
+      .allocation [data-traveler] [data-owner] {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    }
+    

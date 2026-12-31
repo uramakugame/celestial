@@ -1,97 +1,228 @@
+// Group the situations by what the player wants to try. The numbers are the
+// original preset IDs, also used by preview links and saved test positions.
+function practiceTopics(preview = false) {
+  const tours = typeof previewScenery === 'function';
+  return [
+    ['Movement', [
+      [19, 'Meet on Light I'],
+      [35, 'Light 6 · extra step'],
+      [10, 'Stack up to four steps'],
+      [43, 'Natural 6 · five steps toward Light'],
+      [2, 'Wanderer · gap'],
+      [36, 'Return across a gap'],
+      [33, 'The Waystone · shortcut'],
+      ...(tours ? [["previewAllPaths('trail')", 'Retrace · long routes']] : []),
+    ]],
+    ['Guides & sharing', [
+      [62, 'Give a Guide · two to choose from'],
+      [8, 'Leave a Guide'],
+      [9, 'Full hand · swap'],
+      [5, 'Architect · swap'],
+      [3, 'Martyr · rescue'],
+      [38, pathName(Path.HiddenValley) + ' · Martyr'],
+      [22, 'Shepherd · send once'],
+      [61, 'Shepherd · send either Guide'],
+      [40, 'Shepherd · request'],
+      [46, 'The Old Fortress · Shepherd'],
+    ]],
+    ['Falls & rescues', [
+      [1, 'Fall · two platforms'],
+      [47, 'Hard Fall · three platforms'],
+      [58, 'Fall · caught by a traveler'],
+      [24, 'Seer · catch a fall'],
+      [4, 'Guardian · rescue'],
+      [31, 'Guardian · Hard Fall'],
+      [28, 'Origin · Undertow'],
+      [20, 'Undertow + Duality · fall'],
+      [11, pathName(Path.GlassRidge) + ' + Undertow'],
+      [54, 'Hard Fall + Undertow'],
+      [59, 'Hard Fall · Undertow + Cloud’s Edge'],
+    ]],
+    ['Balance & Harmony', [
+      [6, 'Guided tie'],
+      [7, 'Lost tie'],
+      [60, 'Balance · without Harmony'],
+      [30, 'Harmony + Communion · Balance'],
+      [41, 'Narrow Crossing + Harmony'],
+      [29, 'Transcendence · Mercy’s Well'],
+    ]],
+    ['Dice & Celestials', [
+      [12, 'Light and Dark rerolls'],
+      [44, 'Echoing Depths · die choices'],
+      [34, 'The Oathstone · fixed dice'],
+      [13, 'Oppression · Light 6'],
+      [25, 'Duality · optional rerolls'],
+      [27, 'Duality · double sixes'],
+      [26, 'Duality + Oppression'],
+      [23, 'Fool + Reversal'],
+      [16, 'Stacked skies'],
+    ]],
+    ['Beacon & Stargazer', [
+      [57, 'The Beacon · light and extinguish'],
+      [45, 'The Beacon · six actions'],
+      ...(preview ? [["practicePreview('#clear-sky')()", 'The Beacon · clear the sky']] : []),
+      [32, 'The Beacon · Shepherd rescue'],
+      [51, 'Follow the Beacon · Abyss Roll'],
+      [17, pathName(Path.Observatory) + ' · choose a star'],
+      [39, 'Stargazer’s Point · Communion'],
+      [52, 'Stargazer’s Point · passing through'],
+      [53, 'Stargazer’s Point · the Fool'],
+    ]],
+    ['Path effects', [
+      [15, pathName(Path.WeepingWillow) + ' · Lost'],
+      [55, 'The Weeping Willow + Reversal'],
+      [18, pathName(Path.Rampart) + ' + Reversal'],
+      [14, pathName(Path.SunlessCourt) + ' · blocked sky'],
+      [37, 'Abandoned Monastery + Transcendence'],
+      ...(tours ? [
+        ["previewAllPaths('sparrow')", 'Sparrow’s Rest · fall onto it'],
+        ["previewAllPaths('sparrow-from')", 'Sparrow’s Rest · fall from it'],
+        ["previewAllPaths('sparrow-fool')", 'Sparrow’s Rest · leave the Fool behind'],
+      ] : []),
+    ]],
+    ['Thresholds & endings', [
+      [0, 'Light IV · final climb'],
+      [21, 'Summit · Transcendence'],
+      [42, 'Summit and Precipice · both thresholds'],
+      [50, 'Departure · final roll'],
+      [49, 'Awakening · final roll'],
+      [48, 'Transcendence · final roll'],
+      [56, 'The Abyss · final roll'],
+    ]],
+    ['Board & animations', [
+      ['previewAllPaths()', 'Transcendence · all paths'],
+      ...(preview ? [["practicePreview('#reunion')()", 'A disconnected traveler · rejoin']] : []),
+      ...(tours ? [
+        ['previewScenery()', 'Eight new Paths'],
+        ["previewScenery('motion')", 'Path animations'],
+        ["previewScenery('revisions')", 'Platform designs'],
+        ["previewScenery('thresholds')", 'Summit & Precipice · scenery'],
+      ] : []),
+      ...(typeof previewPaths === 'function' ? [
+        ['previewPaths()', 'Four paths around Origin'],
+        ['previewPaths(Path.WeepingWillow)', 'Discover the Weeping Willow'],
+        ['previewPaths(Path.MercysWell)', 'Discover Mercy’s Well'],
+        ['previewPaths(Path.SunlessCourt)', 'Discover Twilight Terrace'],
+        ['previewPaths(Path.TempleOfSilence)', 'Discover Abandoned Monastery'],
+      ] : []),
+    ]],
+  ];
+}
+
+// The preview is read-only with respect to the saved journey. Room recovery
+// and pending invitations take priority over these links at startup.
+function practicePreview(hash) {
+  return {
+    '#practice': lab,
+    '#summit': () => preset(0),
+    '#swap': () => preset(0),
+    '#leave': () => preset(8),
+    '#give': () => preset(62),
+    '#shepherd': () => preset(61),
+    '#shepherd-ask': () => preset(40),
+    '#beacon': () => preset(45),
+    '#clear-sky': () => { preset(45); keep([1, 1]); render(); },
+    '#offer': () => preset(3),
+    '#precipice': () => preset(24),
+    '#landmarks': () => preset(42),
+    '#paths': () => previewPaths(),
+    '#transcendence': () => previewAllPaths(),
+    '#scenery': () => previewScenery(),
+    '#motion': () => previewScenery('motion'),
+    '#revisions': () => previewScenery('revisions'),
+    '#thresholds': () => previewScenery('thresholds'),
+    '#oathstone': () => previewScenery('revisions',4),
+    '#moments': () => previewMoments(),
+    '#traveler-catch': () => preset(58),
+    '#sparrow': () => previewAllPaths('sparrow'),
+    '#sparrow-fool': () => previewAllPaths('sparrow-fool'),
+    '#sparrow-from': () => previewAllPaths('sparrow-from'),
+    '#steady': () => previewAllPaths('sparrow-from'),
+    '#trail': () => previewAllPaths('trail'),
+    '#leap': () => preset(43),
+    '#hard-fall': () => preset(59),
+    '#departure-ending': () => preset(50),
+    '#awakening-ending': () => preset(49),
+    '#transcendence-ending': () => preset(48),
+    '#willow': () => previewPaths(Path.WeepingWillow),
+    '#balance': () => preset(60),
+    '#harmony': () => preset(30),
+    '#well': () => previewPaths(Path.MercysWell),
+    '#reunion': () => { preset(45); window.JourneyPause.preview(s.p[2] ? 2 : 1); },
+    '#terrace': () => previewPaths(Path.SunlessCourt),
+    '#monastery': () => previewPaths(Path.TempleOfSilence),
+  }[hash];
+}
+
+let practiceTopic = 0;
+function filterPractice(changeTopic = false) {
+  const picker = $('practiceTopic'), search = $('practiceSearch');
+  if (changeTopic) {
+    practiceTopic = +picker.value;
+    search.value = '';
+  }
+  const normalize = value => value.toLowerCase().replace(/[’']/g, '');
+  const words = normalize(search.value.trim()).split(/\s+/);
+  const searching = !!words[0];
+  picker.value = searching ? '-1' : String(practiceTopic);
+  let count = 0;
+  $('practiceList').querySelectorAll('section').forEach((section, index) => {
+    const heading = section.querySelector('h3');
+    const show = searching || practiceTopic === -1 || practiceTopic === index;
+    heading.hidden = !searching && practiceTopic !== -1;
+    let matches = 0;
+    for (const button of section.querySelectorAll('button')) {
+      const name = normalize(heading.textContent + ' ' + button.textContent);
+      button.hidden = !show || !words.every(word => name.includes(word));
+      if (!button.hidden) matches++;
+    }
+    section.hidden = !matches;
+    count += matches;
+  });
+  $('practiceEmpty').hidden = count !== 0;
+}
+
 function lab() {
   const r = arr(6, (i) => [i + 1, i + 1]),
     before = s.phase === 'before',
-    after = s.phase === 'after';
+    after = s.phase === 'after',
+    canPreview = journeyPreview || (typeof localPlayEnabled !== 'undefined' && localPlayEnabled),
+    topics = practiceTopics(journeyPreview),
+    all = practiceTopic === -1;
   pop(
-    'Playtest',
-    (journeyPreview?'<p>Preview mode. Reloading resets this practice turn.</p>':'<p>Practice saves separately in this tab. Return to your journey at any time.</p>') +
+    'Practice',
+    '<div class="practiceMenu"><div class="practiceIntro"><span class="muted">' +
+      (journeyPreview ? 'Reloading resets this preview.' : 'Practice saves separately in this tab.') +
+      '</span>' +
+      (canPreview && typeof previewMoments === 'function' ? '<button onclick="previewMoments()">Journey moments</button>' : '') +
+      '</div><details><summary>Set dice' + (before ? ' & stage cards' : '') + '</summary>' +
       (before || after
-        ? '<h3>Dice</h3><div class="flex wrap">Light ' +
-          select('ld', r, 5) +
-          ' Dark ' +
-          select('dd', r, 2) +
-          '<button onclick="forceRoll()">' +
-          (after ? 'Replace dice' : 'Roll this pair') +
+        ? '<div class="practiceDice"><label>Light ' + select('ld', r, 5) +
+          '</label><label>Dark ' + select('dd', r, 2) +
+          '</label><button onclick="forceRoll()">' + (after ? 'Replace dice' : 'Roll this pair') +
           '</button></div>'
         : '<p class="muted">Set dice before a roll or before accepting it.</p>') +
       (before
-        ? '<h3>Stage a card</h3><label>Celestial ' +
+        ? '<div class="practiceStage"><label>Celestial ' +
           select('event', [[-1, 'Quiet Skies'], ...skies.map(([n], i) => [i, n])], s.sky) +
           '</label><button onclick="setSky()">Add / clear sky</button><label>Guide ' +
-          select(
-            'guide',
-            guides.map(([n], i) => [i, n]),
-            1,
-          ) +
-          '</label><button onclick="placeGuide()">Swap into first slot</button><p class="muted">A swap exchanges your first companion with the selected Guide wherever it is. Requires a companion.</p>'
+          select('guide', guides.map(([n], i) => [i, n]), 1) +
+          '</label><button onclick="placeGuide()">Swap into first slot</button></div>' +
+          '<p class="muted">The chosen Guide trades places with your first companion. Requires a companion.</p>'
         : '') +
-      '<h3>Jump to a situation</h3><p class="muted">Try the final roll of any journey. Your saved journey stays untouched.</p><div class="controls">' +
-      '<button onclick="preset(50)">Departure · final roll</button>' +
-      '<button onclick="preset(49)">Awakening · final roll</button>' +
-      '<button onclick="preset(48)">Transcendence · final roll</button></div>' +
-      '<h3>Keeping watch and falling · Departure</h3><div class="controls">' +
-      '<button onclick="preset(32)">The Watchfire · Shepherd rescue</button>' +
-      '<button onclick="preset(51)">Follow the Watchfire · Abyss Roll</button>' +
-      '<button onclick="preset(52)">Stargazer’s Point · passing through</button>' +
-      '<button onclick="preset(23)">Fool + Reversal</button>' +
-      '<button onclick="preset(53)">Stargazer’s Point · the Fool</button>' +
-      '<button onclick="preset(54)">Hard Fall + Undertow</button>' +
-      '<button onclick="preset(55)">Willow + Reversal</button>' +
-      '<button onclick="preset(46)">The Old Fortress · Shepherd</button></div>' +
-      '<h3>Other situations · Departure</h3><div class="controls">' +
-      '<button onclick="preset(42)">Summit and Precipice · both thresholds</button>' +
-      '<button onclick="preset(43)">Natural 6 · five steps toward Light</button>' +
-      '<button onclick="preset(1)">Fall · two platforms</button>' +
-      '<button onclick="preset(47)">Hard Fall · three platforms</button>' +
-      '<button onclick="preset(44)">Echoing Depths · die choices</button>' +
-      '<button onclick="preset(45)">The Watchfire · six actions</button>' +
-      join(
-        [
-          'Light IV · final climb',
-          null, // Fall is listed with Hard Fall above.
-          'Wanderer · gap',
-          'Martyr · rescue',
-          'Guardian · rescue',
-          'Architect · swap',
-          'Guided tie',
-          'Lost tie',
-          'Leave a Guide',
-          'Full hand · swap',
-          'Stack up to four steps',
-          pathName(10) + ' + Undertow',
-          'Light and Dark rerolls',
-          'Oppression · Light 6',
-          pathName(14) + ' · blocked sky',
-          pathName(7) + ' · Lost',
-          'Stacked skies',
-          pathName(Path.Observatory) + ' · choose a star',
-          pathName(5) + ' + Reversal',
-          'Meet on Light I',
-          'Undertow + Duality · fall',
-          'Summit · Transcendence',
-          'Shepherd · send once',
-          null, // Grouped with the other watch positions above.
-          'Seer · catch a fall',
-          'Duality · optional rerolls',
-          'Duality + Oppression',
-          'Duality · double sixes',
-          'Origin · Undertow',
-          'Transcendence · Mercy’s Well',
-          'Harmony + Communion · Balance',
-          'Guardian · Hard Fall',
-          null, // The Watchfire is grouped with the other watch positions above.
-          'The Waystone · shortcut',
-          'The Oathstone · fixed dice',
-          'Light 6 · extra step',
-          'Return across a gap',
-          'Abandoned Monastery + Transcendence',
-          pathName(Path.HiddenValley) + ' · Martyr',
-          'Stargazer’s Point · Communion',
-          'Shepherd · request',
-          'Narrow Crossing + Harmony',
-        ].map((v, i) => !v ? '' : '<button onclick="preset(' + i + ')">' + v + '</button>'),
-      ) +
-      '</div>',
+      '</details><div class="practiceFilters">' +
+      '<select id="practiceTopic" aria-label="Practice topic" onchange="filterPractice(true)">' +
+      '<option value="-1"' + (all ? ' selected' : '') + '>All situations</option>' +
+      join(topics.map(([name], i) => '<option value="' + i + '"' + (i === practiceTopic ? ' selected' : '') +
+        '>' + esc(name) + '</option>')) +
+      '</select><input type="search" id="practiceSearch" placeholder="Search all situations" aria-label="Search all situations" oninput="filterPractice()"></div>' +
+      '<div id="practiceList">' + join(topics.map(([name, items], index) =>
+        '<section' + (all || practiceTopic === index ? '' : ' hidden') + '><h3' + (all ? '' : ' hidden') + '>' +
+        esc(name) + '</h3><div class="practiceGrid">' +
+        join(items.map(([id, label]) => '<button onclick="' + (typeof id === 'number' ? 'preset(' + id + ')' : id) +
+          '">' + esc(label) + '</button>')) + '</div></section>')) +
+      '<p id="practiceEmpty" class="muted" role="status" hidden>No situations found. Try a path, Guide or Celestial.</p>' +
+      '</div></div>',
   );
 }
 function forceRoll() {
@@ -129,6 +260,80 @@ function placeGuide() {
     log('Playtest · ' + gname(k) + ' accompanies ' + who() + '.');
   });
 }
+function previewAllPaths(study = 'all') {
+  const fallingIn = study === 'sparrow' || study === 'sparrow-fool', fallingOut = study === 'sparrow-from';
+  const movement = study === 'trail' || fallingIn || fallingOut;
+  practiceAction(() => {
+    practice.pathStudy=movement?null:study;
+    fresh(defaults(4).map((name,i) => s.p[i]?.name ?? name), '9/9');
+    // Keep a stable layout for visual comparisons. All nine Guides have
+    // made their way into the Light, leaving the Dark paths unguarded.
+    const dark = [Path.WeepingWillow, Path.MercysWell, Path.Ledge, Path.BeaconHill,
+      Path.EchoCave, Path.Rampart, Path.HallowedGrove, Path.SunrisePass];
+    const light = [Path.SunlessCourt, Path.TempleOfSilence, Path.FaultLine, Path.GlassRidge,
+      Path.Observatory, Path.ShrineOfVows, Path.HiddenValley, Path.TempleOfReturn];
+    dark.forEach((kind,i) => { s.map[-1-i]=kind; s.map[1+i]=light[i]; });
+    for (const n of boardNums()) {
+      s.seen[n]=true;
+      if (n<0) {
+        s.known[n]=true;
+        s.slot[-n]=s.slot[n];
+        delete s.slot[n];
+      }
+    }
+    if(study==='revisions'){
+      s.p[1].x=5;  // Illuminate the star chart and the Beacon in the tour.
+      s.p[2].x=-4;
+    }
+    // The same Hard Fall stops at Sparrow’s Rest on III, or starts there and falls through V.
+    if(fallingIn || fallingOut) me().x=fallingIn?-1:-3;
+    if(study==='sparrow-fool'){
+      // Leave the Fool watching the Willow, with an empty nest two steps away.
+      const source=boardNums().find(n=>s.slot[n]===Guide.Fool);
+      s.slot[source]=s.slot[lightLimit()];
+      delete s.slot[lightLimit()];
+      s.slot[-1]=Guide.Fool;
+      resetSpread(Sky.Transcendence);
+      s.revealed.push(Sky.Reversal);
+      s.sky=Sky.Reversal;
+    }
+    if (study === 'all') {
+      s.revealed = s.spread.slice();
+      s.sky = s.revealed.at(-1);
+      s.stats.draws = s.revealed.length;
+    }
+    begin();
+    if(study==='trail')roll([5,2]);
+    if(fallingIn || fallingOut)roll([2,6]);
+  });
+  const world=window.CelestialWorld;
+  if (world?.isSkyward() && !movement) world.showAllPaths();
+}
+// A local art tour. Change only the camera on the fully revealed practice board.
+function previewScenery(tour='scenery', index=0) {
+  if (!window.CelestialWorld.isSkyward()) window.CelestialWorld.setView(true);
+  previewAllPaths(tour);
+  const stops=tour==='thresholds'?['summit','precipice']:tour==='motion'?[
+    Path.HiddenValley,Path.ShrineOfVows,Path.Ledge,Path.HallowedGrove,Path.Rampart,
+    Path.GlassRidge,Path.FaultLine,Path.EchoCave,Path.SunrisePass,Path.TempleOfReturn,
+  ]:tour==='revisions'?[
+    Path.Observatory,Path.BeaconHill,Path.Ledge,Path.FaultLine,Path.ShrineOfVows,
+    Path.HiddenValley,Path.TempleOfReturn,'summit','precipice',
+  ]:[Path.SunrisePass,Path.HallowedGrove,Path.Rampart,Path.EchoCave,
+    Path.Ledge,Path.GlassRidge,Path.HiddenValley,Path.TempleOfReturn];
+  const visit=delta=>{
+    index=(index+delta+stops.length)%stops.length;
+    const stop=stops[index];
+    const n=stop==='summit'?lightLimit():stop==='precipice'?-darkLimit():
+      boardNums().find(n=>isPath(n) && at(n)===stop);
+    $('tourCount').textContent=(index+1)+' / '+stops.length;
+    window.CelestialWorld.studyPath(n);
+  };
+  $('sceneryTour').hidden=false;
+  $('prevScenery').onclick=()=>visit(-1);
+  $('nextScenery').onclick=()=>visit(1);
+  visit(0);
+}
 function practiceFinalRoll(journey, positions) {
   const names = arr(journey === '9/9' ? 4 : s.p.length, j => s.p[j]?.name ?? 'Traveler ' + (j + 1));
   fresh(names, journey);
@@ -152,12 +357,45 @@ function practiceFinalRoll(journey, positions) {
   begin();
   roll([5, 2]);
 }
+// A first step from Origin clears the mist through the usual landing rules.
+// Without a target all four Paths are visible for inspection at rest.
+function previewPaths(hidden = null) {
+  practiceAction(() => {
+    practice.pathStudy=hidden==null?'four':'landing';
+    fresh(s.p.map(p => p.name));
+    const dark = [Path.WeepingWillow, Path.MercysWell];
+    const light = [Path.SunlessCourt, Path.TempleOfSilence];
+    for (const pair of [dark, light]) if (pair[1] === hidden) pair.reverse();
+    Object.assign(s.map, {
+      '-4': Path.BeaconHill, '-3': Path.Ledge, '-2': dark[1], '-1': dark[0],
+      1: light[0], 2: light[1], 3: Path.FaultLine, 4: Path.GlassRidge,
+    });
+    for (const player of s.p) player.h = [];
+    me().h = [Guide.Guardian];
+    s.p[1].h = [Guide.Shepherd];
+    s.slot = {
+      '-5': Guide.Wanderer, '-4': Guide.Martyr, '-3': Guide.Fool,
+      '-2': Guide.Weaver, '-1': Guide.Seer, 2: Guide.Architect,
+    };
+    if (hidden === light[0]) s.p[1].h.push(Guide.Alchemist);
+    else s.slot[1] = Guide.Alchemist;
+    for (const n of [-2, -1, 1, 2]) {
+      if (at(n) === hidden) continue;
+      s.seen[n] = true;
+      if (n < 0) s.known[n] = true;
+    }
+    begin();
+    if (hidden !== null) roll(hidden === dark[0] ? [2, 5] : [5, 2]);
+  });
+}
 function preset(i) {
   practiceAction(() => {
+    delete practice?.pathStudy;
     if (i === 48) return practiceFinalRoll('9/9', [9, 0, 5, -3]);
     if (i === 49) return practiceFinalRoll('5/9', [9, 3, -2, 6]);
     if (i === 50) return practiceFinalRoll('5/5', [5, -1, 3, 0]);
-    fresh(s.p.map((p) => p.name));
+    const count = i === 58 || i === 62 ? 4 : s.p.length;
+    fresh(arr(count, j => s.p[j]?.name ?? 'Traveler ' + (j + 1)));
     s.log = [];
     overrideSky(-1);
     s.stats.draws = 0;
@@ -236,7 +474,7 @@ function preset(i) {
       Object.assign(s.slot, { 1: 8, '-1': 0 });
       overrideSky(Sky.Radiance);
     }
-    if (i === 11) {
+    if (i === 11 || i === 59) {
       me().x = 4;
       giveTo(0, 7);
       giveTo(1, 3);
@@ -337,7 +575,7 @@ function preset(i) {
     if (i === 23) {
       me().x = -1;
       giveTo(0, Guide.Fool);
-      // Leave the Fool on the empty Watchfire. Reversal returns and the Watchfire lights.
+      // Leave the Fool on the empty Beacon. Reversal returns and the Beacon lights.
       [s.map[-1], s.map[-4]] = [Path.BeaconHill, Path.EchoCave];
       Object.assign(s.slot, { 1: Guide.Wanderer, 2: Guide.Guardian, 3: Guide.Shepherd, 4: Guide.Martyr,
         '-2': Guide.Seer, '-3': Guide.Alchemist, '-4': Guide.Weaver, '-5': Guide.Architect });
@@ -396,14 +634,22 @@ function preset(i) {
       s.revealed = [Sky.Transcendence, Sky.Reversal];
       s.sky = Sky.Reversal;
     }
-    if (i === 30) {
+    if (i === 30 || i === 60) {
       giveTo(0, Guide.Weaver, Guide.Wanderer);
       for (const p of s.p.slice(1)) p.x = 1;
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Seer, '-1': Guide.Architect });
-      s.revealed = [Sky.Isolation, Sky.Harmony, Sky.Communion];
+      s.revealed = i === 30 ? [Sky.Isolation, Sky.Harmony, Sky.Communion] : [Sky.Isolation, Sky.Communion];
       s.sky = Sky.Communion;
     }
-    if (i === 32 || i === 51) {
+    if (i === 57) {
+      // Step onto the Beacon, take the Fool, then leave the Fool behind.
+      [s.map[-1], s.map[-4]] = [Path.BeaconHill, Path.EchoCave];
+      s.known[-1] = s.seen[-1] = true;
+      s.slot[-1] = Guide.Fool;
+      giveTo(1, Guide.Seer, Guide.Guardian);
+      Object.assign(s.slot, { 1: Guide.Architect, 2: Guide.Shepherd });
+    }
+    if (i === 32 || i === 51 || i === 56) {
       // The same two travelers before and after the Shepherd shares the Seer.
       s.p[0].x = -1;
       s.p[1].x = -5;
@@ -413,7 +659,16 @@ function preset(i) {
       s.p[i === 32 ? 0 : 1].h.push(Guide.Seer);
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Weaver, 3: Guide.Fool, 4: Guide.Wanderer,
         '-2': Guide.Architect, '-3': Guide.Alchemist });
-      if (i === 51) { s.a = 1; s.turn = 2; }
+      if (i === 51 || i === 56) { s.a = 1; s.turn = 2; }
+    }
+    if (i === 58) {
+      // A companion at Dark I catches the traveler before anyone
+      // needs to send the Guardian from Origin.
+      s.p[1].x = s.p[2].x = -1;
+      giveTo(0, Guide.Wanderer);
+      giveTo(2, Guide.Seer);
+      giveTo(3, Guide.Guardian);
+      Object.assign(s.slot, { 1: Guide.Shepherd, 2: Guide.Architect });
     }
     if (i === 54) {
       // Three required steps from Origin. Only Dark II is empty.
@@ -503,6 +758,24 @@ function preset(i) {
       Object.assign(s.slot, { 1: Guide.Weaver, 2: Guide.Shepherd });
       overrideSky(Sky.Transcendence);
     }
+    if (i === 62) {
+      // Four players on one screen. The first recipient can accept both,
+      // while the others have room for one each.
+      s.localPlayers = arr(4, j => 'Player ' + (j + 1));
+      giveTo(0, Guide.Seer, Guide.Guardian);
+      giveTo(2, Guide.Wanderer);
+      giveTo(3, Guide.Architect);
+    }
+    if (i === 61) {
+      // A watching Shepherd can send either companion across the board.
+      me().x = 2;
+      giveTo(0, Guide.Seer, Guide.Weaver);
+      s.p[1].x = -2;
+      giveTo(1, Guide.Guardian);
+      if (s.p[3]) s.p[3].x = 1;
+      Object.assign(s.slot, { 1: Guide.Architect, 2: Guide.Shepherd });
+      overrideSky(Sky.Transcendence);
+    }
     if (i === 41) {
       me().x = 1;
       [s.map[1], s.map[3]] = [Path.FaultLine, Path.TempleOfReturn];
@@ -536,13 +809,13 @@ function preset(i) {
       return;
     }
     log('Practice position.');
-    if ([16, 21, 22, 40].includes(i)) return;
-    if ([32, 51, 52, 53].includes(i)) return roll([5, 2]);
+    if ([16, 21, 22, 40, 61, 62].includes(i)) return;
+    if ([32, 51, 52, 53, 57].includes(i)) return roll([5, 2]);
     if (i === 43) return roll([6, 2]);
     if (i === 45) return roll([5, 2]);
     if (i === 46 || i === 55) return roll([5, 6]);
-    if (i === 47 || i === 54) return roll([2, 6]);
-    if (i === 15 || i === 30 || i === 41) return roll([4, 5]);
+    if (i === 47 || i === 54 || i === 56 || i === 59) return roll([2, 6]);
+    if (i === 15 || i === 30 || i === 41 || i === 60) return roll([4, 5]);
     if (i === 39) return roll([4, 4]);
     if (i === 37 || i === 38) return roll([4, 2]);
     if (i === 33 || i === 36) return roll([5, 2]);
@@ -555,7 +828,7 @@ function preset(i) {
     if (i === 28) return roll([4, 5]);
     if (i === 29) return roll([4, 3]);
     if (i === 31) return roll([2, 6]);
-    if (i === 20) return roll([2, 5]);
+    if (i === 20 || i === 58) return roll([2, 5]);
     if (i === 17) return roll([3, 3]);
     if (i === 18) return roll([6, 2]);
     if (i === 19) return roll([5, 2]);
@@ -563,4 +836,359 @@ function preset(i) {
     else if (i !== 5 && i !== 8)
       roll([6, 7].includes(i) ? [3, 3] : [1, 4, 9, 11].includes(i) ? [2, 5] : [5, 2]);
   });
+}
+
+// Local playback uses real commands. The catalog describes what happens and
+// who sees it. Words and timing come from the same captions as a live room.
+function momentScenes() {
+  const scenes = [];
+  // Declaration order gives each rehearsal its stable number. The menu groups
+  // these by topic, including scenes added later to an existing sequence.
+  let group = 'Falls and catches';
+  const add = (title, views, setup) => scenes.push({
+    group, title, views: typeof views === 'string' ? [[views, 0]] : views, setup,
+  });
+  const pair = (give, get, giver = 1, giving = 'Giving', getting = 'Receiving') =>
+    [[give, giver, giving], [get, 1 - giver, getting]];
+  const down = [2, 5], hard = [2, 6], light = [5, 2];
+  const balance = { hand: [Guide.Seer, Guide.Weaver], dice: [4, 5] };
+  const fall = { dice: down, to: -1 };
+  const vacant = { ...fall, empty: -1 };
+  const upward = { dice: light, to: 1 };
+  add('A fall', 'fall', fall);
+  add('A hard fall', 'hardFall', { dice: hard, to: -2, other: 0 });
+  add('An empty landing', 'empty', { ...vacant, to: -2 });
+  add('Undertow', 'undertow', { dice: down, to: -2, other: 0, sky: Sky.Undertow });
+  const cloud = { dice: down, from: 1, path: Path.GlassRidge, to: -1 };
+  add('Cloud’s Edge', 'cloud', cloud);
+  add('Cloud’s Edge + Undertow', 'cloud', { ...cloud, sky: Sky.Undertow, to: -2, other: 0 });
+  add('Narrow Crossing · balance', 'crossing', { ...balance, from: 1, path: Path.FaultLine, to: 0 });
+  group = 'Sparrow’s Rest';
+  add('Landing without a Guide', 'sparrow', { ...vacant, destination: Path.Ledge });
+  group = 'Falls and catches';
+  add('The Old Fortress · stay', 'fortress', { from: -1, path: Path.Rampart, dice: hard, act: commands.stay });
+  add('The Guardian intervenes', pair('guardianGive', 'guardianGet', 1, 'Intervening', 'Falling'), {
+    ...vacant, otherHand: [Guide.Guardian], other: 1, prepare: () => commands.move(-2), act: commands.catchFall,
+  });
+  for (const n of [0, 1]) {
+    const suffix = n ? '2' : '';
+    add(n ? 'Caught again' : 'Caught by a traveler',
+      pair('catchGive' + suffix, 'catchGet' + suffix, 1, 'Catching', 'Falling'),
+      { ...vacant, other: -1, story: { catches: n } });
+  }
+
+  group = 'Walking together';
+  add('Unexpected company', [['company', 1]], { ...vacant, to: -2, other: -2 });
+  add('Descending to join a traveler', [['together', 1]], { other: -1, dice: light, to: -1 });
+  add('Leaving a Guide behind', 'leave', { from: -1, empty: -1, act: () => commands.leaveGuide(Guide.Seer) });
+  add('Two escapes in succession', 'escapePair', {
+    from: -5, other: -4, to: -4, dice: light, story: { escapes: 1, lastEscape: 8 }, act: commands.resolveTest,
+  });
+  add('Four at the brink', 'four', { ...fall, from: -4, to: -5, other: -5, party: -5 });
+
+  group = 'Sharing Guides';
+  for (const [giver, hand] of [['Attuned', [Guide.Seer, Guide.Weaver]], ['Guided', [Guide.Seer]]]) {
+    for (const [recipient, otherHand] of [['Lost', []], ['Guided', [Guide.Alchemist]]]) {
+      const key = giver.toLowerCase() + recipient;
+      add(giver + ' to ' + recipient, pair(key + 'Give', key + 'Get', 0),
+        { hand, otherHand, other: 0, party: -1, act: () => commands.give(1, Guide.Seer) });
+    }
+  }
+  add('Shepherd · send a Guide', pair('attunedLostGive', 'attunedLostGet', 0, 'Sending', 'Receiving'), {
+    other: -2, otherHand: [], hand: [Guide.Shepherd, Guide.Seer], act: () => commands.give(1, Guide.Seer, true),
+  });
+  add('The Martyr · offer a Guide', pair('martyrGive', 'martyrGet', 1, 'Offering', 'Stepping'), {
+    ...upward, other: -1, otherHand: [Guide.Martyr], prepare: () => commands.move(1), act: () => commands.offer(1, Guide.Martyr),
+  });
+
+  group = 'Guide abilities';
+  const swap = { hand: [Guide.Architect], from: -1, act: () => commands.swap(-2, -1) };
+  add('Architect · first swap', 'architect', swap);
+  add('Architect · swap again', 'architect2', { ...swap, story: { architect: 1 } });
+  add('Wanderer · extra step', 'wanderer', { dice: light, hand: [Guide.Wanderer], to: 2, guided: [1, 2] });
+  add('Fool · Undertow', 'fool', { ...fall, hand: [Guide.Fool], sky: Sky.Undertow });
+  add('Fool · Cloud’s Edge', 'fool', {
+    from: 2, to: 1, path: Path.GlassRidge, guided: [1], hand: [Guide.Fool], dice: down,
+  });
+  add('Fool · Narrow Crossing', 'fool', {
+    ...balance, from: 1, path: Path.FaultLine, hand: [Guide.Fool,Guide.Seer], act: commands.settleTie,
+  });
+  add('Fool · Transcendence', 'fool', {
+    from: 2, to: 1, path: Path.GlassRidge, guided: [1], sky: Sky.Transcendence, dice: down,
+    prepare: () => {
+      const x = boardNums().find(n => s.slot[n] === Guide.Fool);
+      [s.slot[x],s.slot[2]] = [s.slot[2],s.slot[x]];
+    },
+  });
+
+  group = 'The Beacon';
+  const watch = { from: -1, path: Path.BeaconHill, dice: light, act: commands.stay };
+  add('Keeping watch', 'beacon', { ...watch, other: -2 });
+  add('Still watching', 'beacon2', { ...watch, other: -2, memory: { beacon: 1 } });
+  add('Quiet watch', 'beaconAlone', { ...watch, other: 0 });
+  add('Still quiet', 'beaconAlone2', { ...watch, other: 0, memory: { beacon: 1 } });
+  add('Following the Beacon', [['followBeacon', 0, 'Following'], ['beaconArrival', 1, 'Watching']],
+    { from: -4, other: -1, destination: Path.BeaconHill, dice: light, to: -1 });
+
+  group = 'Stargazer’s Point';
+  for (const [n, title] of ['First watch', 'Second watch', 'Third watch'].entries())
+    add(title, ['stargaze', 'stargaze2', 'stargaze3'][n],
+      { from: 1, path: Path.Observatory, memory: { stargaze: n }, dice: light, act: commands.stay });
+
+  group = 'Balance and Harmony';
+  add('Balance · stay', 'balance', { ...balance, act: commands.settleTie });
+  add('Harmony · stay', 'harmony', { ...balance, sky: Sky.Harmony, act: commands.stay });
+  add('Harmony · move', 'harmony', { ...balance, sky: Sky.Harmony, to: -1 });
+  add('Mercy’s Well · balance', 'mercy', { ...balance, from: -1, path: Path.MercysWell, to: 0 });
+
+  group = 'The journey';
+  add('The Waystone · shortcut', 'waystone', { dice: light, to: 2, destination: Path.TempleOfReturn, guided: [2] });
+  add('Deeper into Darkness', 'midDark', { from: -2, other: 0, to: -3, dice: light });
+  add('Farther into Light', 'midLight', { from: 2, other: 0, to: 3, dice: light, guided: [1, 2] });
+
+  group = 'The Summit';
+  for (const [visit, title] of ['First ascent', 'Return to the Summit'].entries())
+    add(title, visit ? 'summit2' : 'summit', {
+      from: 4, to: 5, dice: light, guided: visit ? [1, 2, 3, 4, 5] : [1, 2, 3, 4], memory: { summit: visit },
+    });
+
+  group = 'The Precipice';
+  for (const [visit, title] of ['First visit', 'Second visit', 'Third visit'].entries())
+    add(title, visit ? 'precipice' + (visit + 1) : 'precipice',
+      { from: -4, to: -5, dice: down, memory: { precipice: visit } });
+
+  group = 'The journey';
+  add('Origin · a short trip', 'origin', { from: -1, to: 0, dice: light });
+  add('Origin · from the Light', 'originLight', { from: 1, to: 0, dice: light, memory: { excursion: 1 } });
+  add('Origin · from the Dark', 'originDark', { from: -1, to: 0, dice: light, memory: { excursion: -1 } });
+
+  for (const [id, [title]] of paths.entries()) {
+    group = id < 8 ? 'Discovery · Dark' : 'Discovery · Light';
+    // Show how the jewel catches a Hard Fall while the first discovery speaks.
+    const trip = id === Path.SunrisePass ? { dice: hard, to: -2, other: 0 } :
+      { dice: light, to: id < 8 ? -1 : 1 };
+    add(title, 'path' + id, { ...trip, destination: id, discovery: true });
+  }
+
+  group = 'Sparrow’s Rest';
+  const nest = { ...fall, destination: Path.Ledge, other: 0 };
+  add('Darkness thickens', 'midDark', { ...nest, from: -2, to: -3, discovery: true });
+  add('First landing · discovery', 'path' + Path.Ledge, { ...nest, discovery: true });
+  add('A traveler and a Guide', pair('catchGive', 'catchGet', 1, 'Catching', 'Falling'),
+    { ...nest, other: -1 });
+  add('A Guide on watch', 'sparrow', nest);
+  add('Guardian under Eclipse', pair('guardianGive', 'guardianGet', 1, 'Intervening', 'Falling'), {
+    ...nest, empty: -1, sky: Sky.Eclipse, otherHand: [Guide.Guardian], other: 1,
+    prepare: () => commands.move(-2), act: commands.catchFall,
+  });
+  add('An extra step into the nest', 'empty', { ...nest, to: -2, empty: [-1, -2], guided: [1] });
+
+  group = 'The Precipice';
+  add('Fourth visit', 'precipice4', { from: -4, to: -5, dice: down, memory: { precipice: 3 } });
+  for (const [i, title] of ['First', 'Second', 'Third', 'Fourth'].entries())
+    add(title + ' escape', 'escape' + (i + 1), {
+      from: -5, to: -4, dice: light, memory: { precipice: i + 1 }, act: commands.resolveTest,
+    });
+  add('Escape to the Beacon', [['beaconEscape', 0, 'Following'], ['beaconReturn', 1, 'Watching']],
+    { from: -5, other: -1, destination: Path.BeaconHill, dice: light, to: -1 });
+
+  group = 'The Summit';
+  add('Descend', 'descend', {
+    from: 5, to: 4, guided: [1, 2, 3, 4, 5], dice: down, act: commands.resolveTest,
+  });
+  return scenes;
+}
+
+// Keep each position reproducible, including which Guide is found in the
+// dark. Never duplicate a card just to stage a particular decision.
+function stageMoment(setup, names) {
+  const { from = 0, other = -2, party = 0, to, dice, guided = [], hand = [Guide.Seer],
+    otherHand = [], memory, story, sky = -1, empty, discovery, prepare, act } = setup;
+  fresh(names);
+  s.turn = 9;
+  s.spread = arr(skies.length, i => i);
+  resetSpread(sky);
+  Object.assign(s.story, story);
+  const positions = [from, other, party, party];
+  const cards = [Guide.Guardian, Guide.Alchemist, Guide.Wanderer, Guide.Weaver, Guide.Fool,
+    Guide.Shepherd, Guide.Martyr, Guide.Architect, Guide.Seer].filter(g => !hand.includes(g) && !otherHand.includes(g));
+  s.p[0].h = [...hand];
+  s.p[1].h = [...otherHand];
+  s.slot = {};
+  for (const x of new Set([...guided, ...positions.filter(x => x > 0)])) s.slot[x] = cards.shift();
+  const vacancies = Array.isArray(empty) ? empty : [empty];
+  for (let x = -darkLimit(); x < 0; x++) {
+    if (!vacancies.includes(x) && cards.length) s.slot[x] = cards.shift();
+    if (x !== -darkLimit() || from === x || party === x || memory?.precipice) s.known[x] = true;
+  }
+  s.p[2].h = cards.splice(0, 2);
+  s.p[3].h = cards;
+  // Select distinct cards on each side. Keep passive dice modifiers out of
+  // the starting space unless they are the interaction being rehearsed.
+  for (const [side, deck] of [[-1, [1, 5, 2, 3]], [1, [13, 9, 14, 12]]]) {
+    const fixed = setup.path ?? setup.destination;
+    const position = setup.pathAt ?? (setup.path != null ? from : to);
+    const replaces = fixed != null && Math.sign(position) === side;
+    const available = deck.filter(id => !replaces || id !== fixed);
+    for (let i = 1; i <= 4; i++) {
+      const x = i * side;
+      s.map[x] = replaces && x === position ? fixed : available.shift();
+      if (x < 0 || slot(x)) s.seen[x] = true;
+    }
+  }
+  if (discovery) {
+    delete s.seen[to];
+    delete s.known[to];
+  }
+  positions.forEach((x, i) => arrive(s.p[i], x));
+  Object.assign(me().memory, memory);
+  begin();
+  if (dice) roll(dice);
+  prepare?.();
+  return act ?? (() => {
+    commands.move(to);
+    if (s.phase === 'offer') commands.offer(0, hand[0]);
+  });
+}
+
+// Installed before the reaction wheel so R and the scene shortcuts cannot
+// also perform a game action while the preview has the board.
+globalThis.window?.addEventListener?.('keydown', event => {
+  if (practice?.moments) practice.keys(event);
+}, true);
+
+function previewMoments() {
+  if (!localPlayEnabled || online || lesson || practice?.moments) return;
+  const world = window.CelestialWorld;
+  const previous = { game: s, historyStack, practice, openingPending, skyward: world.isSkyward() };
+  const names = defaults(4).map((name, i) => s.p[i]?.name ?? name);
+  const scenes = momentScenes();
+  const board = $('table');
+  const wasInert = board.inert;
+  closeDialog();
+  openingPending = false;
+  historyStack = [];
+  practice = { moments: true, keys };
+  world.setView(true);
+  board.inert = true;
+  document.body.classList.add('momentTour');
+
+  const panel = document.createElement('section');
+  panel.id = 'momentTour';
+  panel.setAttribute('aria-label', 'Journey moments');
+  panel.innerHTML =
+    '<div class="momentLibrary"><label for="momentGroup">Moments</label>' +
+    '<select id="momentGroup" aria-label="Choose a topic"></select>' +
+    '<button id="momentExit" title="Exit preview (Esc)">Exit</button>' +
+    '<span id="momentNumber"></span><select id="momentScene" aria-label="Choose a moment"></select></div>' +
+    '<div id="momentViews" role="group" aria-label="Traveler’s perspective"></div>' +
+    '<div class="momentButtons"><button id="momentBack" title="Previous moment (Left)">Back</button>' +
+    '<button id="momentPlay" title="Replay (R)">Replay</button>' +
+    '<button id="momentNext" title="Next moment (Right)">Next</button></div>';
+  document.body.append(panel);
+  const topic = $('momentGroup'), picker = $('momentScene'), views = $('momentViews');
+  const groups = new Map();
+  scenes.forEach(({ group }, i) => {
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(i);
+  });
+  for (const [group, entries] of groups) {
+    if (group.startsWith('Discovery')) entries.sort((a, b) => scenes[a].title.localeCompare(scenes[b].title));
+    topic.append(new Option(group, group));
+  }
+  const order = [...groups.values()].flat();
+  const lastPlayed = new Map();
+  function step(delta) {
+    playScene(order[(order.indexOf(index) + delta + order.length) % order.length]);
+  }
+
+  let index = 0, viewer = 0, timer;
+  function playScene(i, v = 0) {
+    clearTimeout(timer);
+    world.resetRehearsal();
+    index = i;
+    viewer = v;
+    const row = scenes[index], seat = row.views[viewer][1];
+    practice.momentViewer = seat;
+    const entries = groups.get(row.group);
+    if (picker.dataset.group !== row.group) {
+      picker.dataset.group = row.group;
+      topic.value = row.group;
+      picker.replaceChildren(...entries.map(n => new Option(scenes[n].title, n)));
+    }
+    lastPlayed.set(row.group, {index, viewer});
+    picker.value = index;
+    $('momentNumber').textContent = '#' + (index + 1);
+    const act = stageMoment(row.setup, names);
+    const refocus = views.contains(document.activeElement);
+    views.replaceChildren();
+    if (row.views.length > 1) {
+      row.views.forEach(([, player, role], n) => {
+        const choice = document.createElement('button');
+        choice.textContent = who(player) + ' · ' + role;
+        choice.setAttribute('aria-pressed', String(n === viewer));
+        choice.onclick = () => playScene(index, n);
+        views.append(choice);
+      });
+    } else {
+      const name = document.createElement('span');
+      name.textContent = 'As ' + who(seat);
+      name.className = 'momentSeat';
+      views.append(name);
+      if (s.dice) {
+        const dice = document.createElement('div');
+        dice.className = 'momentDice';
+        dice.innerHTML = cube(1, null, true) + cube(0, null, true);
+        name.append(dice);
+      }
+    }
+    render();
+    world.focus();
+    if (refocus) (views.querySelector('[aria-pressed=true]') || $('momentPlay')).focus({preventScroll:true});
+    // Wait for the camera to settle. Switching scenes cancels this command,
+    // including a switch to the other side of the very same handoff.
+    timer = setTimeout(() => changeState(act, null, true), 625);
+  }
+  function exit() {
+    clearTimeout(timer);
+    world.resetRehearsal();
+    panel.remove();
+    document.body.classList.remove('momentTour');
+    board.inert = wasInert;
+    ({ game: s, historyStack, practice, openingPending } = previous);
+    if (previous.skyward) render();
+    else world.setView(false);
+    focusDecision();
+  }
+  function keys(event) {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    event.stopImmediatePropagation();
+    const sound = $('soundPanel');
+    if (event.target.closest?.('#soundPanel') || (sound?.showPopover && sound.matches(':popover-open'))) return;
+    const key = event.key.toLowerCase();
+    if ((event.target === picker || event.target === topic) && key !== 'escape') return;
+    const jump = {a:-1, arrowleft:-1, d:1, arrowright:1}[key];
+    if (key === 'escape') exit();
+    else if (jump) step(jump);
+    else if (key === 'r') playScene(index, viewer);
+    else if (key === 'f' && event.target.matches?.('button')) event.target.click();
+    else if (['1','2'].includes(key) && scenes[index].views.length === 2) playScene(index, Number(key) - 1);
+    else return;
+    event.preventDefault();
+  }
+  topic.onchange = () => {
+    const last = lastPlayed.get(topic.value);
+    playScene(last?.index ?? groups.get(topic.value)[0], last?.viewer);
+    $('momentPlay').focus({preventScroll:true});
+  };
+  picker.onchange = () => {
+    playScene(Number(picker.value));
+    $('momentPlay').focus({preventScroll:true});
+  };
+  $('momentExit').onclick = exit;
+  $('momentBack').onclick = () => step(-1);
+  $('momentPlay').onclick = () => playScene(index, viewer);
+  $('momentNext').onclick = () => step(1);
+  playScene(0);
+  $('momentPlay').focus({preventScroll:true});
 }

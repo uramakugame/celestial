@@ -14,9 +14,11 @@ body {
   --gold: #f3d396;
   --lilac: #d1b0ff;
   --light-bonus: #ffe5b4;
-  --wisdom-ink: #d1b8ff;
-  --compassion-ink: #97f3e0;
-  --will-ink: #ffdc91;
+  --dark-ink: #d1b8ff;
+  --will-ink: var(--dark-ink);
+  --neutral-ink: #97f3e0;
+  --wisdom-ink: var(--neutral-ink);
+  --compassion-ink: #ffdc91;
   --mist: #a5b0c8;
   --line: #bbc4f028;
   --gap: clamp(10px, 1.55vh, 26px);
@@ -615,7 +617,7 @@ nav button:last-child {
 }
 .gCard .name {
   font-size: 1.17em;
-  color: #fff1d9;
+  color: var(--tint);
 }
 .gCard .sub {
   font-size: max(11.5px, 0.84em);
@@ -711,6 +713,8 @@ nav button:last-child {
 .controls.extra button {
   font-size: clamp(12px, 0.83em, 17px);
   background: transparent;
+  color: var(--action);
+  border-color: color-mix(in srgb, var(--action) 52%, transparent);
 }
 .hint {
   font-size: max(11px, 0.82em);
@@ -1111,17 +1115,14 @@ dialog.reference {
 .reference [role='tab'] {
   font-size: 0.9em;
 }
-#catalog [data-family='Wisdom'],
 #catalog [data-family='Dark'] {
-  --card-ink: var(--wisdom-ink);
-}
-#catalog [data-family='Compassion'],
-#catalog [data-family='Neutral'] {
-  --card-ink: var(--compassion-ink);
-}
-#catalog [data-family='Will'],
-#catalog [data-family='Light'] {
   --card-ink: var(--will-ink);
+}
+#catalog [data-family='Neutral'] {
+  --card-ink: var(--neutral-ink);
+}
+#catalog [data-family='Light'] {
+  --card-ink: var(--compassion-ink);
 }
 #modal #catalog [role='tab'][data-family] {
   color: var(--card-ink);
@@ -1130,12 +1131,12 @@ dialog.reference {
   background: var(--card-ink, var(--gold));
   color: #211c17;
 }
-.reference p {
-  font-size: 0.88em;
-}
 .cardScroll {
+  margin-top: 0.85em;
+  min-height: 3em;
   max-height: 58vh;
   overflow: auto;
+  scrollbar-gutter: stable;
 }
 .reference table {
   width: 100%;
@@ -1161,7 +1162,6 @@ dialog.reference {
   font-size: 1.12em;
 }
 .reference tbody th,
-.reference td[data-label='Group'],
 .reference td[data-label='Alignment'] {
   color: var(--card-ink, var(--gold));
 }
@@ -1171,9 +1171,14 @@ dialog.reference {
 .reference tbody tr:hover {
   background: #ffffff0c;
 }
-.reference td:last-child {
-  width: 48%;
-  min-width: 14em;
+/* Keep the same column boundaries as new cards arrive or the player changes tabs. */
+@media (min-width: 651px) {
+  .reference table {
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+  }
+  .reference thead th:first-child { width: 26%; }
+  .reference thead th:nth-child(2) { width: 22%; }
 }
 @media (max-width: 650px) {
   .reference [role='tab'] {

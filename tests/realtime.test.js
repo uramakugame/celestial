@@ -96,16 +96,23 @@ test('A socket is bound to one seat, with one update per action and full state o
   assert.deepEqual(events.map(e => e.version), [2, 3, 4, 5]);
   assert.equal(events[1].players.find(p => p.id === b.you).ready, true);
   assert.ok(events.every(e => e.you === a.you && !e.token && !JSON.stringify(e).includes(b.token)));
+  const pause = once(host.socket, 'state');
   guest.socket.disconnect();
-  await host.send('act', {revision: 2, action: {name: 'roll', args: []}});
+  const [away] = await pause;
+  assert.equal(away.players.find(p => p.id === b.you).online, false);
+  const roll = {revision: 2, action: {name: 'roll', args: []}};
+  assert.equal((await host.send('act', roll)).status, 409);
   const again = await connect();
   assert.equal((await again.send('state', {code: b.code, token: b.you})).status, 401);
   const resumed = await again.send('state', auth(b));
   assert.equal(resumed.you, b.you);
-  assert.equal(resumed.revision, 3);
+  assert.equal(resumed.revision, 2);
   assert.equal(resumed.base, undefined);
   assert.deepEqual(resumed.match, (await host.send('state')).match);
-  assert.equal(resumed.match.game.log.length >= 3, true);
+  await host.send('act', roll);
+  const rolled = await again.send('state');
+  assert.equal(rolled.revision, 3);
+  assert.equal(rolled.match.game.log.length >= 3, true);
   const takeover = once(host.socket, 'state');
   assert.deepEqual(await again.send('leave'), {left: true});
   const [solo] = await takeover;
@@ -146,11 +153,13 @@ test('Both clients see room appearances, reconnect restores them and game deltas
   const [delta] = await opening;
   assert.equal(delta.base, 6);
   assert.equal(Object.hasOwn(delta, 'looks'), false);
+  const paused = once(host.socket, 'state');
   guest.socket.disconnect();
+  await paused;
   const reconnected = await connect();
   const full = await reconnected.send('state', auth(b));
   assert.deepEqual(full.looks, [null, look, null, 0]);
-  assert.equal(full.version, 7);
+  assert.equal(full.version, 9);
   assert.equal(full.revision, 2);
   assert.equal(full.base, undefined);
 });
@@ -276,13 +285,13 @@ for (const voluntary of [false,true]) {
     const frames=await Promise.all(captures);
     for(const frame of frames){
       assert.equal(frame.match.game.end,'Enlightenment');
-      assert.equal(frame.endingWait,21475);
+      assert.equal(frame.endingWait,24460);
     }
     clock=2000;
     for(const guest of guests){
       const snapshot=await guest.send('state');
       assert.equal(snapshot.match.game.phase,'end');
-      assert.equal(snapshot.endingWait,19475);
+      assert.equal(snapshot.endingWait,22460);
     }
     if(voluntary)assert.equal((await guests[0].send('reset')).status,409);
     else {

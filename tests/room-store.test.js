@@ -81,6 +81,22 @@ test('A new HTTP server recovers real rolls, host ownership, hidden information 
   }
 });
 
+test('A restored room retains the saved lineup beneath a guest’s equipped look', async t => {
+  const { request, restart } = table(t);
+  const colors = n => Array(n).fill('#AABBCC');
+  const design = { version: 1, name: 'Star', hairStyle: 'long', accessory: null,
+    cloak: colors(5), scarf: colors(4), skin: colors(4), hair: colors(5) };
+  const looks = [1, design, 2, 0];
+  const host = await request('create', { name: 'Ari', looks });
+  const guest = await request('join', { name: 'Paz', code: host.code });
+  await request('appearance', { ...auth(guest), seat: 1, look: 3 });
+  restart();
+  assert.deepEqual((await request('state', auth(host))).looks, [1, 3, 2, 0]);
+  const solo = await request('remove', { ...auth(host), id: guest.you });
+  assert.deepEqual(solo.looks, looks);
+  assert.equal(Object.hasOwn(solo, 'lineup'), false);
+});
+
 test('Restored setup stays out of discovery until the host returns and preserves guest readiness', async t => {
   const { request, path, restart } = table(t);
   const host = await request('create', { name: 'Ari' });
@@ -319,8 +335,11 @@ test('Quiet connected rooms survive, while expired and voluntarily closed rooms 
 test('Reconnecting after downtime restarts an idle warning and invalidates pre-restart claims', async t => {
   const { request, restart, tick } = table(t);
   const { host, guest } = await pair(request);
-  tick(120_000);
-  await request('state', auth(guest));
+  for (let i = 0; i < 6; i++) {
+    tick(20_000);
+    await request('state', auth(host));
+    await request('state', auth(guest));
+  }
   assert.equal((await request('state', auth(host))).idle.stage, 'warning');
   for (let i = 0; i < 3; i++) {
     tick(20_000);
@@ -373,4 +392,24 @@ test('Database path and exclusive writer guards fail closed', t => {
   const store = openRoomStore(path);
   try { assert.throws(() => openRoomStore(path), /locked/); }
   finally { store.close(); }
+});
+
+test('Restoring a room returns a legacy Guardian prompt at revealed Sparrow’s Rest to the roller', () => {
+  const {restoreMatch} = require('../match');
+  const checkpoint = fixture(g => {
+    g.map[-1] = 6; // Sparrow’s Rest
+    g.seen[-1] = true;
+    g.slot[1] = g.slot[-1];
+    delete g.slot[-1];
+    g.dice = [2, 5];
+  })(['A','B','C','D'], '5/5').checkpoint();
+  Object.assign(checkpoint.game, {phase:'catch', catchAt:-1, to:-2, pending:{x:-2, steps:1, fall:true, catchAt:-1}});
+  const restored = restoreMatch(checkpoint);
+  assert.equal(restored.view().decision, 0);
+  assert.equal(restored.view().game.phase, 'after');
+  assert.deepEqual(restored.view().game.dice, [2, 5]);
+  assert.throws(() => restored.act([1], {name:'catchFall', args:[]}));
+  restored.act([0], {name:'move', args:[-1]});
+  assert.equal(restored.view().game.p[0].x, -1);
+  assert.deepEqual(restored.view().game.p[1].h, [3]);
 });

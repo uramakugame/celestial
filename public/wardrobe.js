@@ -28,6 +28,12 @@ ${JSON.stringify(sample,null,2)}`;
     }
     return fallback;
   }
+  // A legacy design may have a longer name. Shorten only the shared copy.
+  function shareable(design){
+    if(typeof design==='number')return design;
+    const name=[...design.name.normalize('NFC')].slice(0,8).join('').trim();
+    return validate(identity({...design,name}));
+  }
   // Only explicit saves enter the private collection. Room looks never do.
   const savedKey='celestial-my-travelers';
   const identity=d=>JSON.stringify(d);
@@ -70,17 +76,22 @@ ${JSON.stringify(sample,null,2)}`;
     return ()=>{if(still)frame(start)};
   }
   const limit=4;
+  // A draft belongs to this page, never a seat, room or saved slot. Keep it
+  // through Back, Escape, backdrop clicks and automatic room transitions.
+  let unsaved=null;
   const same=(a,b)=>identity(a)===identity(b);
   const button=(id,text,primary=false)=>'<button type="button" id="'+id+'"'+(primary?' class="primary"':'')+'>'+text+'</button>';
   const portrait='<section class="outfitScene">'+
     '<div class="outfitStage"><canvas id="outfitPortrait" width="300" height="210" aria-label="Animated traveler"></canvas></div>'+
     '<div class="outfitPoses"><button aria-label="Previous animation" id="outfitPrev">‹</button>'+
     '<span id="outfitPose" aria-live="polite">At rest</span><button aria-label="Next animation" id="outfitNext">›</button></div></section>';
-  function open(names,styles,originalLooks,originalName,apply,initial){
+  function open(names,styles,originalLooks,originalName,apply,initial,mode){
+    const lineup=mode==='lineup';
     const room=session;
     let owned=names.flatMap((_,i)=>controls(i)?[i]:[]);
     let seat=owned.includes(initial)?initial:owned[0],selection=styles[seat],saved=[],pending=false;
     const title=d=>typeof d==='number'?originalName(d):d.name;
+    const seatName=i=>lineup?title(styles[i]):mode==='room'?names[i]:styles[i]?.name||names[i];
     const status=text=>{$('outfitStatus').textContent=text};
     function page(heading,body){
       pop(heading,'<div id="outfitWindow">'+body+'<p role="status" id="outfitStatus"></p></div>');
@@ -107,10 +118,20 @@ ${JSON.stringify(sample,null,2)}`;
     function drawTile(b,look){
       drawTraveler(b.querySelector('canvas').getContext('2d'),44,81,82,1,1,1,look);
     }
+    function resumeDraft(){
+      if(unsaved)editor(unsaved.design,unsaved.prior,unsaved.baseline);
+    }
+    function discardDraft(next){
+      if(!unsaved)return next();
+      confirmChange('Discard draft?','Your unsaved changes will be lost. Your saved travelers will stay as they are.',
+        'Discard',()=>{unsaved=null;next()},()=>gallery());
+    }
     function gallery(chosen=selection,notice=''){
       selection=chosen;
       const alive=page('My travelers','<div id="outfitGallery">'+
         '<div id="outfitSeats" role="group" aria-label="Your travelers"></div>'+
+        (unsaved?'<div class="outfitCaption">Draft · '+esc([...unsaved.design.name.trim()].slice(0,8).join('')||'Unnamed')+
+          '<div class="outfitRow">'+button('outfitDiscard','Discard')+button('outfitResume','Resume',true)+'</div></div>':'')+
         '<div class="outfitLayout"><div class="outfitModel"><h3 id="outfitTitle"></h3>'+portrait+
         button('outfitUse','Use',true)+'</div>'+
         '<div class="outfitChoices"><div class="outfitCaption">Originals</div>'+
@@ -122,12 +143,12 @@ ${JSON.stringify(sample,null,2)}`;
       loadSaved();
       const seats=$('outfitSeats'),use=$('outfitUse'),remove=$('outfitDelete');
       if(owned.length===1 && seat!=null){
-        seats.textContent='Playing as '+names[seat];
+        seats.textContent='Playing as '+seatName(seat);
         seats.className='soloSeat';
       }else{
         seats.innerHTML=owned.map(i=>'<button type="button" data-seat="'+i+'" style="--seat:'+colors[i]+
           '" aria-pressed="'+(seat===i)+'"><canvas width="88" height="84" aria-hidden="true"></canvas>'+
-          '<span>'+esc(names[i])+'</span></button>').join('');
+          '<span>'+esc(seatName(i))+'</span></button>').join('');
         for(const b of seats.querySelectorAll('[data-seat]')){
           const i=+b.dataset.seat;
           drawTile(b,styles[i]);
@@ -140,7 +161,11 @@ ${JSON.stringify(sample,null,2)}`;
         }
       }
       const list=$('outfitList');
-      $('outfitCount').textContent=saved.length>limit?saved.length+' saved · '+limit+' max':saved.length+' / '+limit;
+      $('outfitCount').textContent=saved.length+' / '+limit+(saved.length>=limit?' · New saves replace one':'');
+      if(unsaved){
+        $('outfitResume').onclick=resumeDraft;
+        $('outfitDiscard').onclick=()=>discardDraft(()=>gallery());
+      }
       list.innerHTML=saved.map((d,i)=>tile(d,'outfit',i)).join('')+
         Array.from({length:Math.max(0,limit-saved.length)},(_,i)=>
           '<button type="button" class="outfitEmpty" data-empty="'+i+'" aria-label="Create a traveler" title="Create a traveler">＋</button>').join('');
@@ -153,11 +178,12 @@ ${JSON.stringify(sample,null,2)}`;
         $('outfitTitle').textContent=title(d);
         const worn=seat!=null && same(d,styles[seat]);
         use.disabled=worn || seat==null;
-        use.textContent=seat==null?'Choose a traveler':worn?'Equipped':'Use for '+names[seat];
+        use.textContent=seat==null?'Choose a traveler':worn?'Equipped':'Use for '+seatName(seat);
         remove.hidden=!saved.some(row=>same(row,d));
         $('outfitEdit').textContent=remove.hidden?'Customize':'Edit';
         $('outfitContext').textContent=seat==null?'Your seats changed. Choose who to dress.':
-          online?'Only the equipped look is shared with your room.':'Saved in this browser';
+          lineup?'Used on the title screen, in tutorials and in rooms you create.':
+          mode==='room'?'Only the equipped look is shared with your room.':'Saved in this browser';
         repaint();
       }
       for(const b of tiles){
@@ -167,13 +193,16 @@ ${JSON.stringify(sample,null,2)}`;
       }
       select(selection);
       if(notice)status(notice);
-      $('outfitCreate').onclick=()=>editor(sample);
+      $('outfitCreate').onclick=()=>discardDraft(()=>editor(sample));
       for(const b of list.querySelectorAll('[data-empty]'))b.onclick=$('outfitCreate').onclick;
-      $('outfitImportJSON').onclick=importDesign;
+      $('outfitImportJSON').onclick=()=>discardDraft(importDesign);
       const selectedDesign=()=>typeof selection==='number'?drawTraveler.asDesign(selection,title(selection)):selection;
       $('outfitExportJSON').onclick=()=>exportDesign(selectedDesign());
-      $('outfitEdit').onclick=()=>editor(selectedDesign(),
-        saved.find(row=>same(row,selection)));
+      $('outfitEdit').onclick=()=>{
+        const prior=saved.find(row=>same(row,selection));
+        if(prior && same(unsaved?.prior,prior))resumeDraft();
+        else discardDraft(()=>editor(selectedDesign(),prior));
+      };
       remove.onclick=()=>{
         const prior=saved.find(row=>same(row,selection));
         if(!prior || pending)return;
@@ -201,17 +230,28 @@ ${JSON.stringify(sample,null,2)}`;
       $('outfitConfirm'+verb).onclick=confirm;
       $('outfitCancel'+verb).focus();
     }
+    function savedTraveler(record,message){
+      unsaved=null;
+      // Changing the personal lineup is local. In a room, only Use sends a look.
+      if(lineup){
+        try{apply(seat,record)}
+        catch(error){gallery(record,error.message);return}
+      }
+      gallery(record,message);
+    }
     // Read again on every write. A stale tab must never overwrite a new occupant.
     function commit(record,prior){
       try{
         const latest=readCollection();
         const index=prior?latest.findIndex(d=>same(d,prior)):-1;
         if(prior && index<0){
-          status('That saved traveler changed in another tab. Reopen My travelers.');
+          if(record)editor(record,undefined,null);
+          else gallery();
+          status('That saved traveler changed in another tab.'+(record?' Save again to choose a new slot.':''));
           return;
         }
         if(record && latest.some(d=>same(d,record))){
-          gallery(record,'Already saved.');
+          savedTraveler(record,lineup?record.name+' equipped.':'Already saved.');
           return;
         }
         if(!prior && latest.length>=limit){
@@ -224,16 +264,19 @@ ${JSON.stringify(sample,null,2)}`;
         localStorage.setItem(savedKey,JSON.stringify(latest));
         saved=latest;
       }catch{
+        if(record && !$('outfitEditor'))resumeDraft();
         status('Could not save changes in this browser. Check site storage or free up some space.');
         return;
       }
-      gallery(record??styles[seat]??0,record?record.name+' saved.':'Saved copy removed.');
+      if(record)savedTraveler(record,record.name+' saved.');
+      else gallery(styles[seat]??0,'Saved copy removed.');
     }
     function replace(record,choices){
+      unsaved??={design:record,baseline:null};
       page('Choose a slot','<div class="outfitConfirm"><p>All four slots are full. Which traveler should '+esc(record.name)+
         ' replace?</p><div class="outfitGrid">'+choices.map((d,i)=>tile(d,'replace',i)).join('')+
         '</div>'+button('outfitCancelReplace','Back to editing')+'</div>');
-      $('outfitCancelReplace').onclick=()=>editor(record);
+      $('outfitCancelReplace').onclick=resumeDraft;
       for(const b of m.querySelectorAll('[data-replace]')){
         const prior=choices[+b.dataset.replace];
         drawTile(b,prior);
@@ -247,10 +290,9 @@ ${JSON.stringify(sample,null,2)}`;
         '<textarea id="outfitText" readonly rows="7" spellcheck="false"></textarea>'+
         '<div class="outfitFooter">'+button('outfitBack','Back')+button('outfitCopy','Copy JSON',true)+'</div></section>');
       const text=$('outfitText');
-      // Older saves can have longer names. Keep the original intact.
-      const name=[...design.name.normalize('NFC')].slice(0,8).join('').trim();
-      text.value=identity(validate(identity({...design,name})));
-      if(name!==design.name)status('The exported name is '+name+'. Your saved traveler is unchanged.');
+      const copy=shareable(design);
+      text.value=identity(copy);
+      if(copy.name!==design.name)status('The exported name is '+copy.name+'. Your saved traveler is unchanged.');
       $('outfitBack').onclick=()=>{gallery();$('outfitExportJSON').focus()};
       $('outfitCopy').onclick=async()=>{
         try{
@@ -302,12 +344,12 @@ ${JSON.stringify(sample,null,2)}`;
         if(!alive() || text.readOnly)return;
         try{
           const input=text.value.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i,'$1');
-          editor(validate(input));
+          editor(validate(input),undefined,null);
         }catch(error){status(error.message);text.focus()}
       };
       text.focus();
     }
-    function editor(initial,prior){
+    function editor(initial,prior,baseline=initial){
       const alive=page(prior?'Edit traveler':'Create traveler','<div id="outfitEditor">'+
         '<div class="outfitLayout"><div class="outfitModel"><label for="outfitName">Name <span id="outfitLength"></span></label>'+
         '<input id="outfitName" autocomplete="off" spellcheck="false" placeholder="Traveler name">'+portrait+
@@ -315,20 +357,29 @@ ${JSON.stringify(sample,null,2)}`;
         '<button data-tab="hair">Hair &amp; skin</button><button data-tab="outfit">Outfit</button>'+
         '<button data-tab="accessory">Accessory</button></div><div id="outfitPanel"></div></div></div>'+
         '<div class="outfitFooter">'+button('outfitBack','Back')+'<div class="outfitRow">'+
-        button('outfitRandom','Randomize')+button('outfitSave','Save',true)+'</div></div></div>');
+        button('outfitRandom','Randomize')+button('outfitSave',lineup?'Save for '+esc(seatName(seat)):'Save',true)+'</div></div></div>');
       let design=initial;
       const name=$('outfitName');
       name.value=design.name;
       const repaint=animate($('outfitPortrait'),()=>design);
-      const features=window.TravelerEditor(initial,next=>{design=next;repaint()});
+      // Keep raw names while typing. Validate the finished design on Save,
+      // so a temporary blank or overlong name never costs the drawing.
+      function remember(){
+        if(!alive())return;
+        const current={...design,name:name.value};
+        unsaved=same(current,baseline)?null:{design:current,prior,baseline};
+      }
+      const features=window.TravelerEditor(initial,next=>{design=next;remember();repaint()});
       name.oninput=()=>{
         const length=[...name.value.trim().normalize('NFC')].length;
         $('outfitLength').textContent=length+' / 8';
         $('outfitLength').classList.toggle('over',length>8);
+        remember();
         status('');
       };
       name.oninput();
-      $('outfitBack').onclick=()=>gallery();
+      if(!prior && saved.length>=limit)status('All four slots are full. Choose a traveler to replace when you save.');
+      $('outfitBack').onclick=()=>gallery(selection,unsaved?'Your draft stays here until you reload or close this tab.':'');
       $('outfitRandom').onclick=features.shuffle;
       $('outfitSave').onclick=()=>{
         if(!alive())return;
@@ -340,5 +391,5 @@ ${JSON.stringify(sample,null,2)}`;
     }
     gallery();
   }
-  return {open,restore};
+  return {open,restore,shareable};
 })();

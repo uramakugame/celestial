@@ -41,8 +41,8 @@ function attachRealtime(server, rooms, bodyLimit) {
   });
   io.on('connection', socket => {
     let auth, subscription, previous, busy = false;
-    function detach() {
-      subscription?.detach();
+    function detach(disconnected = false) {
+      subscription?.detach(disconnected);
       auth = subscription = previous = null;
     }
     function update(next) {
@@ -54,7 +54,7 @@ function attachRealtime(server, rooms, bodyLimit) {
       socket.emit('evicted', failure(error));
     }
     socket.conn.on('heartbeat', () => subscription?.heartbeat());
-    socket.on('disconnect', detach);
+    socket.on('disconnect', () => detach(true));
     socket.on('reaction', (i, kind) => subscription?.react(i, kind));
     socket.on('room', async (command, data, ack) => {
       if (typeof ack !== 'function') return;

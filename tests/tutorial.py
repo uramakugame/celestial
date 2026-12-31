@@ -1,4 +1,4 @@
-"""Exercise the tutorial on the real board in both directions, online and offline."""
+"""Exercise the tutorial on the real board with both opening routes and both gifts, online and offline."""
 import os
 import sys
 
@@ -36,81 +36,120 @@ def exercise(page):
         page.locator(f'.lessonTarget.tile[data-x="{x}"]').click()
         assert not errors, errors
 
+    def collection(guides, dark, light, skies):
+        # The collection follows the current lesson, including Back and Replay.
+        page.wait_for_function("!travelPending()")
+        check(f"[0,1,2,3].map(i=>collectionTable(i).split('scope=\"row\"').length-1).join()==='{guides},{dark},{light},{skies}'")
+        check("!collectionTable(0).includes(gname(Guide.Guardian)) && !collectionTable(0).includes(gname(Guide.Martyr))")
+        check("!collectionTable(1).includes(pathName(at(-4))) && !collectionTable(2).includes(pathName(at(2)))")
+
     def start():
         page.locator("#learnGame").click()
         check("!CelestialWorld.isSkyward() && !tutorialFromHome")
-        check("lesson.steps.length === 1 && s.p.length === 4 && s.p.every(p => p.x === 0)")
+        check("lesson.steps.length === 1 && s.journey === '5/5' && s.p.length === 4 && s.p.every(p => p.x === 0)")
+        check("s.p.map(p=>p.h.join()).join()===[Guide.Seer,Guide.Architect,Guide.Shepherd,Guide.Fool].join()")
+        check("[-1,-2,-3,-4,-5].map(x=>s.slot[x]).join()===[Guide.Wanderer,Guide.Weaver,Guide.Alchemist,Guide.Martyr,Guide.Guardian].join()")
         check("boardNums().every(x => !!s.seen[x] === !isPath(x)) && !s.known[-1]")
+        collection(4, 0, 0, 0)
         step("Begin")
         click("Reveal Celestial 6")
         check("active(Sky.Communion) && !document.querySelector('#opening').open")
+        collection(4, 0, 0, 1)
         step("Roll dice")
         check("s.dice.join()==='2,5' && canGiveNow() && canUse(Guide.Seer)")
         step("Seer")
-        check("s.dice.join()==='5,2' && !canUse(Guide.Seer)")
-        assert page.locator(".tile.lessonTarget").count() == 2
+        check("s.dice.join()==='6,2' && !canUse(Guide.Seer)")
+        check("routes().some(r=>r.x===-2 && r.steps===2 && !r.w && !r.block)")
+        check("routes().some(r=>r.x===1 && r.steps===1 && !r.block)")
+        check("[-2,1].every(x=>document.querySelector(`.tile.lessonTarget[data-x='${x}']:enabled`))")
 
-    def first_pair(light):
-        travel(1 if light else -1)
-        step("Seer" if light else "Take the Guardian")
-        check("s.seen[here()] && !s.seen[-here()] && !s.seen[2*here()] && !s.known[-2]")
-        step("End turn")
-        step("Roll dice")
-        travel(-1 if light else 1)
-        step("Take the Guardian" if light else "Architect")
-        step("End turn")
-        check("s.a===2 && !slot(-1) && slot(1)")
-        check("s.seen[-1] && s.seen[1] && !s.seen[-2] && !s.seen[2] && !s.known[-2]")
-        check("transfers().length===1 && transfers()[0][0]===3")
-        step("Give Guide")
-        click("Give the Wanderer to Luz")
-        check("!hand().length && s.p[3].h.includes(Guide.Wanderer)")
+    def first_pair(dark_first):
+        for i, dark in enumerate((dark_first, not dark_first)):
+            if i:
+                step("Roll dice")
+                expected = "6,2" if dark else "4,2"
+                check(f"s.a===1 && s.dice.join()==='{expected}'")
+            if dark:
+                travel(-2)
+                check("here()===-2 && at(here())===Path.SunrisePass && s.known[-2] && !s.seen[-1]")
+                collection(5, 1, i, 1)
+                check("collectionTable(0).includes(gname(Guide.Weaver)) && !collectionTable(0).includes(gname(Guide.Wanderer))")
+                click("Previous tutorial step")
+                check("here()===0 && !s.known[-2] && !s.seen[-2]")
+                collection(4, 0, i, 1)
+                travel(-2)
+                step("Take the Weaver")
+                check("hand().includes(Guide.Weaver) && !slot(-2)")
+            else:
+                offered = "Architect" if i else "Seer"
+                travel(1)
+                check(f"s.phase==='offer' && hand().length===1 && hand()[0]===Guide.{offered} && !s.seen[1]")
+                collection(4+i, i, 0, 1)
+                step("The " + offered)
+                check(f"here()===1 && s.slot[1]===Guide.{offered} && !hand().length && !s.seen[2]")
+                check("collectionTable(2).includes(pathName(at(1)))")
+                collection(4+i, i, 1, 1)
+            step("End turn")
+        collection(5, 1, 1, 1)
 
-    def rescue(light):
+    def prepare_catch():
         step("Roll dice")
-        check("s.phase==='after' && result()==='Dark' && here()===0 && routes().length===1")
-        travel(-2)
-        check("s.phase==='catch' && s.catchAt===-1 && s.to===-2")
-        check("s.p[guardianOwner()].x===-1")
-        step("Place Guardian")
-        step("Leave here")
-        check("s.slot[-1]===Guide.Guardian && !s.seen[-2] && canGiveNow() && !transfers().length")
-        step("End turn")
-        check("s.a===3 && hand().length===2 && canUse(Guide.Shepherd)")
-        step("Roll dice")
-        check("s.dice.join()==='2,3' && scores().join()==='3,3' && result()==='Balance' && !pickingSky()")
-        check("canUse(Guide.Shepherd) && document.querySelector('.seat.active .gCard.use').disabled")
-        step("Stay here")
-        check("s.phase==='done' && here()===0 && s.revealed.length===1 && canUse(Guide.Shepherd)")
-        if light:
-            step("Shepherd")
-            click("Give the Wanderer to Kai")
-            check("lesson.retry && hand().includes(Guide.Wanderer) && canUse(Guide.Shepherd)")
-        step("Shepherd")
-        click("Give the Wanderer to " + ("Ari" if light else "Sol"))
-        check("usedGuide(Guide.Shepherd) && s.p.find(p=>p.x===1).h.includes(Guide.Wanderer)")
+        check("s.a===2 && s.dice.join()==='4,2'")
+        travel(-1)
+        check("here()===-1 && at(here())===Path.HallowedGrove && s.known[-1]")
+        collection(6, 2, 1, 1)
+        step("Take the Wanderer")
+        check("hand().includes(Guide.Wanderer) && !slot(-1)")
         step("End turn")
         step("Roll dice")
-        check("s.a===0 && pickingSky() && s.dice.join()==='3,3'")
-        if light:
-            check("path()===Path.ShrineOfVows && diceActions().length===0")
+        check("s.a===3 && hand().includes(Guide.Fool) && pickingSky() && s.dice.join()==='3,3'")
+        check("!collectionTable(3).includes(skyname(Sky.Radiance))")
         click("Reveal Celestial 7")
-        check("active(Sky.Radiance) && active(Sky.Communion)")
+        check("s.revealed.includes(Sky.Radiance) && s.revealed.includes(Sky.Communion)")
+        collection(6, 2, 1, 2)
+        step("End turn")
+
+    def second_pair(dark_first):
+        # The same two outcomes play in opposite orders after the opening choice.
+        for i, dark in enumerate((dark_first, not dark_first)):
+            check(f"s.a==={i} && active(Sky.Radiance)")
+            step("Roll dice")
+            if dark:
+                check("here()===-2 && s.dice.join()==='4,2' && hand().includes(Guide.Weaver)")
+                check("routes().some(r=>r.x===1 && r.steps===3 && !r.w && !r.block && r.effects.includes(pathName(Path.SunrisePass)) && r.effects.includes(skyname(Sky.Radiance)))")
+                travel(1)
+                check("s.phase==='done' && here()===1 && hand().length===2 && slot(1)")
+            else:
+                check("here()===1 && hand().length===0 && s.dice.join()==='2,6' && hardFall()")
+                check("routes()[0].steps===2 && routes()[0].x===-1 && routes()[0].catchAt===null")
+                travel(-1)
+                check("s.phase==='done' && here()===-1 && s.caughtBy===2 && s.landingFall==='Hard Fall'")
+                check("s.p[s.caughtBy].h.includes(Guide.Wanderer) && !slot(-1) && !s.seen[-3]")
+            step("End turn")
+
+    def give_and_fall(recipient):
+        step("Roll dice")
+        check("s.a===2 && here()===-1 && s.dice.join()==='4,5' && scores().join()==='5,5' && result()==='Balance'")
+        check("canUse(Guide.Shepherd) && !document.querySelector('.seat.active .gCard.use').disabled")
+        step("Shepherd")
+        click("Give the Wanderer to " + recipient)
+        check(f"usedGuide(Guide.Shepherd) && s.p.find(p=>p.name==='{recipient}').h.includes(Guide.Wanderer)")
+        check("result()==='Dark' && !hardFall() && routes()[0].steps===1 && routes()[0].x===-3")
+        check("s.p.filter(p=>p.x===-1).length===2 && !s.p.some(p=>p.x===-2) && !slot(-2) && !s.seen[-3]")
+        collection(6, 2, 1, 2)
+        check("!collectionTable(0).includes(gname(Guide.Alchemist)) && !collectionTable(1).includes(pathName(at(-3)))")
+        travel(-3)
+        check("s.phase==='discover' && here()===-3 && s.caughtBy==null && s.landingFall==='Fall'")
+        check("s.seen[-3] && s.known[-3] && s.slot[-3]===Guide.Alchemist")
+        collection(7, 3, 1, 2)
+        check("collectionTable(0).includes(gname(Guide.Alchemist)) && collectionTable(1).includes(pathName(at(-3)))")
 
     def finish():
-        step("Skip to Light III")
-        check("here()===3 && !s.test && [1,2,3,4].every(slot)")
-        step("Roll dice")
-        check("scores().join()==='5,2' && routes().find(r=>r.x===5).effects.join()==='Radiance'")
-        travel(5)
-        step("Shepherd")
-        check("here()===5 && !s.test && [1,2,3,4,5].every(slot)")
-        step("End turn")
-        check("here()===5 && s.test && s.phase==='before' && s.turn===33")
-        step("Roll dice")
-        check("scores().join()==='5,3' && !hand().length")
-        step("Confirm Light")
-        check("s.phase==='end' && s.end==='Enlightenment'")
+        check("lesson.steps.length===28 && lesson.steps.length===lessonPlan.length && lesson.current.next==='Finish tutorial'")
+        check("lesson.current.text.includes('The rest of the climb is yours.')")
+        check("!thresholdReached(lightLimit()) && !thresholdReached(-darkLimit())")
+        check("document.querySelector('#lessonProgress').textContent.includes('4 / 4')")
+        collection(7, 3, 1, 2)
 
     # Both the development lobby and the exported file teach Skyward from
     # the title, even when the chosen view for local journeys is Table.
@@ -131,7 +170,7 @@ def exercise(page):
     assert page.evaluate("localStorage.getItem(saveKey) === null")
 
     # The hosted build puts local play on the entry form. The exported file
-    # offers it directly on the title. Run both full routes on the Table.
+    # offers it directly on the title. Exercise both possible handoffs on the Table.
     if page.locator("#openLobby").is_visible():
         page.locator("#openLobby").click()
     page.locator("#localPlay").click()
@@ -142,14 +181,17 @@ def exercise(page):
     click("Previous tutorial step")
     check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
     step("Seer")
-    first_pair(True)
-    rescue(True)
+    first_pair(dark_first=True)
+    prepare_catch()
+    second_pair(dark_first=True)
+    give_and_fall("Ember")
     finish()
     click("Replay")
     check("lesson.steps.length===1 && !s.revealed.length")
+    collection(4, 0, 0, 0)
     page.locator("#returnJourney").click()
     page.locator("#learnGame").wait_for()
-    # The climb, Summit, Enlightenment, replay and exit should all leave
+    # The final landing, replay and exit should all leave
     # the lobby's original loop uninterrupted.
     assert page.evaluate("musicLoops.length === 1")
     assert page.locator("#lessonStrip").count() == 0
@@ -166,8 +208,10 @@ def exercise(page):
     page.set_viewport_size({"width": 390, "height": 844})
     start()
     check("document.documentElement.scrollWidth<=innerWidth")
-    first_pair(False)
-    rescue(False)
+    first_pair(dark_first=False)
+    prepare_catch()
+    second_pair(dark_first=False)
+    give_and_fall("Jade")
     finish()
     step("Finish tutorial")
     assert page.evaluate("!lesson && !document.querySelector('#lessonStrip')")
@@ -175,6 +219,7 @@ def exercise(page):
 
     # An interlude in the tutorial must also leave practice and its undo stack alone.
     click("Playtest")
+    page.select_option("#practiceTopic", label="Movement")
     click("Meet on Light I")
     practice = "[JSON.stringify(s),JSON.stringify(historyStack),sessionStorage.getItem(practiceKey)]"
     before = page.evaluate(practice)

@@ -319,6 +319,8 @@ test('Only an owner can share a validated look, visible to their room independen
   await ready(request, guest);
   const started = await request('start', auth(host));
   assert.deepEqual(started.looks, updated.looks);
+  assert.deepEqual(started.match.game.p.map(p => p.name), ['Ana 1', 'Bo 1', 'Ana 2', 'Bo 2']);
+  assert.deepEqual(started.players.map(p => p.name), ['Ana', 'Bo']);
   const changed = await change(guest, 3, 0);
   assert.equal(changed.revision, started.revision);
   assert.equal(changed.version, started.version + 1);
@@ -327,6 +329,42 @@ test('Only an owner can share a validated look, visible to their room independen
   const opened = await request('act', action(host, started.revision, 'reveal', 0));
   assert.deepEqual(opened.looks, changed.looks);
   assert.deepEqual((await change(guest, 1, 2)).looks, [null, 2, null, 0]);
+});
+
+test('Room defaults stay on their seats while personal choices follow their owners', async t => {
+  const { request } = table(t);
+  const colors = n => Array(n).fill('#ABCDEF');
+  const design = { version: 1, name: 'Aster', hairStyle: 'braids', accessory: null,
+    cloak: colors(5), scarf: colors(4), skin: colors(4), hair: colors(5) };
+  const looks = [design, 0, 1, { ...design, hairStyle: 'bun' }];
+  const host = await request('create', { name: 'Ada', looks });
+  assert.deepEqual(host.looks, looks);
+  assert.equal((await request('appearance', { ...auth(host), seat: 0, look: design })).version, host.version);
+  const guest = await request('join', { code: host.code, name: 'Bea', looks: [0, 0, 0, 0] });
+  assert.deepEqual(guest.looks, looks);
+  await assert.rejects(request('appearance', { ...auth(guest), seat: 0, look: 2 }), { status: 403 });
+  const custom = { ...design, name: 'Nova', hairStyle: 'bob' };
+  await request('appearance', { ...auth(guest), seat: 1, look: custom });
+  const third = await join(request, host, 'Cy');
+  assert.deepEqual(third.looks, [design, custom, 1, looks[3]]);
+  const moved = await request('assign', { ...auth(host), id: guest.you });
+  assert.deepEqual(moved.looks, [custom, 0, 1, looks[3]]);
+  const restored = await request('remove', { ...auth(host), id: guest.you });
+  assert.deepEqual(restored.looks, looks);
+  await request('remove', { ...auth(host), id: third.you });
+  const solo = await request('start', auth(host));
+  assert.deepEqual(solo.looks, looks);
+  assert.deepEqual(solo.match.game.p.map(p => p.name), ['Ada 1', 'Ada 2', 'Ada 3', 'Ada 4']);
+  assert.deepEqual((await request('create', { name: 'Ada' })).looks, [null, null, null, null]);
+});
+
+test('Room creation validates all four initial looks before reserving a room', async t => {
+  const { request } = table(t, { capacity: 1 });
+  for (const looks of [null, '1234', [0], [0, 1, 2, 3, 0], [0, 1, 2, 4], [0, 1, 2, { name: 'Bad' }]]) {
+    await assert.rejects(request('create', { name: 'Ada', looks }), { status: 400 });
+  }
+  const host = await request('create', { name: 'Ada', looks: [1, 3, 2, 0] });
+  assert.deepEqual(host.looks, [1, 3, 2, 0]);
 });
 
 test('Lobby appearances follow each owner in order and never transfer to a new controller', async t => {
@@ -474,6 +512,9 @@ test('Disconnect, resume and host takeover preserve the board and all seated pla
   assert.deepEqual(updated.match, start.match);
   await assert.rejects(request('state', auth(host)), { status: 401 });
   await assert.rejects(request('act', action(friend, start.revision, 'reveal', 0)), { status: 409 });
+  // Other is still away, even though the deciding traveler has returned.
+  await assert.rejects(request('act', action(friend, updated.revision, 'reveal', 0)), { status: 409 });
+  await request('state', auth(other));
   const active = await request('act', action(friend, updated.revision, 'reveal', 0));
   await request('leave', auth(friend));
   const two = await request('state', auth(guest));
@@ -599,4 +640,37 @@ test('HTTP room API uses POST JSON, limits input and never serves private room f
   const refused = await post('act', action(b, started.revision, 'roll'));
   assert.equal(refused.status, 409);
   assert.ok((await refused.json()).error);
+});
+
+test('Room seats reject invisible-only names and allow joined characters in visible names', async t => {
+  const { request } = table(t);
+  for (const name of ['\u200b', '\u200c \u200d', '\ufe0f', '\u3164'])
+    await assert.rejects(request('create', {name}), {status:400});
+  const host = await request('create', {name:'Moon 🌙'});
+  await assert.rejects(join(request, host, '\u200d'), {status:400});
+  const guest = await join(request, host, '👩‍🚀');
+  assert.equal(guest.players[1].name, '👩‍🚀');
+});
+
+test('Only the last disconnected socket holds the journey and the same seat can return', async t => {
+  const rooms = createRooms();
+  t.after(rooms.shutdown);
+  const request = rooms.request;
+  const host = await request('create',{name:'Ada'});
+  const guest = await join(request,host,'Luz');
+  await ready(request,guest);
+  const game = await request('start',auth(host));
+  const a = rooms.subscribe(auth(guest),()=>{},()=>{});
+  const b = rooms.subscribe(auth(guest),()=>{},()=>{});
+  a.detach(true);
+  assert.equal((await request('state',auth(host))).version,game.version);
+  b.detach(true);
+  const held = await request('state',auth(host));
+  assert.equal(held.players[1].online,false);
+  assert.equal(held.revision,game.revision);
+  await assert.rejects(request('act',action(host,game.revision,'reveal',0)),{status:409});
+  const back = await request('state',auth(guest));
+  assert.equal(back.players[1].online,true);
+  assert.deepEqual(back.match,game.match);
+  await request('act',action(host,back.revision,'reveal',0));
 });

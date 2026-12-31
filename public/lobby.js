@@ -1,7 +1,7 @@
 // The active room credential belongs to this tab. Never put it in an invitation
 // or in the local journey. The server is the only writer of a room's game state.
 let online = null, session = null, localTable = null;
-let tutorialFromHome = false, tutorialFromEntry = false, sending = null, feedbackTimer;
+let tutorialFromHome = false, sending = null, feedbackTimer;
 const skywardEdition = document.body.hasAttribute('data-standalone');
 const offlineFile = location.protocol === 'file:' || skywardEdition;
 const localPlayEnabled = offlineFile || document.body.hasAttribute('data-local-play');
@@ -20,13 +20,18 @@ function writeTab(value) {
     else sessionStorage.removeItem(tabKey);
   } catch { /* The table still works for the lifetime of this page. */ }
 }
+// The same pause applies to a missing companion and to this tab losing its link.
+function pausedTraveler(room = online) {
+  if (!room?.match || room.match.game.phase === 'end') return null;
+  return room.players?.find(p => session?.linkLost ? p.id === room.you : p.online === false) ?? null;
+}
 function controls(i) {
   return !online || online.seats[i] === online.you;
 }
 // Reactions are transient. Never enqueue them with decisions or replay
 // them when reconnecting. The sending tab immediately draws its own choice.
 function sendRoomReaction(i, kind) {
-  if (!session?.ready || !session.socket?.connected || !online?.match ||
+  if (!session?.ready || !session.socket?.connected || !online?.match || pausedTraveler() ||
       online.match.game.phase === 'end' || !Number.isInteger(i) || !controls(i)) return false;
   const time = performance.now();
   if (time < session.nextReaction) return false;
@@ -66,6 +71,7 @@ function showHome(message = '') {
   closeDialog();
   mainTable.hidden = true;
   $('foyer').hidden = $('home').hidden = false;
+  window.CelestialWorld.syncLooks(null);
   $('lobby').hidden = true;
   $('lobby').innerHTML = '';
   showEntry(!offlineFile && !!(message || $('roomCode').value));
@@ -75,11 +81,27 @@ function showHome(message = '') {
       : s.rolled || s.turn > 1 || s.revealed.length ? 'Resume local game' : 'Play on this device';
     if ($('homePreview')) $('homePreview').hidden = !!(recovery || practice);
   }
-  writeTab(null);
+  const saved = readTab();
+  $('retryRoom')?.remove();
+  if (!offlineFile && saved?.token) {
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.id = 'retryRoom';
+    retry.textContent = 'Rejoin room ' + saved.code;
+    retry.onclick = () => {
+      if (session || online || entering) return;
+      retry.remove();
+      $('entryError').textContent = '';
+      feedback('Rejoining your room…');
+      connectRoom(saved);
+    };
+    $('entryError').before(retry);
+  } else writeTab(null);
 }
 function playLocal() {
   if (!localPlayEnabled || online || session || lesson) return;
-  writeTab({local: true});
+  if (!readTab()?.token) writeTab({local: true});
+  syncStartingNames();
   showTable();
   render();
   if (recovery) recoveryPrompt();
@@ -87,15 +109,15 @@ function playLocal() {
 function launchTutorial() {
   if (online || session || lesson) return;
   tutorialFromHome = mainTable.hidden;
-  tutorialFromEntry = tutorialFromHome && $('titleActions').hidden;
   showTable();
   startTutorial();
 }
 function tutorialReturnHome() {
   if (tutorialFromHome) {
+    const fromEntry = $('titleActions').hidden;
     showHome();
-    showEntry(tutorialFromEntry);
-    $(tutorialFromEntry ? 'learnEntry' : 'learnHome').focus();
+    showEntry(fromEntry);
+    $(fromEntry ? 'learnEntry' : 'learnHome').focus();
   } else focusDecision();
   tutorialFromHome = false;
 }
@@ -159,6 +181,8 @@ function peopleList() {
   return '<div class="members">' + join(online.players.map((p) => {
     const owner = p.id === online.you;
     const tags = [owner && 'You', p.id === online.host && 'Host', !p.online && 'Offline'].filter(Boolean);
+    const away = online.idle?.id === p.id && !online.idle.optional;
+    if (away) tags.push('Away');
     const showReady = !online.match && online.players.length > 1 && p.online;
     const ready = p.id === online.host || p.ready;
     if (showReady) tags.push(ready ? '<span class="playerReady">Ready</span>' : 'Not ready');
@@ -166,7 +190,7 @@ function peopleList() {
     return '<div class="member"><span class="presence ' + (p.online ? 'online' : '') +
       '"></span><div><b>' + esc(p.name) + '</b> <small>' + tags.join(' · ') + '</small></div>' +
       '<div class="stones">' + join(tokens) + '</div>' +
-      (p.canRemove ? '<button class="remove" aria-label="Remove ' + esc(p.name) +
+      (p.canRemove || (away && online.idle.canRecover) ? '<button class="remove" aria-label="Remove ' + esc(p.name) +
         '" onclick="confirmRemoval(\'' + p.id + '\')">Remove</button>' : '') + '</div>';
   })) + '</div>' + (trio && host
     ? '<label>Leads two travelers<select id="extraTraveler" onchange="roomUpdate(\'assign\',{id:this.value})">' +
@@ -274,7 +298,7 @@ function bindRoomName(update) {
     event.preventDefault();
     if (save.disabled) return;
     const name = field.value.normalize('NFC').trim().replace(/\p{Zs}+/gu, ' ');
-    if ([...name].length > 40 || !/[^\s\p{Default_Ignorable_Code_Point}]/u.test(name) ||
+    if ([...name].length > 40 || !/[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(name) ||
         /[<>\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name)) {
       error.textContent = 'Enter a room name of up to 40 characters.';
       field.focus();
@@ -315,7 +339,8 @@ function lobbyPanel(updateHeader = roomUpdate) {
       return (editable ? '<button type="button" data-dress="'+i+'" aria-label="Change look for '+name+', seat '+(i+1)+'"' : '<span') +
         ' data-traveler="' + i + '" style="--c:' + colors[i] + '">' +
         '<canvas width="88" height="84" data-lobbyface="' + i + '" aria-hidden="true"></canvas>' +
-        (i + 1) + ' · ' + name + (editable ? '</button>' : '</span>');
+        (i + 1) + ' · <span id="seatName' + i + '" data-owner="' + name + '">' + name + '</span>' +
+        (editable ? '</button>' : '</span>');
     })) + '</div>' +
     '<p role="status">' + hint + '</p><div class="roomActions">' +
     '<button id="leaveRoom" onclick="confirmLeave()">Leave room</button>' +
@@ -384,7 +409,7 @@ function syncRecovery(room) {
         const confirm = idle.optional ? 'Clear unanswered offer' : 'Reassign travelers';
         pop(confirm + '?', '<p>' + (idle.optional
           ? 'Cancel the request without moving anyone or spending a Guide.'
-          : esc(name) + ' will leave this journey. Their travelers will pass to the remaining players.') +
+          : esc(name) + ' will leave this journey. Their travelers will pass to the remaining players. They cannot reclaim their seat if they return.') +
           '</p><div class="controls"><button onclick="closeDialog()">Wait</button>' +
           '<button id="confirmRecovery">' + confirm + '</button></div>');
         $('confirmRecovery').onclick = () => roomUpdate('claimIdle', {id: idle.id, revision, version});
@@ -396,11 +421,52 @@ function syncRecovery(room) {
   mainTable.append(notice());
   if (owner && m.open && m.firstElementChild) m.firstElementChild.before(notice());
 }
+// Checking on a host can only change who manages the room. Removing a
+// traveler is a separate, confirmed choice even when the host is away.
+let hostTimer;
+function hostControls() {
+  const check = online.hostCheck;
+  if (!check) return '';
+  const options = {
+    askHost: ['If the host is away, check on them before taking over.', 'Check on host'],
+    keepHost: ['Another traveler is waiting. Confirm you’re here to keep hosting.', 'Keep hosting'],
+    wait: ['Waiting for the host to respond.', ''],
+    takeHost: ['The host didn’t respond. Taking over keeps everyone’s seat.', 'Take over as host'],
+  };
+  const [message, button] = options[check.action];
+  return '<p id="hostCheck">' + message + ' <span id="hostSeconds"></span></p>' +
+    (button ? '<button id="hostResponse">' + button + '</button>' : '');
+}
+function bindHostCheck() {
+  clearTimeout(hostTimer);
+  const {hostCheck, revision, version} = online;
+  if (!hostCheck) return;
+  const {id, action, remaining} = hostCheck;
+  const reply = $('hostResponse');
+  if (reply) reply.onclick = () => roomUpdate(action, {id, revision, version}, action === 'askHost' ? {} : null);
+  if (!remaining) return;
+  const deadline = session.hostDeadline;
+  function countdown() {
+    if (!m.open || online?.hostCheck !== hostCheck || !$('hostSeconds')) return;
+    const left = Math.ceil((deadline - performance.now()) / 1000);
+    $('hostSeconds').textContent = left > 0 ? left + 's' : '';
+    if (left > 0) hostTimer = setTimeout(countdown, 1000);
+    else if (action === 'wait' && session?.ready && !sending) {
+      // Refresh once at zero rather than waiting for the next transport heartbeat.
+      const client = session;
+      requestRoom('state', client.auth).then(next => {
+        if (client === session) receiveRoom(next, true);
+      }).catch(() => {}); // The normal heartbeat or reconnect will refresh the room.
+    }
+  }
+  countdown();
+}
 function roomDetails() {
   pop('Room · ' + online.code,
     '<p>Numbers show the travelers each person controls.</p>' + peopleList() + viewPicker() +
-    '<p class="muted">A disconnected player can return in the same tab. After a minute you can remove them and share control of their travelers.</p>' +
-    '<button id="leaveRoom" onclick="confirmLeave()">Leave room</button>');
+    '<p class="muted">A traveler can reconnect in the same tab. After a minute the host can remove an offline player. If the host is offline, another traveler can take over.</p>' +
+    hostControls() + '<button id="leaveRoom" onclick="confirmLeave()">Leave room</button>');
+  bindHostCheck();
 }
 function confirmLeave() {
   const consequence = online.players.length === 1 ? 'Leaving closes this room.'
@@ -411,11 +477,14 @@ function confirmLeave() {
 }
 function confirmRemoval(id) {
   const player = online.players.find(p => p.id === id);
-  if (!player?.canRemove) return;
+  const { idle, revision, version } = online;
+  const away = idle?.id === id && !idle.optional && idle.canRecover;
+  if (!player || (!player.canRemove && !away)) return;
   pop('Remove ' + esc(player.name) + '?', '<p>' + (online.match
-    ? 'Their travelers will pass to the remaining players. They will lose access to this game.'
+    ? 'Their travelers will pass to the remaining players. They cannot reclaim their seat if they return.'
     : 'They can still join again before the game starts.') + '</p><div class="controls">' +
-    '<button onclick="closeDialog()">Cancel</button><button onclick="roomUpdate(\'remove\',{id:\'' + id + '\'})">Remove player</button></div>');
+    '<button onclick="closeDialog()">Cancel</button><button id="confirmRemoval">Remove player</button></div>');
+  $('confirmRemoval').onclick = () => roomUpdate(away ? 'claimIdle' : 'remove', {id, revision, version});
 }
 async function requestRoom(path, body) {
   const { socket } = session;
@@ -500,6 +569,19 @@ function finishRoomEnding() {
   else if (next) receiveRoom(next, true);
 }
 function receiveRoom(next, resuming = false) {
+  if (session && (resuming || globalThis.JourneyPause?.active())) delete session.shepherdShown;
+  const checking = online?.hostCheck?.action === 'keepHost';
+  applyRoom(next, resuming);
+  globalThis.JourneyPause?.sync();
+  if (online?.hostCheck?.action === 'keepHost') {
+    if (!checking) pop('Still here?', hostControls());
+    if (m.open && m.querySelector('#hostCheck')) bindHostCheck();
+  } else if (checking && m.open && m.querySelector('#hostCheck') && !m.querySelector('#leaveRoom')) {
+    closeDialog();
+  }
+  globalThis.Skyward?.checkShepherdRequest?.();
+}
+function applyRoom(next, resuming) {
   const latest = session?.afterEnding || online;
   if (latest && latest.version >= next.version) return;
   if (session && online?.match?.game.phase === 'end' && window.CelestialWorld?.watchingEnding?.()) {
@@ -508,6 +590,7 @@ function receiveRoom(next, resuming = false) {
     return;
   }
   if (session) {
+    session.hostDeadline = next.hostCheck?.remaining ? performance.now() + next.hostCheck.remaining : 0;
     session.endReadyAt = next.endingWait ? (session.receivedAt ?? performance.now()) + next.endingWait : 0;
     delete session.receivedAt;
   }
@@ -523,6 +606,7 @@ function receiveRoom(next, resuming = false) {
   if (sending?.path === 'journey' && next.journey === sending.journey) finishUpdate(sending);
   const old = online;
   online = next;
+  if (m.open && (m.querySelector('#confirmRemoval') || m.querySelector('#confirmRecovery'))) closeDialog();
   if (old?.idle || next.idle) syncRecovery(next);
   const wasFinal = old?.match?.game.phase === 'end';
   const isFinal = next.match?.game.phase === 'end';
@@ -567,16 +651,23 @@ function receiveRoom(next, resuming = false) {
     if (isFinal && next.host !== next.you) {
       const hint = $('table').querySelector('.stage .sub');
       if (hint) hint.textContent = (s.end==='the Abyss' ? s.log[0][1]+' ' : '')+endingHostHint();
-    } else if (next.players.some(p => !p.online)) feedback('A player disconnected. Open Room for details.');
+    }
     return;
   }
   const prev = old?.match?.game;
   if (!prev) {
+    window.Skyward?.unpin();
     $('lobby').replaceChildren();
     closeDialog();
     m.replaceChildren();
   }
-  if (m.open && ((isFinal && !wasFinal) || (!m.classList.contains('reference') && !$('outfitWindow')))) closeDialog();
+  // A pending, withdrawn or declined offer leaves both hands unchanged.
+  // On acceptance, close before the flight just like a solo transfer.
+  const refreshGift = !resuming && prev && !isFinal && old.players.length === next.players.length &&
+    next.revision === old.revision + 1 && controls(prev.a) &&
+    (request?.action?.name === 'give' || old.match.prompt?.kind === 'gift') &&
+    prev.p[prev.a].h.length === next.match.game.p[prev.a].h.length && giftPicker()?.refreshGift;
+  if (m.open && !refreshGift && ((isFinal && !wasFinal) || (!m.classList.contains('reference') && !$('outfitWindow')))) closeDialog();
   if (isFinal && !wasFinal) {
     const sound = $('soundPanel');
     if (sound?.hidePopover && sound.matches(':popover-open')) sound.hidePopover();
@@ -596,10 +687,13 @@ function receiveRoom(next, resuming = false) {
   if (live && !startedHere && !prev && !old.match && s.phase === 'spread') showOpening();
   render(live && prev ? next.match.castIndex : null, null, !!localCue);
   if (live) presentAction(prev,appliedCues);
+  if (refreshGift) refreshGift();
   if (takeover && s.phase !== 'end') feedback('Control has changed. Open Room to see who leads each traveler.');
   if (!m.open && !$('opening').open) focusDecision();
 }
-function clearRoom(message = '') {
+function clearRoom(message = '', forgetSeat = false) {
+  // Only confirmed departure, eviction or expiry invalidates a saved seat.
+  if (forgetSeat) writeTab(null);
   if (message && session && online?.match?.game.phase === 'end' && window.CelestialWorld?.watchingEnding?.()) {
     session.endingExit = message;
     return;
@@ -609,7 +703,7 @@ function clearRoom(message = '') {
   if (sending) finishUpdate(sending);
   if (online?.idle) syncRecovery(null);
   session = online = null;
-  window.CelestialWorld.syncLooks(null);
+  globalThis.JourneyPause?.sync();
   last?.socket.disconnect();
   if (localTable) s = localTable;
   closeDialog();
@@ -617,14 +711,13 @@ function clearRoom(message = '') {
   localTable = null;
   if ($('opening').open) $('opening').close();
   feedback('');
-  writeTab(null);
   $('roomCode').value = '';
   entryMode();
   showHome(message);
 }
 function lostRoom(e) {
   if (e.status !== 401 && e.status !== 404) return false;
-  clearRoom(e.message);
+  clearRoom(e.message, true);
   return true;
 }
 function hideInvitation() {
@@ -675,7 +768,7 @@ function connectRoom(auth = null) {
     transports: ['websocket', 'polling'], tryAllTransports: true,
     timeout: 8000, reconnectionDelayMax: 5000,
   });
-  const client = session = { auth, socket, ready: false, offering: null, pending: [], outbox: [] };
+  const client = session = { auth, socket, ready: false, linkLost: false, offering: null, pending: [], outbox: [] };
   localTable = s;
   socket.on('connect', async () => {
     if (client !== session || !client.auth) return;
@@ -684,6 +777,7 @@ function connectRoom(auth = null) {
       const current = await requestRoom('state', client.auth);
       if (client !== session || connection !== socket.id) return;
       feedback(online ? 'Reconnected' : '');
+      client.linkLost = false;
       acceptSnapshot(client, current, true);
     } catch (e) {
       if (client !== session || connection !== socket.id || lostRoom(e)) return;
@@ -697,13 +791,13 @@ function connectRoom(auth = null) {
   socket.on('connect_error', () => {
     if (client !== session || !client.auth) return;
     if (!online) {
-      clearRoom('Could not reconnect. Reload to try again.');
-      writeTab(client.auth);
-    } else feedback('Reconnecting to your room…', true);
+      clearRoom('Could not reconnect. Your seat may still be available.');
+    } else if (!online.match) feedback('Reconnecting to your room…', true);
   });
   socket.on('disconnect', () => {
     if (client !== session || !client.auth) return;
     client.ready = false;
+    client.linkLost = true;
     client.pending.length = 0;
     if (sending?.path === 'start' && !online?.match) {
       $('opening').close();
@@ -711,11 +805,12 @@ function connectRoom(auth = null) {
     }
     if (sending) finishUpdate(sending);
     restoreTable();
-    feedback('Reconnecting to your room…', true);
+    globalThis.JourneyPause?.sync();
+    if (!globalThis.JourneyPause?.active()) feedback('Reconnecting to your room…', true);
     if (!socket.active) socket.connect();
   });
   socket.on('evicted', e => {
-    if (client === session) clearRoom(e.error);
+    if (client === session) clearRoom(e.error, true);
   });
   socket.on('reaction', (i, kind) => {
     if (client === session && client.ready && online?.match && online.match.game.phase !== 'end' &&
@@ -737,7 +832,7 @@ async function roomUpdate(path, data = {}, item = null) {
   try {
     await requestRoom(path, data);
     if (client !== session || sending !== request) return;
-    if (path === 'leave') clearRoom();
+    if (path === 'leave') clearRoom('', true);
   } catch (e) {
     if (client !== session || sending !== request || lostRoom(e)) return;
     request.after = null;
@@ -759,8 +854,13 @@ async function roomUpdate(path, data = {}, item = null) {
     finishUpdate(request);
   }
 }
+// Only the sender who opened Give Guide sees the pending offer in it.
+function giftPicker() {
+  const picker = m.open && $('shepherdChoice');
+  return picker?.refreshGift ? picker : null;
+}
 function roomAction(name, args) {
-  if (!session?.ready || !online?.match) return;
+  if (!session?.ready || !online?.match || pausedTraveler()) return;
   const owner = name === 'withdraw' && online.match.prompt ? s.a : online.match.decision;
   if (!controls(owner)) return;
   // Allow immediate follow-ups until a decision needs the server (e.g. Roll
@@ -807,8 +907,15 @@ function roomAction(name, args) {
     presentAction(previous,cues);
     focusDecision();
   } else {
-    item.clear = signalAction(action, item);
-    closeDialog();
+    const clear = signalAction(action, item);
+    const picker = (name === 'give' || name === 'withdraw') && giftPicker();
+    if (picker) {
+      picker.inert = true;
+      item.clear = () => { clear(); picker.inert = false; };
+    } else {
+      item.clear = clear;
+      closeDialog();
+    }
   }
   if (sending) session.outbox.push(item);
   else return submitAction(item);
@@ -907,9 +1014,10 @@ async function enterLobby(joining) {
   const name = $('displayName').value.trim();
   const code = $('roomCode').value.trim().toUpperCase();
   const error = $('entryError');
-  if (!name || (joining && code.length !== $('roomCode').maxLength)) {
-    error.textContent = !name ? 'Enter a name to play online.' : 'Enter the four-character room code.';
-    $(!name ? 'displayName' : 'roomCode').focus();
+  const visible = /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(name);
+  if (!visible || (joining && code.length !== $('roomCode').maxLength)) {
+    error.textContent = !visible ? 'Enter a name to play online.' : 'Enter the four-character room code.';
+    $(!visible ? 'displayName' : 'roomCode').focus();
     return;
   }
   error.textContent = '';
@@ -919,7 +1027,7 @@ async function enterLobby(joining) {
     connectRoom();
     const {token, ...initial} = joining
       ? await requestRoom('join', joinRequest(name, code))
-      : await requestRoom('create', {name, code});
+      : await requestRoom('create', {name, code, looks: window.CelestialWorld.roomLooks()});
     try { localStorage.setItem('celestial-name', name); } catch {}
     session.auth = { code: initial.code, token };
     writeTab(session.auth);
@@ -950,28 +1058,33 @@ function skywardUnavailable() {
 function bootTable() {
   if (!localPlayEnabled && (!window.CelestialWorld || !window.Skyward ||
       !document.querySelector('canvas').getContext('2d'))) return skywardUnavailable();
-  $('openLobby').hidden = offlineFile;
   $('openLobby').onclick = () => {
     showEntry(true);
-    $('displayName').focus();
+    $(offlineFile ? 'localPlay' : 'displayName').focus();
   };
-  $('learnEntry').onclick = launchTutorial;
+  $('backEntry').onclick = () => {
+    $('entryError').textContent = '';
+    showEntry(false);
+    $('openLobby').focus();
+  };
+  $('travelersEntry').onclick = window.CelestialWorld.chooseLineup;
   if (localPlayEnabled) {
     const local = document.createElement('button');
     local.id = 'localPlay';
     local.onclick = playLocal;
     if (offlineFile) {
       local.className = 'primary';
-      $('learnHome').before(local);
-    } else {
-      $('learnEntry').after(local);
+      $('entryHint').textContent = 'Share this device or guide all four travelers yourself.';
+      for (const child of $('entry').children)
+        child.hidden = !['entryTitle','entryHint','entryLinks'].includes(child.id);
     }
+    $('entryLinks').before(local);
     if (skywardEdition) {
       const custom = document.createElement('button');
       custom.id = 'homeSetup';
       custom.textContent = 'Set up players';
       custom.onclick = () => { playLocal(); if (!recovery) setup(); };
-      $('learnHome').before(custom);
+      $('entryLinks').before(custom);
       const preview = document.createElement('button');
       preview.id = 'homePreview';
       preview.textContent = 'Preview the Summit';
@@ -981,10 +1094,11 @@ function bootTable() {
         if (!document.body.classList.contains('is-world')) $('changeView').click();
         preset(42);
       };
-      $('learnHome').after(preview);
+      $('entryLinks').before(preview);
     }
   }
   $('learnHome').onclick = launchTutorial;
+  $('learnEntry').onclick = launchTutorial;
   if (roomBrowserEnabled && !$('browseRooms')) {
     const browse = document.createElement('button');
     browse.id = 'browseRooms';
@@ -1009,6 +1123,7 @@ function bootTable() {
   $('roomCode').value = invalidInvite ? '' : invite;
   entryMode();
   const saved = readTab();
+  const rehearsal = journeyPreview && typeof practicePreview === 'function' && practicePreview(location.hash);
   if (saved?.token && !offlineFile && invite && invite !== saved.code)
     return offerInvitation(saved, invalidInvite ? '' : invite);
   if (!offlineFile && !saved?.token) {
@@ -1022,6 +1137,12 @@ function bootTable() {
   if (saved?.token && !offlineFile && (!invite || invite === saved.code)) {
     feedback('Rejoining your room…');
     connectRoom(saved);
+  } else if (rehearsal && !session && !pendingJoin) {
+    playLocal();
+    if (!recovery) {
+      window.CelestialWorld.setView(true);
+      rehearsal();
+    }
   } else if (skywardEdition || (localPlayEnabled && !invite && saved?.local)) playLocal();
   else showHome(invalidInvite ? 'This invitation is invalid. Ask the host for a new link.' : '');
 }

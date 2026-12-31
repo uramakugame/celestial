@@ -1,8 +1,8 @@
 /* The perspective stage is visual only. The original buttons still own input. */
 .is-world .stage .dice {
-  --mdSize: clamp(36px,min(2.75vw,4.9svh),52px);
+  --mdSize: clamp(44px,min(3.6vw,6.3svh),62px);
   --mdFoot: calc(var(--mdSize) * 1.32);
-  --mdType: clamp(11px,min(.84vw,1.55svh),16px);
+  --mdType: clamp(12px,min(.94vw,1.72svh),17px);
   --mdCaption: calc(var(--mdType) * 1.33);
   --mdWidth: calc(var(--mdType) * 7.4);
   --mdSpacer: clamp(10px,.9vw,20px);
@@ -15,6 +15,21 @@
   margin: 0;
   padding: 0;
   overflow: visible;
+}
+.is-world .stage button.rollPair {
+  min-height: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.is-world .stage button.rollPair .die { pointer-events: none; }
+.is-world .stage button.rollPair:enabled { cursor: pointer; }
+.is-world .stage button.rollPair .mdJewel::before { transition: box-shadow .18s ease; }
+.is-world .stage button.rollPair:enabled:is(:hover,:focus-visible) .mdJewel::before {
+  box-shadow: 0 4px 9px 3px #04091ad1, 0 0 26px 1px var(--mdAura);
 }
 .is-world .stage .dice .die.mdReady {
   --mdTurn: 14deg;
@@ -132,6 +147,135 @@
   color: #becbe1;
   font-size: .92em;
 }
+/* A single dialog keeps both dice in one focus order and one dismissal. */
+#modal[open]:has(.diePanels, .pairedFaces) {
+  width: min(94vw, 46em);
+  max-width: none;
+  padding: 12px;
+  scrollbar-width: thin;
+}
+/* Duality joins the two faces in a single Neutral pane. */
+#modal[open]:has(.pairedFaces) {
+  --faceInk: #aff8e6;
+  --faceTint: 102 233 213;
+  width: min(94vw, 34em);
+  display: grid;
+  gap: .52em;
+  padding: .85em;
+  border-color: rgb(var(--faceTint) / .5);
+  background: linear-gradient(150deg, rgb(var(--faceTint) / .16), rgb(var(--faceTint) / .04)), #0b182af7;
+  box-shadow: inset 0 0 0 5px #07132460, inset 0 0 0 6px rgb(var(--faceTint) / .13), 0 35px 145px #010615ac;
+}
+#modal:has(.pairedFaces) > .between:has(#modalHeading) {
+  position: relative;
+  justify-content: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0 38px;
+  border: 0;
+}
+#modal:has(.pairedFaces) #modalHeading {
+  color: var(--faceInk);
+  font: normal 1.65em/1.2 var(--serif);
+  margin: 0;
+  text-align: center;
+}
+#modal:has(.pairedFaces) .x {
+  position: absolute;
+  right: 0;
+  color: var(--faceInk);
+  border-color: rgb(var(--faceTint) / .28);
+  background: #0d192d99;
+}
+/* The face headings identify each pane. Keep the dialog name and Tab entry
+   point accessible without spending a row on a second title. */
+#modal[open]:has(.diePanels) > .between:has(#modalHeading) {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+#modal:has(.diePanels) #modalHeading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#modal:has(.diePanels, .pairedFaces) .x {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+#modal[open] .diePanels h3 {
+  min-height: 34px;
+  padding: 0 30px;
+}
+#modal .diePanels, #modal .pairedFaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85em;
+}
+#modal .darkFace, #modal .diePane:first-child { --faceInk: #dcc4ff; --faceTint: 171 130 255; }
+#modal .lightFace, #modal .diePane:last-child { --faceInk: #ffe1a4; --faceTint: 255 198 103; }
+#modal .diePane, #modal .pairedFaces h3 {
+  background: linear-gradient(150deg, rgb(var(--faceTint) / .13), rgb(var(--faceTint) / .025));
+  border: 1px solid rgb(var(--faceTint) / .32);
+  border-radius: .8em;
+}
+#modal .diePane {
+  display: grid;
+  align-content: start;
+  gap: .52em;
+  padding: .85em;
+}
+#modal :is(.diePanels, .pairedFaces) h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .38em;
+  font: normal 1.36em/1.2 var(--serif);
+  color: var(--faceInk);
+  margin: 0;
+  padding-bottom: .22em;
+}
+#modal .pairedFaces h3 { font-size: 1.18em; padding: .56em .15em; }
+#modal[open] .pairedFaces ~ button.choice { text-wrap: balance; }
+#modal :is(.diePanels, .pairedFaces) h3 span { font-size: 1.06em; }
+#modal[open] .pairedFaces ~ button.choice,
+#modal[open] .diePane button.choice {
+  margin: 0;
+  min-height: 44px;
+  padding: .54em .73em;
+  line-height: 1.32;
+  background: #0d192ddb;
+  border-color: rgb(var(--faceTint) / .28);
+}
+#modal[open] .pairedFaces ~ button.choice:enabled,
+#modal[open] .diePane button.choice:enabled { color: #faf5eb; }
+#modal[open] .pairedFaces ~ button.choice:is(:hover,:focus-visible):enabled,
+#modal[open] .diePane button.choice:is(:hover,:focus-visible):enabled {
+  background: rgb(var(--faceTint) / .14);
+  border-color: var(--faceInk) !important;
+}
+@media (max-width: 609px) {
+  #modal .diePanels { grid-template-columns: minmax(0, 1fr); }
+  #modal .diePane { padding: .72em; }
+  #modal .pairedFaces { gap: .46em; }
+  #modal .pairedFaces h3 { font-size: 1.08em; }
+}
+@media (max-height: 500px) {
+  #modal[open]:has(.diePanels, .pairedFaces) { max-height: 96dvh; }
+  #modal[open]:has(.pairedFaces) { gap: .38em; padding: 10px 12px; }
+  #modal .diePane { padding: .55em; gap: .38em; }
+  #modal[open] :is(.diePane,.pairedFaces) h3 { font-size: 1.12em; }
+  #modal[open] .diePane button.choice,
+  #modal[open] .pairedFaces ~ button.choice { min-height: 38px; padding: .4em .58em; }
+}
 .is-world .stage .dice .mdPivot,
 .is-world .stage .dice .mdBody,
 .is-world .stage .dice .mdFacet {
@@ -224,7 +368,7 @@
 }
 /* Only lift the jewel. Keep the hit target and caption still. Both dice
    share a clock after the toss, including a pair made by a single reroll. */
-.is-world #table .stage:has(#turnTools:not([hidden])) > .dice:has(.mdFloat) {
+.is-world #table .stage:has(#turnTools:not([hidden])) .dice:has(.mdFloat) {
   margin-top: calc(var(--mdSize) * .18);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -277,12 +421,11 @@
 }
 @media (max-width:700px), (max-height:560px) {
   .is-world .stage .dice {
-    --mdSize: 27px;
-    --mdFoot: 34px;
-    --mdCaption: 10px;
-    --mdWidth: 57px;
+    --mdSize: clamp(30px,6svh,37px);
+    --mdCaption: 13px;
+    --mdWidth: 67px;
     --mdSpacer: 12px;
   }
-  .is-world .stage .dice .die.mdReady > small { font-size: 9px; }
+  .is-world .stage .dice .die.mdReady > small { font-size: 10px; }
   .is-world .stage .dice .mdFacet::after { inset: 2px; }
 }

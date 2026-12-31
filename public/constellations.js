@@ -41,11 +41,12 @@
   }
   const curve='<svg class="firmamentLines" style="display:none" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" fill="none">'+
     '<g class="oneArc">'+arc(full)+'</g><g class="twoArcs">'+arc(upper)+arc(lower)+'</g></svg>';
-  function hoverLabel(button,i,info) {
+  function hoverLabel(button,info) {
     if (!info.name) {
-      if (button.classList.contains('marked')) return 'First star selected';
-      const verb=info.label?.startsWith('Inspect') ? 'Inspect' : 'Reveal';
-      return (button.disabled?'Star':verb+' star')+' '+(i+1);
+      // The controls retain distinct numbered accessible names.
+      if (button.disabled) return 'Star';
+      if (button.classList.contains('marked')) return 'Deselect star';
+      return info.label?.startsWith('Inspect') ? 'Inspect star' : 'Reveal star';
     }
     const alignment=button.classList.contains('Light')?'Light':button.classList.contains('Dark')?'Dark':'Neutral';
     const cue = button.classList.contains('preview')?'Awaken':button.classList.contains('ready')?'Ready':
@@ -66,13 +67,13 @@
     css.setProperty('--starX',x+'%'); css.setProperty('--starY',y+'%');
     css.setProperty('--narrowX',mx+'%'); css.setProperty('--narrowY',my+'%');
     css.setProperty('--sparkTime',-(i*1.63%4.45)+'s');
-    const title=hoverLabel(button,i,info);
+    const title=hoverLabel(button,info);
     // Keep the original text in place. Decorations disappear automatically
     // outside the immersive view, even if a tutorial reuses these same buttons.
     button.insertAdjacentHTML('beforeend',
       '<span aria-hidden="true" style="display:none" class="firmamentBody">'+sigil(info.name)+
       (info.name?'<span class="starName">'+esc(info.name)+'</span>':'')+
-      '<span class="starHint"><strong>'+esc(title)+'</strong>'+
+      '<span class="starHint"><strong>'+esc(info.name || title)+'</strong>'+
       (info.help?'<span>'+esc(info.help)+'</span>':'')+'</span></span>');
     button.title='';
     if (info.name) button.setAttribute('aria-label',[title,info.help].filter(Boolean).join('. '));
@@ -101,5 +102,5 @@
     if (!row.querySelector('.firmamentLines')) spread.insertAdjacentHTML('beforebegin',curve);
     [...spread.querySelectorAll('button')].forEach(adorn);
   }
-  window.CelestialStars={sync,close};
+  window.CelestialStars={sync,close,sigil};
 })();

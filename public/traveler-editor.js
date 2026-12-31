@@ -111,7 +111,7 @@ window.TravelerEditor=(initial,onChange)=>{
     const a=d.accessory,colors=a?.colors??palettes.accent[0].colors;
     const rows=a?[...a.rows]:Array(9).fill('.........');
     let brush='3';
-    panel.innerHTML='<div class="outfitPainter"><div id="outfitPixels" aria-label="9 by 9 accessory">'+
+    panel.innerHTML='<div class="outfitPainter"><div id="outfitPixels" role="group" aria-label="9 by 9 accessory. Use arrow keys to move and Space to paint.">'+
       Array.from({length:81},(_,i)=>'<button data-pixel="'+i+'" aria-label="Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+'"></button>').join('')+
       '</div><div class="outfitBrush"><div class="outfitCaption">Ink</div><div>'+
       colors.map((c,i)=>'<button type="button" data-ink="'+(i+1)+'" style="--ink:'+c+'" aria-label="Shade '+(i+1)+'"></button>').join('')+
@@ -128,22 +128,64 @@ window.TravelerEditor=(initial,onChange)=>{
       for(const b of cells){
         const i=+b.dataset.pixel,p=rows[Math.floor(i/9)][i%9];
         b.style.setProperty('--ink',colors[+p-1]??'transparent');
+        b.setAttribute('aria-label','Row '+(1+Math.floor(i/9))+', column '+(1+i%9)+', '+(p==='.'?'empty':'shade '+p));
       }
     }
     function publish(){
       change({accessory:rows.some(r=>/[1-4]/.test(r))?{colors,rows:rows.slice(),anchor:a?.anchor??'temple'}:null});
       update();
     }
+    const grid=$('outfitPixels');
+    let cursor=0, pointer=null, last=null;
+    function select(index){
+      cells[cursor].tabIndex=-1;
+      cursor=index;
+      cells[cursor].tabIndex=0;
+    }
+    function put(x,y){
+      if(rows[y][x]===brush)return false;
+      rows[y]=rows[y].slice(0,x)+brush+rows[y].slice(x+1);
+      return true;
+    }
     for(const b of cells){
       const i=+b.dataset.pixel,x=i%9,y=Math.floor(i/9);
-      b.onclick=()=>{
-        if(rows[y][x]===brush)return;
-        rows[y]=rows[y].slice(0,x)+brush+rows[y].slice(x+1);
-        publish();
+      b.tabIndex=i===0?0:-1;
+      b.onfocus=()=>select(i);
+      b.onclick=()=>{select(i);if(put(x,y))publish()};
+      b.onkeydown=e=>{
+        if(e.ctrlKey||e.altKey||e.metaKey)return;
+        const delta={ArrowUp:y?-9:0,ArrowDown:y<8?9:0,ArrowLeft:x?-1:0,ArrowRight:x<8?1:0}[e.key];
+        if(delta==null)return;
+        e.preventDefault();
+        e.stopPropagation();
+        select(i+delta);
+        cells[cursor].focus({preventScroll:true});
       };
-      b.onpointerenter=e=>{if(e.buttons===1 && e.pointerType==='mouse')b.onclick()};
-      b.onpointerdown=e=>{if(e.button===0 && e.pointerType==='mouse')b.onclick()};
+      b.onpointerdown=e=>{
+        if(e.button!==0 || pointer!==null)return;
+        e.preventDefault();
+        pointer=e.pointerId;
+        grid.setPointerCapture(pointer);
+        b.focus({preventScroll:true});
+        last={x,y};
+        if(put(x,y))publish();
+      };
     }
+    grid.onpointermove=e=>{
+      if(e.pointerId!==pointer)return;
+      const rect=grid.getBoundingClientRect();
+      const x=Math.floor((e.clientX-rect.left)*9/rect.width),y=Math.floor((e.clientY-rect.top)*9/rect.height);
+      if(x<0 || x>8 || y<0 || y>8){last=null;return}
+      // Interpolate fast strokes, but do not bridge a trip outside the canvas.
+      const dx=x-(last?.x??x),dy=y-(last?.y??y),steps=Math.max(1,Math.abs(dx),Math.abs(dy));
+      let changed=false;
+      for(let j=0;j<steps;j++)if(put(Math.round(x-dx*j/steps),Math.round(y-dy*j/steps)))changed=true;
+      last={x,y};
+      if(changed)publish();
+    };
+    grid.onlostpointercapture=grid.onpointerup=grid.onpointercancel=e=>{
+      if(e.pointerId===pointer){pointer=null;last=null}
+    };
     $('outfitClear').onclick=()=>{rows.fill('.........');publish()};
     $('outfitFinish').onclick=render;
     update();

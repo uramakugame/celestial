@@ -55,13 +55,66 @@ test('Twilight Terrace explains Providence on Light 1 alongside a playable Weave
     assert.equal(m.headingFocused, true);
     assert.match(m.innerHTML, /The Weaver · Reroll Light/);
     assert.match(m.innerHTML, /blockedEffect" disabled>Providence<span>Twilight Terrace blocks Providence/);
-    assert.equal(dlgActions.length, 1);
+    assert.equal(dlgActions.length, 2);
     assert.equal(JSON.stringify(s), before);
+    const fromLight = m.innerHTML;
     dieMenu(1);
-    assert.doesNotMatch(m.innerHTML, /Providence/);
+    assert.equal(m.innerHTML, fromLight);
+    assert.doesNotMatch(m.innerHTML.split('</section>')[0], /Providence/);
     keep([2, 5]);
     dieMenu(0);
     assert.doesNotMatch(m.innerHTML, /Providence/);
+  }));
+
+test('Either die offers the same two groups and dispatches to the chosen face', () =>
+  check(() => {
+    position(Path.EchoCave, [Guide.Weaver], [Sky.Providence], [1, 5]);
+    dieMenu(1);
+    const html = m.innerHTML;
+    const [dark, light] = html.split('</section>');
+    assert.match(dark, /Dark die · 5/);
+    assert.match(dark, /Echoing Depths · Reroll Dark/);
+    assert.doesNotMatch(dark, /Reroll Light/);
+    assert.match(light, /Light die · 1/);
+    assert.match(light, /Providence · Reroll Light/);
+    assert.doesNotMatch(light, /Reroll Dark/);
+    const calls = [];
+    play = (...args) => calls.push(args);
+    dlgActions.forEach(fn => fn());
+    assert.deepEqual(calls, [
+      ['change', Guide.Weaver, 1], ['change', 'Echoing Depths', 1],
+      ['change', Guide.Weaver, 0], ['change', 'Providence', 0],
+    ]);
+    dieMenu(0);
+    assert.equal(m.innerHTML, html);
+    assert.equal(dlgActions.length, 4);
+  }));
+
+test('Either tutorial die opens the same Dark and Light panels for the Seer', () =>
+  check(() => {
+    position(null, [Guide.Seer], [Sky.Communion], [2, 5]);
+    lesson = {};
+    for (const index of [0, 1]) {
+      dieMenu(index);
+      assert.match(m.innerHTML, /diePanels.*Dark die · 5.*The Seer · Reroll both.*Light die · 2.*The Seer · Reroll both/);
+      assert.equal(dlgActions.length, 2);
+    }
+  }));
+
+test('Shared powers appear on each die, Duality lists them once, and single choices stay compact', () =>
+  check(() => {
+    position(null, [Guide.Seer], [], [2, 5]);
+    dieMenu(0);
+    assert.equal(m.innerHTML.split('The Seer · Reroll both').length, 3);
+    position(null, [Guide.Weaver], [Sky.Duality], [1, 5]);
+    dieMenu(1);
+    assert.match(m.innerHTML, />Duality<.*Dark die · 5.*Light die · 1.*The Weaver · Reroll both/);
+    assert.doesNotMatch(m.innerHTML, /diePanels|Rerolls and flips affect both dice/);
+    assert.equal(dlgActions.length, 1);
+    position(null, [Guide.Alchemist], [], [2, 5]);
+    dieMenu(1);
+    assert.match(m.innerHTML, />Dark die · 5<.*The Alchemist · Flip Dark/);
+    assert.doesNotMatch(m.innerHTML, /diePanels|pairedFaces/);
   }));
 
 test('Locked effects can be inspected without creating a legal action or revealing face-down stars', () =>
@@ -135,4 +188,18 @@ test('Table, lessons, spectators and resolved rolls keep their existing dice beh
       s.phase = phase;
       assert.doesNotMatch(cube(0), /dieMenu/);
     }
+  }));
+
+test('A blocked off-turn intervention explains the helper’s Monastery until the Fool can help', () =>
+  check(() => {
+    position(null, [Guide.Seer], [], [4, 2]);
+    s.map[1] = Path.TempleOfSilence;
+    s.slot[1] = Guide.Fool;
+    arrive(s.p[1], 1);
+    s.p[1].h = [Guide.Guardian, Guide.Martyr];
+    for (const ability of s.p[1].h)
+      assert.match(guideReason(ability, 1), /Abandoned Monastery/);
+    s.revealed.push(Sky.Transcendence);
+    for (const ability of s.p[1].h)
+      assert.doesNotMatch(guideReason(ability, 1), /Abandoned Monastery/);
   }));

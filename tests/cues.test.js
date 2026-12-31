@@ -231,7 +231,7 @@ test('Swapping Guides sounds alike on both sides, distinct from swapping Paths',
   }
 });
 
-test('Only deliberate watch plays the Watchfire, once, independently of the Shepherd', () => {
+test('Only deliberate watch plays the Beacon, once, independently of the Shepherd', () => {
   for (const [x, tile] of [[-1, Path.BeaconHill], [1, Path.Observatory]]) {
     const watch = table({ x, tile, hand: [Guide.Shepherd, Guide.Seer], dice: [5, 2],
       setup(game) { game.p[1].x = -5; } });
@@ -241,8 +241,10 @@ test('Only deliberate watch plays the Watchfire, once, independently of the Shep
       watch(['shepherdSend'], 'respond', true);
       watch([], 'nextTurn');
     } else {
-      assert.throws(() => watch([], 'stay'), /no longer available/);
-      watch(['move'], 'move', 0);
+      watch([], 'stay'); // Stargazing never plays the Beacon sound.
+      watch([], 'nextTurn');
+      const leave = table({ x, tile, hand: [Guide.Shepherd, Guide.Seer], dice: [5, 2] });
+      leave(['move'], 'move', 0);
     }
     const balance = table({ x, tile, hand: [Guide.Shepherd, Guide.Seer], dice: [2, 3] });
     balance([], 'settleTie');

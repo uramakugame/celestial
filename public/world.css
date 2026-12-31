@@ -12,7 +12,12 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #table>.table {display:contents}
 .is-world #vista {display:block;position:absolute;inset:0;z-index:0;overflow:hidden;background:#0a1530;isolation:isolate}
 #vista .space,#vista .worldSky,#vista .worldSky:before,#vista .worldSky:after,#vista:after {position:absolute;inset:0}
-#vista .worldSky {background:var(--valley) center center/cover;will-change:transform}
+/* Only the distant sky drifts. The camera controls transform independently. */
+#vista .worldSky {background:var(--valley) center center/cover;will-change:transform;animation:valleyDrift 5.15s ease-in-out infinite}
+@keyframes valleyDrift {
+  0%,100% {translate:0 min(4px,.55vh)}
+  50% {translate:0 max(-4px,-.55vh)}
+}
 #vista .worldSky:before {content:'';background:radial-gradient(ellipse at 50% 51%,transparent 25%,#02091a54 80%),linear-gradient(180deg,#06091d6b,transparent 40%,#0b14264a)}
 #vista .worldSky:after {content:'';background:transparent;transition:background 1.5s}
 #vista:not([data-region=dawn],[data-region=night]) .worldSky:after {background:radial-gradient(ellipse at 50% 76%,transparent 17%,var(--region-tint,#9895ff) 100%);opacity:calc(.45 * var(--region-weight,0))}
@@ -22,9 +27,6 @@ body.is-world #table {z-index:1;position:absolute}
 #vista .space {touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 #vista .space:focus-visible {outline:1px solid #ffe69b60;outline-offset:-6px}
 #vista canvas,#haven canvas {position:absolute;inset:0;width:100%;height:100%;opacity:1;pointer-events:none}
-#vista .lens {display:none;position:absolute;bottom:var(--gutter);left:var(--edge);z-index:4;gap:.4rem}
-#vista .lens button,#exitLens {background:#071326ae;border:1px solid #fad88a61;min-height:39px;min-width:39px;border-radius:50%;color:var(--starlit);font:18px var(--serif)}
-#vista .lens button:is(#entirePath,#looks3D),#exitLens {border-radius:22px;font-size:15px;padding-inline:1.3em}
 .is-world #starHUD {display:block;position:absolute;inset:0;z-index:2;pointer-events:none;color:var(--starlit);font-family:var(--serif)}
 #starHUD button {color:inherit;pointer-events:auto;background:none;border:0;padding:0;line-height:1.1;min-height:0;box-shadow:none;border-radius:0;text-shadow:var(--noon)}
 .is-world button:focus-visible {outline:2px solid #ffefbb;outline-offset:4px}
@@ -40,6 +42,9 @@ body.is-world #table {z-index:1;position:absolute}
 .gemtrail i,.pipsHeld i {display:block;transform:rotate(45deg);width:5px;height:5px;border:1px solid #fadb99;}
 .gemtrail .filled,.pipsHeld i {background:#ffe6aa;box-shadow:0 0 6px #ffc85d8a}
 #starHUD #returnGame {letter-spacing:.02em;display:block;font:500 12px var(--sans);padding:6px 0;color:#ffe2a3}
+#starHUD #sceneryTour:not([hidden]) {display:flex;align-items:center;gap:2px;border:1px solid #ffe2a655;border-radius:7px;color:#ffe2a3;background:#07172de3;font:500 12px var(--sans);font-variant-numeric:tabular-nums}
+#starHUD #sceneryTour button {width:34px;height:34px;padding:0;font:23px/1 var(--serif);color:inherit}
+#starHUD #sceneryTour button:hover {background:#ffe2a319}
 #returnGame:before {content:'↶ ';font-size:16px}
 #upperEast {right:var(--edge);display:flex;gap:9px;pointer-events:none}
 #starHUD #upperEast button,.is-world #skySound {border:1px solid #ffe2a665;color:#f8e1b4;background:#08193282;backdrop-filter:blur(6px);border-radius:50%;display:grid;place-items:center;min-width:0;min-height:0;width:40px;height:40px;padding:0;box-shadow:0 6px 24px #07142345}
@@ -47,6 +52,7 @@ body.is-world #table {z-index:1;position:absolute}
 #starHUD #hud-menu {margin-left:49px}
 .is-world #skySound {z-index:3;right:calc(var(--edge) + 49px)}
 #starHUD #upperEast button:hover:enabled,.is-world #skySound:hover,.mapped #starHUD #upperEast #hud-map {background:#354565ca;border-color:var(--sunline)}
+.is-world.mapped.pathSurvey #company {visibility:hidden;pointer-events:none}
 #starHUD #placeLabel,#awakening {position:absolute;left:50%;top:16%;transform:translateX(-50%);text-align:center;max-width:64%;min-width:160px;transition:opacity .4s}
 #placeTag,.compassText {display:flex;gap:16px;align-items:center;justify-content:center;color:#f5d496;font:550 clamp(10px,.79vw,13px)/1.2 var(--sans);letter-spacing:.3em;text-transform:uppercase}
 #placeTag:before,#placeTag:after {content:'';width:clamp(26px,4vw,82px);height:1px;background:linear-gradient(90deg,transparent,#eac983)}
@@ -56,13 +62,52 @@ body.is-world #table {z-index:1;position:absolute}
 #awakening.sing {animation:sky-speak 5.1s var(--delay) ease both}
 #starHUD:has(.sing) #placeLabel {opacity:0;animation:none}
 #awakening span {font-size:clamp(25px,4svh,50px);color:var(--gold)}
-#awakening span.Dark {color:var(--lilac)}
-#awakening span.Neutral {color:#a7f4e6}
+#awakening .starPrelude,#lessonCopy .starPrelude {font:italic clamp(13px,1.95svh,20px)/1.2 var(--serif);color:#ede1c9}
+#awakening span.Dark,#lessonCopy h3.Dark {color:var(--lilac)}
+#awakening span.Neutral,#lessonCopy h3.Neutral {color:#a7f4e6}
 #awakening p {font:italic clamp(14px,1.95svh,20px)/1.24 var(--serif);text-wrap:balance;margin:.2em 0}
+/* Discoveries share the Celestial title and line. Other moments keep
+   their context for screen readers without displaying a second label. */
+#awakening.pathTitle {top:14%}
+#awakening.pathTitle p {text-shadow:0 1px 3px #03091c,0 2px 12px #03091c}
+#awakening.pathLine:not(.pathTitle) {top:14%;transform:translate(-50%,-50%);width:max-content;max-width:68%}
+#awakening.pathLine:not(.pathTitle) span,#awakening .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#awakening.pathLine:not(.pathTitle) p {font-size:clamp(17px,2.9svh,32px);margin:0;text-shadow:0 1px 3px #03091c,0 2px 12px #03091c}
+/* Reserve both lines from the start so the name stays still as the words arrive. */
+#awakening.sing.pathTitle,#awakening.sing.phraseSequence {animation:discovery-reveal var(--duration) var(--delay) ease both}
+#awakening.pathTitle:not(.phraseSequence,.midpoint) p,
+#awakening.midpoint span {animation:discovery-words .55s var(--words) ease both}
+@keyframes discovery-reveal {
+  0%,100% {opacity:0;filter:blur(5px)}
+  5%,95% {opacity:1;filter:none}
+}
+@keyframes discovery-words {from {opacity:0;filter:blur(3px)} to {opacity:1;filter:none}}
+#awakening.phraseSequence {display:grid;place-items:center}
+#awakening.phraseSequence span {grid-area:1/1}
+#awakening.phraseSequence p {
+  grid-area:2/1;
+  animation:journey-phrase var(--beat) var(--start) ease-in-out both;
+}
+@keyframes journey-phrase {
+  0%,100% {opacity:0;filter:blur(4px)}
+  26%,74% {opacity:1;filter:none}
+}
+@media(max-width:699px) and (min-height:551px){
+  #awakening.pathTitle {top:19.8%}
+  #awakening.pathTitle span {font-size:clamp(18px,2.8svh,23px)}
+  #awakening.pathLine:not(.pathTitle) {top:19.8%;max-width:92%}
+  #awakening.pathLine:not(.pathTitle) p {font-size:clamp(14px,3.9vw,19px)}
+}
+@media(max-height:550px){
+  #awakening.pathTitle {top:12.5%}
+  #awakening.pathTitle span {font-size:clamp(17px,5.2svh,24px)}
+  #awakening.pathLine:not(.pathTitle) {top:13.5%;max-width:64%}
+  #awakening.pathLine:not(.pathTitle) p {font-size:clamp(13px,3.9svh,17px)}
+}
 @keyframes sky-speak {0%,100%{opacity:0;filter:blur(5px)}10%,94%{opacity:1;filter:none}}
 /* Shared portraits for the roster and the Guide book. */
 #companions,#bookFaces {display:flex;align-items:center;gap:8px}
-#companions .faceKey,#bookFaces .faceKey {color:var(--tint);width:clamp(42px,3.65vw,63px);height:auto;aspect-ratio:1;padding:0;display:block;position:relative;overflow:visible;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--tint) 25%,#0a1730),#060c1f);border:1px solid #eaca9266;box-shadow:0 0 0 3px #020b1685,inset 0 0 0 2px #0b1025c0}
+#companions .faceKey,#bookFaces .faceKey,#shepherdChoice .faceKey {color:var(--tint);width:clamp(42px,3.65vw,63px);height:auto;aspect-ratio:1;padding:0;display:block;position:relative;overflow:visible;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--tint) 25%,#0a1730),#060c1f);border:1px solid #eaca9266;box-shadow:0 0 0 3px #020b1685,inset 0 0 0 2px #0b1025c0}
 #companions .faceKey[aria-pressed=true],#bookFaces .faceKey[aria-pressed=true] {border-color:var(--tint);box-shadow:0 0 0 3px #081423,0 0 0 4px var(--tint),0 0 17px color-mix(in srgb,var(--tint) 35%,transparent)}
 .faceKey canvas {position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);border-radius:100%;opacity:1;image-rendering:pixelated}
 .pipsHeld {display:flex;gap:4px;position:absolute;left:50%;transform:translateX(-50%);bottom:-3px}
@@ -80,7 +125,7 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #table .stage .starPrompt h2 {font-size:clamp(24px,3.6svh,44px)}
 .is-world #table .stage .sub,.is-world #table .stage .hint {font:400 clamp(13px,1.78svh,18px)/1.34 var(--sans);text-wrap:balance;overflow:visible;white-space:normal;max-height:none;color:#e5e8f2;letter-spacing:0;text-transform:none;opacity:1;margin:0}
 .is-world #table .stage .hint {color:#ecd8b4;font-size:clamp(11px,1.5svh,14px)}
-.is-world #table.debut .stage .sub {font:italic clamp(15px,2.3svh,23px)/1.3 var(--serif);color:#ede1c9}
+.is-world #table.debut .stage .starPrompt h2,#lessonCopy h3.starInvitation {font:italic clamp(15px,2.3svh,23px)/1.3 var(--serif);color:#ede1c9;letter-spacing:0}
 .is-world #table .stage .dice {order:-1}
 /* During travel only the faces remain visible. The surrounding controls and
    the dice themselves stay inert until the last step and any recovery. */
@@ -96,10 +141,26 @@ body.is-world #table {z-index:1;position:absolute}
   border:1px solid #f0dba081;background:linear-gradient(#172d45ec,#0b172cd9);box-shadow:inset 0 0 0 3px #06132871,inset 0 0 0 4px #ffe09335,0 8px 30px #010a1f52;
 }
 .is-world #table .stage .controls .primary,.is-world #table .stage .controls:not(.extra) button:only-child:not(:disabled),.is-world #table #lessonControls button.primary {
-  color:#2c2018;font-size:clamp(18px,2.45svh,25px);min-height:clamp(46px,6.8svh,67px);min-width:clamp(162px,15vw,244px);
+  font-size:clamp(18px,2.45svh,25px);min-height:clamp(46px,6.8svh,67px);min-width:clamp(162px,15vw,244px);
+}
+.is-world #table .stage .controls:not(.extra) button:is(.primary,:only-child:enabled):not(.turnAction,.thresholdConfirm),
+.is-world #table #lessonControls button.primary {
+  color:#2c2018;
   background:linear-gradient(162deg,#fff3cc 0,#f8d691 57%,#eeb86c);border:1px solid #fff3c2;
   box-shadow:inset 0 0 0 3px #ffe5a8,inset 0 0 0 4px #95642e80,0 0 38px #f8cb702d,0 8px 23px #010b26a1}
-.is-world #table .stage .controls .primary:hover {filter:brightness(1.12);transform:translateY(-2px)}
+.is-world #table .stage .controls .primary:not(.turnAction):hover {filter:brightness(1.12);transform:translateY(-2px)}
+.is-world #table .stage h2:empty {display:none}
+/* Match the action tray's tinted glass and use the resolved side's ink. */
+#table .stage .thresholdConfirm.Light {--ink:var(--gold)}
+#table .stage .thresholdConfirm.Dark {--ink:var(--lilac)}
+#table .stage .thresholdConfirm.Harmony {--ink:var(--neutral-ink)}
+#table .table .stage .controls button.thresholdConfirm {
+  color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 72%,transparent);
+  background:linear-gradient(116deg,color-mix(in srgb,var(--ink) 19%,#0b1930),#07152cf5);
+  box-shadow:inset 0 0 0 2px #06132777,inset 0 0 0 3px color-mix(in srgb,var(--ink) 18%,transparent),0 3px 12px #030c2080;
+  border-radius:8px;text-shadow:0 1px 4px #061327;white-space:nowrap;
+}
+#table .table .stage .controls button.thresholdConfirm:is(:hover,:focus-visible) {border-color:var(--ink)}
 .openingWays {margin-top:1.35svh;gap:16px}
 .openingWays i {color:#efcd8e91;font-style:normal}
 .openingWays button {background:transparent;border:none;font:normal clamp(13px,1.18vw,18px) var(--serif);padding:7px 2px;color:#f6d9a4;letter-spacing:.025em}
@@ -122,7 +183,11 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #modal .muted,.is-world #modal .menuLine {color:#c6cfe4;font-size:.92em}
 .wayChoices,.bookHand {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:1em 0 .2em}
 .wayChoices button {font:normal clamp(15px,1.3vw,19px) var(--serif);min-height:45px;padding:.55em}
-.wayChoices button:only-child {grid-column:span 2}
+.wayChoices button:only-child,.wayChoices button.wideChoice {grid-column:span 2}
+.wayChoices button[aria-pressed] {overflow-wrap:anywhere}
+.is-world #modal .wayChoices button[aria-pressed=true] {
+  background:#123538;color:#abffe9;border-color:#a7ffeba0;
+}
 .is-world #modal .wayChoices button:focus-visible {
   outline:2px solid var(--sunline);outline-offset:2px;background:#29364a;color:#fff5dc;
   box-shadow:inset 0 0 18px #ffd07716;scroll-margin-block:12px
@@ -152,12 +217,123 @@ body.is-world #table {z-index:1;position:absolute}
   .shortcutSheet dl {gap:.5em .65em}
   .shortcutSheet kbd {min-width:1.5em;padding-inline:.19em}
 }
+/* Leave the center of the shot clear for the traveler and the two lights
+   they carry. The native dialog keeps the rest of the board inert. */
+.is-world:has(#modal[open] :is(#watcherChoice,#shepherdChoice)) :is(#starHUD,#skySound,#table .stage,#table .skyRow) {visibility:hidden}
+.is-world #modal[open]:has(#watcherChoice,#shepherdChoice) {
+  display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  width:min(94vw,560px);height:72dvh;padding:0 6px;border:0;border-radius:0;
+  box-shadow:none;background:none;backdrop-filter:none;overflow:visible
+}
+.is-world #modal:has(#watcherChoice,#shepherdChoice)::backdrop {
+  background:radial-gradient(ellipse at 50% 48%,transparent 12%,#030b2166 47%,#020819df 97%);
+  backdrop-filter:none
+}
+.is-world #modal:has(#watcherChoice,#shepherdChoice) .between {
+  margin:0;padding:0;border:0;text-align:center;justify-content:center
+}
+.is-world #modal:has(#watcherChoice,#shepherdChoice) .between h2 {
+  margin:0;color:var(--starlit);font:400 clamp(21px,min(4.1dvh,6vw),38px)/1.2 var(--serif);text-shadow:var(--noon)
+}
+.is-world #modal:has(#watcherChoice,#shepherdChoice) .x {
+  position:fixed;right:var(--edge);top:max(10px,3svh,env(safe-area-inset-top));background:#0a172ad9
+}
+#modal #watcherChoice {margin:0;width:min(100%,430px);gap:clamp(9px,1.4vw,18px)}
+.is-world #modal #watcherChoice button.choice {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:48px;margin:0;text-align:center;gap:.28em;padding:.62em .15em;
+  border:1px solid #a8ebdf73;border-radius:12px;color:var(--starlit);
+  background:linear-gradient(#152f46ed,#0c192eee);box-shadow:0 6px 24px #04112880;
+  font:normal clamp(15px,min(4.4vw,2.6dvh),21px)/1.15 var(--serif)
+}
+#modal #watcherChoice .orb {
+  width:clamp(32px,5dvh,48px);height:auto;color:var(--neutral-ink);filter:drop-shadow(0 0 8px #64efda59)
+}
+.is-world #modal #watcherChoice button.choice:is(:focus-visible,:hover) {
+  border-color:var(--sunline);background:linear-gradient(#204a58,#10243b)
+}
+@media(max-height:520px) {
+  .is-world #modal[open]:has(#watcherChoice) {height:84dvh}
+  .is-world #modal #watcherChoice button.choice {flex-direction:row;gap:.6em;padding:.3em}
+}
+/* A Shepherd sighting uses the same clear view as a Guide exchange.
+   The selected traveler remains in the middle, between title and controls. */
+.is-world:has(#modal[open] #shepherdChoice) :is(#lessonStrip,#awakening) {visibility:hidden}
+.is-world #modal[open]:has(#shepherdChoice) {
+  height:84dvh;max-height:94dvh;justify-content:flex-start;align-items:center;
+  text-align:center;color:var(--starlit)
+}
+.is-world #modal:has(#shepherdChoice) .between h2 {
+  display:flex;align-items:center;gap:.8em;color:var(--gold);
+  font:normal clamp(15px,2.5dvh,24px)/1.2 var(--serif);font-variant:small-caps;letter-spacing:.12em
+}
+#modal:has(#shepherdChoice) h2::before,#modal:has(#shepherdChoice) h2::after {
+  content:'';width:clamp(28px,8vw,76px);height:1px;background:linear-gradient(90deg,transparent,#f8d799bb)
+}
+#modal:has(#shepherdChoice) h2::after {transform:rotate(180deg)}
+#shepherdChoice[inert] #shepherdActions {opacity:.56}
+#shepherdTarget {margin-top:1.1dvh;display:grid;gap:.5dvh;text-shadow:var(--noon);max-width:100%}
+#shepherdTarget strong {font:normal clamp(23px,4.5dvh,43px)/1.1 var(--serif);overflow-wrap:anywhere}
+#shepherdChoice .shepherdPrompt {
+  font:italic clamp(16px,2.5dvh,22px)/1.25 var(--serif);color:var(--starlit);
+  max-width:100%;overflow-wrap:anywhere;text-wrap:balance;text-shadow:var(--noon)
+}
+#shepherdChoice #shepherdHand {
+  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px clamp(12px,3.8vw,30px);
+  font-style:normal;font-size:clamp(15px,min(4.1vw,2.55dvh),22px)
+}
+#shepherdHand span {display:inline-flex;align-items:center;gap:.3em}
+#shepherdHand svg {width:1.3em;height:auto;color:var(--neutral-ink);filter:drop-shadow(0 1px 4px #041126)}
+#shepherdChoice {margin-top:auto;width:100%;display:grid;justify-items:center;gap:clamp(10px,2.4dvh,24px)}
+#shepherdChoice p {margin:0;max-width:35ch;text-shadow:var(--noon);text-wrap:balance}
+.reachFaces {display:flex;align-items:center;justify-content:center;gap:clamp(4px,1vw,12px);width:100%}
+.reachFaces kbd {
+  border:1px solid #ffebb64d;border-radius:6px;padding:.25em .48em;margin-bottom:1.4em;
+  color:#ffeac5;background:#08162acc;font:500 12px var(--sans)
+}
+.is-world #modal #shepherdChoice [data-reach] {
+  display:grid;justify-items:center;gap:9px;background:transparent;box-shadow:none;
+  width:clamp(72px,20vw,110px);min-width:0;border:0;padding:3px 0;
+  font:normal clamp(14px,2.4dvh,20px)/1.2 var(--serif);color:#dddfee;text-shadow:var(--noon)
+}
+#shepherdChoice .reachName {max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#shepherdChoice .faceKey {
+  width:clamp(44px,min(8.5dvh,15vw),76px);transition:box-shadow .2s,border-color .2s
+}
+#shepherdChoice .faceKey.lit::after {display:none}
+#shepherdChoice [aria-pressed=true] .faceKey {
+  border-color:var(--tint);box-shadow:0 0 0 3px #081423,0 0 0 4px var(--tint),0 0 20px color-mix(in srgb,var(--tint) 45%,transparent)
+}
+#shepherdChoice [aria-pressed=true] .reachName {color:var(--tint)}
+#shepherdActions {display:flex;gap:8px;width:100%;justify-content:center}
+.is-world #modal #shepherdActions button.choice {
+  display:flex;align-items:center;justify-content:center;gap:.44em;margin:0;min-width:0;
+  width:min(49%,230px);min-height:46px;padding:.55em .38em;line-height:1.15;text-align:center;
+  font:normal clamp(16px,min(4.3vw,2.8dvh),22px)/1.15 var(--serif);text-wrap:balance;
+  color:var(--starlit);background:#0c2034f5;border:1px solid #9ee7dba6;border-radius:10px;box-shadow:0 6px 24px #04112880
+}
+.is-world #modal #shepherdActions button.choice:only-child {width:min(82%,264px)}
+#shepherdActions svg {width:1.45em;height:auto;color:var(--neutral-ink);flex:none}
+@media(pointer:coarse),(max-width:390px) {.reachFaces kbd {display:none}}
+@media(max-height:550px) {
+  .is-world #modal[open]:has(#shepherdChoice) {height:92dvh}
+  #shepherdChoice {gap:6px}
+  #shepherdChoice p {display:none}
+  #shepherdTarget {display:flex;align-items:center;gap:10px;margin-top:4px}
+  #shepherdTarget strong {font-size:20px}
+  #shepherdChoice #shepherdHand {
+    background:radial-gradient(ellipse closest-side,#041126cc,transparent) center / 150% 190%;
+    text-shadow:0 1px 3px #020818,0 0 5px #020818;
+  }
+  .is-world #modal #shepherdActions button.choice {min-height:40px;padding:.35em}
+  .is-world #modal #shepherdChoice [data-reach] {gap:6px;padding:0}
+}
 /* Leave the selected traveler in view on wide screens. The book stays the
    same size whether this traveler is Lost or carrying two Guides. */
 .is-world #modal.guideBook[open] {
   display:flex;flex-direction:column;width:min(94vw,584px);
-  height:min(90dvh,clamp(576px,72dvh,650px));padding:clamp(15px,1.4vw,24px);
-  gap:clamp(8px,1.3svh,16px);font-size:clamp(14px,1.09vw,18px);overflow:auto;scrollbar-width:thin;
+  height:min(90dvh,clamp(576px,72dvh,650px));padding:clamp(15px,1.4vw,21px);
+  gap:clamp(8px,1.3svh,12px);font-size:clamp(14px,min(1.09vw,2.15svh),18px);overflow:auto;scrollbar-width:thin;
 }
 .is-world #modal.guideBook > * {flex-shrink:0;margin:0}
 .is-world #modal.guideBook .between {padding-bottom:8px}
@@ -192,6 +368,7 @@ body.is-world #table {z-index:1;position:absolute}
   #bookFaces .faceKey {width:36px}
 }
 #visitFoot {padding:.33em .72em}
+#modal .guideLeaf {--leaf:var(--neutral-ink)}
 #modal .guideLeaf {font:inherit;min-width:0;justify-content:center;color:#ede8d6;background:radial-gradient(ellipse at 50% 10%,color-mix(in srgb,var(--leaf) 17%,transparent),transparent 57%),#0b192e99;position:relative;text-align:center;border-radius:12px;border:1px solid color-mix(in srgb,var(--leaf) 38%,transparent);display:flex;align-items:center;flex-direction:column;gap:6px;padding:clamp(10px,1.2svh,14px) 10px;box-shadow:inset 0 0 0 4px #06142699,inset 0 0 0 5px #ffe19720;text-wrap:balance}
 #modal .guideLeaf:only-child,.emptyHand {grid-column:1/-1}
 #modal .guideLeaf.usable {border-color:var(--leaf);box-shadow:inset 0 0 0 4px #06142699,inset 0 0 0 5px #ffe19740,0 0 14px #c1cbff15}
@@ -203,15 +380,18 @@ body.is-world #table {z-index:1;position:absolute}
 .guideLeaf strong {font:normal clamp(20px,2.55svh,24px) var(--serif);color:var(--leaf)}
 .guideLeaf small {color:#c9c8d8;font:600 10px/1.3 var(--sans);letter-spacing:.11em;text-transform:uppercase}
 .guideLeaf span {font-size:.9em;line-height:1.42;max-width:37ch}
-.guideLeaf .guideNote {color:#cbd2e2;font-size:clamp(13px,.95vw,15px);line-height:1.42}
+.guideLeaf .guideNote {color:#cbd2e2;font-size:clamp(13px,min(.95vw,2svh),15px);line-height:1.42;text-wrap:pretty}
 .guideLeaf.usable .guideNote {margin-bottom:auto}
-.guideLeaf .guideReason {color:var(--leaf);font:italic clamp(13px,.95vw,15px)/1.25 var(--serif);padding-top:.55em;margin-top:auto}
+.guideLeaf .guideReason {color:var(--leaf);font:italic clamp(13px,min(.95vw,2svh),15px)/1.25 var(--serif);padding-top:.35em;margin-top:auto}
 #modal .guideLeaf button {font:500 14px/1.2 var(--sans);padding:.45em .9em;margin-top:auto}
 #modal .guideAbout {display:none}
 @media(min-width:760px) and (min-height:551px) {
+  /* Budget for the longest passive note with two Guides. Keep the book
+     the same size when switching between travelers or spending powers. */
+  .is-world #modal.guideBook[open] {height:min(90dvh,clamp(590px,76dvh,676px))}
   #modal.guideBook .bookHand {gap:14px}
-  #modal.guideBook .guideLeaf {padding-inline:clamp(12px,1vw,18px);gap:9px}
-  #modal .guideLeaf:not(:only-child) .orb {margin-top:clamp(0px,calc(4dvh - 28px),22px)}
+  #modal.guideBook .guideLeaf {padding-inline:clamp(12px,1vw,16px);gap:7px}
+  #modal .guideLeaf:not(:only-child) .orb {margin-top:0}
   #modal .guideLeaf small {font-size:11px}
 }
 @media(min-width:760px) and (min-height:551px) and (max-height:850px) {
@@ -227,7 +407,7 @@ body.is-world #table {z-index:1;position:absolute}
   #modal .guideAbout::after {content:'';position:absolute;inset:0}
   #modal .guideLeaf button {font-size:12px;min-height:34px;padding:.35em .65em}
 }
-@media(max-height:550px) and (min-width:600px) {
+@media(max-height:635px) and (min-width:540px) {
   .is-world #modal.guideBook[open] {width:min(94vw,590px);padding:10px 14px;gap:6px}
   .is-world #modal.guideBook .between {padding-bottom:4px}
   #modal.guideBook .guideLeaf .orb {width:32px}
@@ -235,16 +415,73 @@ body.is-world #table {z-index:1;position:absolute}
   #modal.guideBook .guideLeaf {padding-block:7px;gap:3px}
   #modal.guideBook .bookPlace {font-size:12px}
 }
+@media(max-height:415px) and (min-width:540px) {
+  /* Put the portraits next to the title on short landscape phones. */
+  .is-world #modal.guideBook[open] {
+    display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr;
+    height:95dvh;max-height:95dvh;
+  }
+  #modal.guideBook :is(.between,#bookFaces) {grid-area:1/1}
+  .is-world #modal.guideBook #bookFaces {justify-self:end;margin-right:50px;align-self:start}
+  .is-world #modal.guideBook .between h2 {max-width:calc(100% - 235px);font-size:20px}
+  #modal.guideBook .guideLeaf span {line-height:1.28}
+}
 .atlasSteps {display:grid;gap:5px}
-.atlasSteps button {display:grid;align-items:center;grid-template-columns:2em 1fr auto;gap:4px;text-align:left}
-.atlasSteps button.shade span {color:#d0b9ff}
-.atlasSteps button.bright span {color:#ffd587}
+.atlasSteps button {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 10px;text-align:left}
+.atlasSteps button.shade b {color:var(--lilac)}
+.atlasSteps button.zero b {color:var(--action)}
+.atlasSteps button.bright b {color:var(--gold)}
+.atlasSteps em:empty {display:none}
 .atlasSteps b {font:normal 1.15em var(--serif)}.atlasSteps em {font-size:.86em;color:#bccbe5}
 .is-world #starHUD #exitLens {position:absolute;right:var(--edge);bottom:var(--gutter);pointer-events:auto;font-size:16px;min-height:40px;padding:.4em 1em}
-.cleanSky #vista .lens {display:flex}
+#shotControls {
+  position:absolute;bottom:var(--gutter);left:max(var(--edge),env(safe-area-inset-left));
+  display:flex;align-items:center;gap:14px;pointer-events:auto;
+  padding:8px 13px 8px 8px;border:1px solid #ffe2a649;border-radius:36px;
+  background:linear-gradient(120deg,#102840db,#060f25d9);box-shadow:0 5px 28px #03091d52;
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+}
+#shotControls .shotLenses,#shotFaces {display:flex;align-items:center;gap:4px}
+#starHUD #shotControls .shotLenses button {
+  display:flex;align-items:center;justify-content:center;gap:6px;border-radius:24px;
+  font:16px var(--serif);height:42px;min-width:42px;padding:0 14px;
+  color:var(--starlit);border:1px solid transparent;
+}
+#starHUD #shotControls .shotLenses button[aria-pressed=true] {
+  color:#302015;text-shadow:none;background:linear-gradient(145deg,#fff3cc,#f1c87d);
+  box-shadow:inset 0 0 0 2px #fff1b946,inset 0 0 0 3px #99683366;
+  border-color:#ffefc8;
+}
+#shotFaces {gap:10px;padding-left:15px;border-left:1px solid #ffe2a648}
+#starHUD #shotFaces .faceKey {
+  position:relative;width:40px;height:40px;border-radius:50%;border:1px solid #ecd19169;
+  background:radial-gradient(circle,color-mix(in srgb,var(--tint) 28%,#0a1730),#060c1f);
+  box-shadow:0 0 0 2px #050f20;transition:box-shadow .22s,border-color .22s;
+}
+#starHUD #shotFaces [aria-current=true] {
+  border-color:var(--starlit);box-shadow:0 0 0 2px #081423,0 0 0 3px var(--sunline),0 0 16px #fbd58d70;
+}
+#starHUD #shotFaces [aria-pressed=true]:after {
+  content:"";position:absolute;left:50%;bottom:-5px;width:8px;height:8px;
+  background:var(--starlit);border:1px solid #382112;transform:translateX(-50%) rotate(45deg);
+}
+@media(max-width:739px),(max-height:550px) {
+  #shotControls {padding:6px 10px 6px 6px;gap:9px}
+  #starHUD #shotControls .shotLenses button {padding:0}
+  #shotControls .shotLenses span {display:none}
+  #shotFaces {gap:8px;padding-left:11px}
+}
+@media(max-width:519px) {
+  #shotControls {left:50%;transform:translateX(-50%);bottom:calc(var(--gutter) + 52px)}
+  .is-world #starHUD #exitLens {left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+}
+@media(max-width:335px),(max-height:434px) {
+  #starHUD #shotFaces .faceKey,#starHUD #shotControls .shotLenses button {min-width:36px;width:36px;height:36px}
+}
 .cleanSky #vista:after {opacity:.25}
-.cleanSky #starHUD>:not(#exitLens),.cleanSky #skySound,.cleanSky #table .stage,.cleanSky #table #lessonStrip,.cleanSky #table .skyRow {visibility:hidden!important;pointer-events:none!important}
-.cleanSky #vista .space {cursor:grab}
+.cleanSky #starHUD>:not(#exitLens,#shotControls),.cleanSky #skySound,.cleanSky #table .stage,.cleanSky #table #lessonStrip,.cleanSky #table .skyRow {visibility:hidden!important;pointer-events:none!important}
+.cleanSky #vista {touch-action:none}
+.cleanSky #vista .space {cursor:default}
 /* All tutorial choices use the same sky, dice, portraits and landing targets. */
 .is-world #lessonStrip {z-index:3;position:absolute;top:14%;left:50%;width:min(665px,65%);transform:translateX(-50%);margin:0;min-height:0;border:0;box-shadow:none;background:none;text-align:center;display:flex;flex-direction:column;gap:4px;color:#f3eddc;text-shadow:var(--noon);padding:0}
 .is-world #lessonProgress {display:block;padding:0;min-width:0;border:0}
@@ -275,7 +512,6 @@ body.is-world #table {z-index:1;position:absolute}
 @media(max-width:850px) and (min-width:700px) {
   #companions .faceKey {width:31px}
   #companions {gap:5px}
-   #starHUD #hud-view {display:none}
 }
 @media(max-width:699px) and (min-height:551px){
   :root {--edge:4vw;--gutter:max(2.5svh,env(safe-area-inset-bottom))}
@@ -294,17 +530,13 @@ body.is-world #table {z-index:1;position:absolute}
   .is-world #table .stage .controls .primary {min-height:43px;font-size:17px}
   .is-world #table .stage h2,.is-world #table .stage .starPrompt h2 {font-size:20px}
   .is-world #table .stage .sub,.is-world #table .stage .hint {font-size:12px;line-height:1.22}
-  .is-world #table.debut .stage .sub {font-size:15px}
+  .is-world #table.debut .stage .starPrompt h2,#lessonCopy h3.starInvitation {font-size:15px}
   .is-world #table .stage .hint {font-size:11px}
   .openingWays {gap:6px;margin-top:.5svh}
   .openingWays button {font-size:13px;padding:6px 0}
   .is-world #lessonStrip {top:21%;width:94%;gap:2px}
   #lessonCopy h3 {font-size:17px}#lessonCopy p {font-size:12px}
   .is-world #table #lessonControls button:is(.primary,button) {font-size:14px;min-height:34px;padding:.35em .9em}
-  #vista .lens {left:50%;transform:translateX(-50%);bottom:calc(var(--gutter) + 54px)}
-  #vista .lens button {padding:0;font-size:15px}
-  #vista .lens button:is(#entirePath,#looks3D) {min-width:83px;font-size:13px;padding:0}
-  #starHUD #exitLens {left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
   .guideLeaf span {font-size:12px}
 }
 @media(max-height:550px){
@@ -312,7 +544,6 @@ body.is-world #table {z-index:1;position:absolute}
   #upperEast,#upperWest,.is-world #skySound {top:7px}
   #upperEast {gap:5px}
   #starHUD #upperEast button,.is-world #skySound {width:30px;height:30px}
-  #starHUD #hud-view {display:none}
   #starHUD #hud-menu {margin-left:35px}
   .is-world #skySound {right:calc(var(--edge) + 35px)}
   #starHUD #routeTag {height:29px;padding-left:0}
@@ -326,7 +557,7 @@ body.is-world #table {z-index:1;position:absolute}
   #companions {gap:5px}
   .is-world #table .table .stage {width:54%;gap:2px}
   .is-world #table .stage h2,.is-world #table .stage .starPrompt h2 {font-size:18px}
-  .is-world #table .stage .sub,.is-world #table.debut .stage .sub {font-size:12px;line-height:1.16}
+  .is-world #table .stage .sub,.is-world #table.debut .stage .starPrompt h2,#lessonCopy h3.starInvitation {font-size:12px;line-height:1.16}
   .is-world #table .stage .controls button,.is-world #table .stage .controls .primary,.is-world #table .stage .controls:not(.extra) button:only-child:not(:disabled) {min-height:34px;min-width:90px;font-size:14px;padding:.45em .87em}
   .is-world #table .stage .hint {display:none}
   .openingWays {gap:6px;margin:0}
@@ -360,4 +591,114 @@ body.is-world #table {z-index:1;position:absolute}
 #starHUD #placeLabel.onBoard:not(:focus-visible) {
   clip-path:inset(50%);pointer-events:none;overflow:hidden;
   width:1px;min-width:0;height:1px;padding:0;white-space:nowrap
+}
+
+/* Keep the sky and the world running while the party waits. */
+#wayHome[hidden], #wayHome [hidden] {display:none}
+#wayHome {
+  position:fixed; inset:0; z-index:45; text-align:center; color:#ffedc6;
+  background:rgba(3,10,25,.78); display:grid; place-items:center;
+}
+#wayHome .sr-only {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.is-world #wayHome {
+  background:radial-gradient(ellipse at 50% 40%,transparent 15%,#06102166 72%,#030a1d99),
+    linear-gradient(transparent 45%,#071329dc 82%,#040e23f7);
+}
+.findingWay.is-world #table > :not(#vista,.skyRow),
+.findingWay.is-world #starHUD,.findingWay #reactionLayer,.findingWay .soundControl,
+.findingWay.is-world #table .starPrompt,.findingWay.is-world #worldTitle,
+.findingWay.is-world #table .skyRow .starName {visibility:hidden}
+.findingWay.is-world #table .skyRow {opacity:.42;pointer-events:none}
+#wayHome .wayWords {position:relative;max-width:94vw;text-shadow:0 2px 6px #030713}
+.is-world #wayHome .wayWords {position:absolute;left:4%;right:4%;bottom:max(11%,env(safe-area-inset-bottom))}
+#wayMessage {margin:0;color:inherit;font:italic 400 clamp(21px,3.4vh,38px)/1.22 var(--serif);text-wrap:balance;overflow-wrap:anywhere;outline:0}
+#wayRoom {margin-top:clamp(12px,2vh,23px);padding:9px 28px;min-height:42px;border:1px solid #f2ce9177;color:#fff1cd;background:#0d1c32d9;font:normal 18px var(--serif)}
+#wayRoom:hover,#wayRoom:focus-visible {background:#203953;border-color:#ffe6b3}
+#wayMarker {
+  position:absolute;width:42px;height:42px;transform:translate(-50%,-100%);display:grid;place-items:center;
+  border-radius:50%;background:#101d34e8;border:1px solid #ffe6b7c2;color:#ffe1a6;
+  box-shadow:0 0 21px #ffcf7f40,inset 0 0 9px #fff1cc24;
+}
+#wayMarker svg {width:65%}
+#wayMarker:after {content:'';position:absolute;inset:0;border-radius:50%;border:1px solid #ffe7b5a6}
+@media(prefers-reduced-motion:no-preference) {
+  #wayMarker:after {animation:signalRing 2.8s ease-out infinite}
+  #wayHome .wayWords {animation:wayAppear .55s ease-out}
+}
+@keyframes signalRing {from {opacity:.85}to {opacity:0;transform:scale(1.65)}}
+@keyframes wayAppear {from {opacity:0;transform:translateY(6px)}}
+body:not(.is-world) #wayMarker {position:static;transform:none;align-self:end;margin-bottom:18px}
+body:not(.is-world) #wayHome {grid-template-rows:1fr 1fr}
+body:not(.is-world) #wayHome .wayWords {align-self:start}
+@media(max-height:520px) {
+  .is-world #wayHome .wayWords {bottom:max(5%,env(safe-area-inset-bottom))}
+  #wayMarker {width:32px;height:32px}
+  #wayMessage {font-size:20px}
+  #wayRoom {font-size:16px;min-height:36px;padding:5px 20px;margin-top:8px}
+}
+
+/* Give the map the space normally occupied by the roster. The turn and
+   dice stay available. Canvas labels need to stay bright near the edges. */
+@media (max-width:539px), (max-height:479px) {
+  .is-world.mapped #company {visibility:hidden;pointer-events:none}
+  .is-world.mapped #vista:after {opacity:.18}
+  .is-world.mapped #table:not(.debut) .table .stage {
+    left:50%;bottom:max(5px,env(safe-area-inset-bottom))
+  }
+}
+
+/* Practice — browse one topic at a time, or search across the whole board. */
+#modal:has(.practiceMenu) {
+  width:min(94vw,710px);
+  padding:clamp(16px,3vw,28px);
+}
+.practiceMenu :is(.practiceIntro,.practiceDice) {
+  display:flex;
+  flex-wrap:wrap;
+  gap:.6em 1em;
+  align-items:center;
+  justify-content:space-between;
+}
+.practiceMenu .practiceStage {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:.35em 1em;
+}
+.practiceMenu .practiceDice select {max-width:none}
+.practiceMenu details {margin:.85em 0 1em}
+.practiceMenu details[open] summary {margin-bottom:.4em}
+.practiceMenu :is(.practiceFilters,.practiceGrid) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:.5em;
+}
+.practiceMenu .practiceFilters {margin-bottom:.8em}
+.practiceFilters :is(select,input) {
+  min-width:0;
+  width:100%;
+  max-width:none;
+  min-height:42px;
+  border-color:#b6cae355;
+  background:#09152a;
+  color:#d5e6fe;
+}
+.practiceFilters input::placeholder {color:#b2c3de}
+.practiceMenu .practiceGrid button {
+  text-align:left;
+  line-height:1.3;
+  min-height:44px;
+  padding:.7em .9em;
+  overflow-wrap:anywhere;
+}
+.practiceMenu #practiceList h3 {
+  font:normal 1.2em/1.4 var(--serif);
+  color:var(--gold);
+  margin:1em 0 .45em;
+}
+@media (max-width:590px) {
+  .practiceMenu :is(.practiceStage,.practiceFilters,.practiceGrid) {grid-template-columns:1fr}
+  .practiceMenu .practiceStage label {margin:.3em 0}
+  .practiceMenu .practiceStage button {margin-bottom:.45em}
+  .practiceMenu :is(input,select) {font-size:16px}
 }

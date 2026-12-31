@@ -38,7 +38,7 @@ async function group(t, configure, count = 4) {
   }
   const act = (player, {revision}, name, ...args) => request(player, 'act', {revision, action:{name, args}});
   const claim = (player, {revision, version, idle}) => request(player, 'claimIdle', {revision, version, id:idle.id});
-  return {players, request, initial, tick, act, claim};
+  return {players, request, initial, tick, act, claim, sockets};
 }
 
 test('Only the sender can withdraw, keeping the exact dice, Guide, power and route available', () => {
@@ -166,4 +166,62 @@ test('A solo game and a completed group never offer idle recovery', async t=>{
     tick(600000);
     assert.equal((await request(host,'state')).idle,null);
   }
+});
+
+test('A third player can volunteer to host only after a blocked decision and an unanswered check', async t => {
+  for (const disconnected of [false, true]) {
+    const {players:[host,guest,other], initial, request, claim, tick, sockets, act} = await group(t, g => {g.a=1}, 3);
+    const recovery = ({version, revision}) => ({id:guest.you, revision, version});
+    await assert.rejects(request(other,'askHost',recovery(initial)), {status:409});
+    if (disconnected) sockets[1].detach(true);
+    tick(disconnected ? 60000 : 180000);
+    const away = await request(other,'state');
+    assert.equal(away.hostCheck.action, 'askHost');
+    await assert.rejects(request(other,'takeHost',recovery(away)), {status:403});
+    const asked = await request(other,'askHost',recovery(away));
+    assert.equal(asked.hostCheck.remaining, 60000);
+    const notified = await request(host,'state');
+    assert.equal(notified.hostCheck.action,'keepHost');
+    tick(45000);
+    const here = await request(host,'keepHost',recovery(notified));
+    assert.equal(here.hostCheck,undefined);
+    tick(15000);
+    await assert.rejects(request(other,'takeHost',recovery(here)), {status:403});
+    await assert.rejects(request(other,'askHost',recovery(here)), {status:403});
+    tick(105000);
+    const check = await request(other,'state');
+    const pending = await request(other,'askHost',recovery(check));
+    tick(59999);
+    await assert.rejects(request(other,'takeHost',recovery(pending)), {status:403});
+    tick(1);
+    const idle = await request(other,'state');
+    assert.equal(idle.hostCheck.action,'takeHost');
+    await assert.rejects(request(host,'takeHost',recovery(idle)), {status:403});
+    if (!disconnected) await assert.rejects(claim(other,idle), {status:403});
+    const led = await request(other,'takeHost',recovery(idle));
+    assert.equal(led.host,other.you);
+    assert.equal(led.players.length,3);
+    assert.deepEqual(led.seats,initial.seats);
+    assert.deepEqual(led.match,initial.match);
+    const after = disconnected ? await request(other,'remove',recovery(led)) : await claim(other,led);
+    assert.equal(after.players.length,2);
+    assert.ok(after.players.some(p=>p.id===host.you));
+    await assert.rejects(request(guest,'state'),{status:401});
+    const controller = [host,other].find(p=>p.you === after.seats[after.match.decision]);
+    assert.equal((await act(controller,after,'roll')).match.game.rolled,true);
+  }
+});
+
+test('Reconnecting cancels a pending host check, and an old confirmation cannot retire a returned traveler', async t => {
+  const {players:[host,guest,other], request, tick, sockets} = await group(t,null,3);
+  sockets[1].detach(true);
+  tick(60000);
+  const {version,revision} = await request(host,'state');
+  const data = {id:guest.you,version,revision};
+  await request(other,'askHost',data);
+  const back = await request(guest,'state');
+  assert.equal(back.hostCheck,undefined);
+  assert.equal((await request(host,'state')).hostCheck,undefined);
+  await assert.rejects(request(host,'remove',data),{status:403});
+  await assert.rejects(request(other,'takeHost',data),{status:409});
 });

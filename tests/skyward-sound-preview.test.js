@@ -13,28 +13,29 @@ const noop=()=>{};
 // followed by playback rate and level for modified sounds.
 const slices={
   roll:[80,638],reroll:[895,895],flip:[1990,621],tap:[2790,225,1.45,.26],
-  move:[2755,564],fall:[3455,936],hardFall:[4555,1375],guardian:[6055,2817],
+  move:[57660,365],fall:[3455,936],hardFall:[4555,1375],guardian:[6055,2817],guideCatch:[6058,1700,1.34,.53],
   give:[38348,1800],martyr:[40348,2700],place:[43248,1900],swap:[45348,1750],
   take:[47298,1600],leave:[49098,1720],
   shepherdSend:[50948,2480],shepherdReceive:[53648,2660],
   architectSelect:[56553,310],architectDeselect:[57113,250],
   architect:[17855,1009],beacon:[18955,2358],
+  ignite:[26405,960,1.14,.77],extinguish:[5335,540,.71,.60],
   awaken:[21455,2225],quiet:[23855,2115],clear:[26055,2788],
   enlightenment:[28955,4575],abyss:[33655,4535],
   turnEnd:[2755,564,.74,.74],turnPass:[16955,744,1.27,.5],turnStart:[9305,1020,.94,.64],
 };
 const catalog=[...Object.keys(slices),'fall+guardian','hardFall+guardian','move+place','move+martyr','turnEnd+turnStart'];
-function expected(key){
+function expected(key,foot=0){
   return key.split('+').map((cue,i)=>{
     const [start,length,rate=1,volume=1]=slices[cue];
     const delay=i===0?0:cue==='guardian'||cue==='turnStart'?380:545;
-    return [delay,start,length,rate,volume];
+    return [delay, cue==='move'?start+(foot++%4)*550:start, length,rate,volume];
   });
 }
 
 // Load the real controls and handlers. Only the browser and Web Audio are
 // simulated. A stopped source can still deliver its ended event later.
-function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:async()=>file})){
+function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:async()=>file}),resume=null){
   const elements={},voices=[],themes=[];
   for(const [,id] of read('index.html').matchAll(/\bid="([^"]+)"/g)){
     elements[id]={
@@ -55,7 +56,8 @@ function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:asyn
   };
   function connect(target){this.output=target;return target}
   class AudioContext{
-    state='running';currentTime=0;destination={};
+    state=resume?'suspended':'running';currentTime=0;destination={};
+    resume(){return resume.call(this)}
     decodeAudioData(file){return {file,duration:120}}
     createGain(){
       const schedule=function(value,at){this.events.push([value,Math.round(at*1000)])};
@@ -66,7 +68,7 @@ function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:asyn
       return {
         connect,playbackRate:{value:1},stop(){this.stopped=true},
         start(when,start,duration){
-          if(this.buffer.file!=='effects.mp3'){themes.push(this);return}
+          if(this.buffer.file!=='effects.mp3'){this.offset=start;themes.push(this);return}
           const ms=t=>Math.round(t*1000);
           this.slice=[ms(when),ms(start),ms(duration),this.playbackRate.value,this.output.gain.value];
           voices.push(this);
@@ -82,6 +84,25 @@ function soundPanel(saved=new Map(),fetch=async file=>({ok:true,arrayBuffer:asyn
   const close=()=>elements.soundPanel.beforetoggle({newState:'closed'});
   return {api,ui:elements,picker,voices,themes,saved,close,document};
 }
+
+test('Transcendence times the opening note to the lift on a late decode and on replay',async()=>{
+  const {api,themes}=soundPanel();
+  let elapsed=0;
+  api.setJourney('enlightenment');
+  api.cueAscent(1800,()=>elapsed);
+  elapsed=370;
+  await settle();
+  const track=themes.at(-1);
+  assert.equal(track.buffer.file,'enlightenment.mp3');
+  assert.equal(Math.round(track.offset*1000),990);
+  api.setJourney('enlightenment');await settle();
+  assert.equal(themes.at(-1),track);
+  api.cueAscent(1800,()=>0);await settle();
+  assert.ok(track.stopped);
+  assert.equal(Math.round(themes.at(-1).offset*1000),620);
+  api.setJourney('abyss');await settle();
+  assert.equal(themes.at(-1).offset,0);
+});
 
 test('Master preserves the previous mix and restores the scaled levels on reload',async()=>{
   const saved=new Map([['celestial-sound',JSON.stringify({music:40,effects:80,muted:false})]]);
@@ -132,8 +153,10 @@ test('Master adjusts a playing preview and zero silences both channels independe
 test('All animation previews match the live game clips, rates, levels and timing',async()=>{
   const {api,ui,picker,voices,saved}=soundPanel();
   assert.deepEqual(picker.options.map(o=>o.value),catalog);
+  let foot=0;
   for(const [index,key] of catalog.entries()){
-    const want=expected(key);
+    const want=expected(key,foot);
+    if(key.startsWith('move'))foot++;
     await api.play(key.split('+'));
     assert.deepEqual(voices.map(v=>v.slice),want,'game '+key);
     for(const voice of voices.splice(0))voice.onended();
@@ -148,6 +171,17 @@ test('All animation previews match the live game clips, rates, levels and timing
     ui.effectStop.onclick();
   }
   assert.equal(saved.size,0,'listening changed sound preferences');
+});
+
+test('Footsteps cycle on contact independently of sound previews and End turn',async()=>{
+  const {api,voices,picker,ui}=soundPanel();
+  picker.selectedIndex=catalog.indexOf('move');
+  picker.onchange();await settle();
+  for(const voice of voices.splice(0))voice.onended();
+  ui.effectStop.onclick();
+  for(let step=0;step<5;step++)await api.play(['move']);
+  await api.play(['turnEnd']);
+  assert.deepEqual(voices.map(v=>v.slice[1]),[57660,58210,58760,59310,57660,2755]);
 });
 
 test('The audible strike of every fall cut meets the visual impact deadline',async()=>{
@@ -297,4 +331,25 @@ test('Returning to the game retries a failed theme without replaying missed effe
   assert.equal(voices.length,0);
   document.visibilitychange();await settle();
   assert.equal(attempts,2);
+});
+
+
+test('A successful audio retry clears only the recovered context warning',async()=>{
+  for(const missingEffect of [false,true]){
+    let retry=false;
+    const {document,ui,api}=soundPanel(new Map(),async file=>({
+      ok:!missingEffect || file!=='effects.mp3',arrayBuffer:async()=>file,
+    }),async function(){
+      if(!retry)throw Error('temporary audio interruption');
+      this.state='running';
+    });
+    document.pointerdown();
+    await api.play(['take']);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(ui.soundNotice.hidden,false);
+    retry=true;
+    document.click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(ui.soundNotice.hidden,!missingEffect);
+  }
 });

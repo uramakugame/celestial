@@ -171,8 +171,8 @@
   // Only revealed stars influence the light field.
   function arc(g,v,scene,t) {
     if (!v.cinema) return;
-    const w=v.width,h=v.height,r=v.pixel, step=w*.71/11;
-    const sx=i=>w*.145+step*i;
+    const w=v.width,h=v.height,r=v.pixel,step=Math.min(w,v.aperture??w)*.71/11;
+    const sx=i=>w*.5+(i-5.5)*step;
     const sy=i=>h*(.086+.097*(i/5.5-1)**2);
     const size=Math.min(h*.025,step*.27);
     const rays=(x,y,s,col)=>{

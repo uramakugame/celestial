@@ -46,8 +46,10 @@
                 <input id="roomCode" maxlength="4" autocomplete="off" autocapitalize="characters" aria-label="Room code" placeholder="Room code" />
                 <button id="joinRoom">Join room</button>
               </div>
-              <div class="frontLinks">
+              <div class="frontLinks" id="entryLinks">
+                <button type="button" id="backEntry" aria-controls="titleActions">Back to title</button>
                 <button type="button" id="learnEntry">Tutorial</button>
+                <button type="button" id="travelersEntry" aria-haspopup="dialog">My travelers</button>
               </div>
             </div>
             <div id="entryError" role="alert"></div>
@@ -79,7 +81,7 @@
           <button id="returnJourney" hidden onclick="lesson ? exitTutorial() : returnToJourney()">Return to journey</button>
           <button id="goHome" onclick="showHome()">Home</button>
           <button id="learnGame" onclick="launchTutorial()">Tutorial</button>
-          <button onclick="reference()">Cards</button><button onclick="rules()">How to play</button
+          <button id="cardCollection" onclick="reference()">Cards</button><button onclick="rules()">How to play</button
           ><button onclick="historyView()">Journey log</button>
           <!-- local only -->
           <button id="playtest" onclick="lab()">Playtest</button>
@@ -93,6 +95,19 @@
       <section id="reactionMenu" role="dialog" aria-label="Reactions" popover="auto" hidden></section>
       <button class="soundControl" id="skySound" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
     </main>
+    <section id="wayHome" hidden aria-label="Waiting for a traveler">
+      <div id="wayMarker" hidden aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <path d="M3 12q2-2 4.5-3.3M13 7Q22 5 29 12M7 17q2-2 5-3M19 13q3 0 6 4M11.5 22q4-4 9 0M5 4l22 24"/>
+          <circle cx="16" cy="26" r="1.6" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="wayWords">
+        <span class="sr-only" role="status">Connection lost. Waiting to reconnect.</span>
+        <h2 id="wayMessage" tabindex="-1" aria-live="polite"></h2>
+        <button id="wayRoom" type="button">Room</button>
+      </div>
+    </section>
     <section id="soundPanel" popover aria-labelledby="soundHeading">
       <div class="between">
         <h2 id="soundHeading">Sound</h2>
@@ -142,6 +157,7 @@
     <script src="engine.js"></script>
     <script src="actions.js"></script>
     <script src="cues.js"></script>
+    <script src="moments.js"></script>
     <script src="sound.js"></script>
     <script src="seats.js"></script>
     <script src="table.js"></script>
@@ -169,6 +185,7 @@
     <script src="skyward.js"></script>
     <script src="world.js"></script>
     <script src="reactions.js"></script>
+    <script src="wayfinding.js"></script>
     <script src="haven.js"></script>
     <script src="menus.js"></script>
   </body>

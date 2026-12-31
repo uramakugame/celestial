@@ -45,6 +45,7 @@ function decodeSave(raw) {
     !ids(spread, 12) ||
     spread.length !== 12 ||
     !ids(revealed, 12) ||
+    (state.pastSkies !== undefined && !ids(state.pastSkies, 12)) ||
     !record(stats) ||
     ![stats.falls, stats.tests, stats.draws, state.turn].every(Number.isInteger) ||
     !Array.isArray(state.log) ||
@@ -70,6 +71,8 @@ function decodeSave(raw) {
     all.length !== 9 ||
     Object.keys(slot).some((k) => !nums.includes(+k) || +k === 0) ||
     (state.landingFall != null && !['Fall', 'Hard Fall'].includes(state.landingFall)) ||
+    (state.caughtBy != null && (phase !== 'done' || !state.landingFall || !Number.isInteger(state.caughtBy) ||
+      state.caughtBy === a || p[state.caughtBy]?.x !== p[a].x || p[a].x >= 0 || p[a].x === precipice)) ||
     (state.used != null && !ids([state.used], 9)) ||
     !ids(state.usedGuides ?? [], 9) ||
     (phase === 'oppression' && (!state.rolled || dice?.[0] !== 6 ||
@@ -161,15 +164,6 @@ function decodeSave(raw) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }
-  if (
-    phase === 'offer' &&
-    !p[a].h.length &&
-    (state.martyrDeclined || !p.some((v, i) => i !== a && v.h.includes(Guide.Martyr)))
-  ) {
-    // An older interrupted offer has no possible owner. Resume at the dice.
-    state.phase = 'after';
-    state.to = state.pending = null;
-  }
   for (const player of p) {
     seen[player.x] = true;
     if (player.x < 0 && slot[player.x] != null) known[player.x] = true;
@@ -177,16 +171,75 @@ function decodeSave(raw) {
   return state;
 }
 
+// Keep the exact record read from storage separate from the playable position.
+// Loading an older schema can normalize fields, and rendering alone must never
+// promote that normalization (or another tab's stale turn) to a new save.
+const localSave = { raw: null, position: null, revision: 0, conflict: false, status: 'Saved locally' };
+function localSaveVisible() {
+  return !online && !lesson && !practice && !tutorialFromHome && !mainTable.hidden;
+}
+function warnLocalConflict() {
+  if (!localSaveVisible()) return;
+  const message = 'Another tab changed this journey. This tab is no longer saving.';
+  if (m.open || openingVisible || s.phase === 'end') {
+    feedback(message + ' Reload to use the latest save.');
+    return;
+  }
+  choose('Journey changed', message + ' Reloading discards unsaved moves in this tab.', [
+    ['Reload latest save', () => location.reload()],
+    ['Continue without saving', closeDialog],
+  ]);
+}
+function saveLocalPosition(position) {
+  if (localSave.conflict || localSave.position === position) return localSave.status;
+  const revision = ++localSave.revision;
+  const record = JSON.stringify({ ...s, schema: saveSchema, saveRevision: revision });
+  localSave.position = position;
+  localSave.status = 'Saving…';
+  function report(status) {
+    // A second move may already be waiting for the lock.
+    if (revision !== localSave.revision && !localSave.conflict) return;
+    localSave.status = status;
+    if (localSaveVisible() && $('saved')) $('saved').textContent = status;
+  }
+  function failed() {
+    if (localSave.conflict) return;
+    if (revision === localSave.revision) localSave.position = null;
+    report('Session only');
+  }
+  function write() {
+    if (localSave.conflict) return;
+    if (localStorage.getItem(saveKey) !== localSave.raw) {
+      localSave.conflict = true;
+      report('Unsaved · Journey changed in another tab');
+      // Finish the current render and focus update before showing the choice.
+      Promise.resolve().then(warnLocalConflict);
+      return;
+    }
+    localStorage.setItem(saveKey, record);
+    localSave.raw = record;
+    report('Saved locally');
+  }
+  try {
+    // Serialize the read/check/write across tabs on secure origins. Standalone
+    // files without Web Locks still reject writes based on a different record.
+    const locks = globalThis.navigator?.locks;
+    if (locks) locks.request(saveKey, write).catch(failed);
+    else write();
+  } catch { failed(); }
+  return localSave.status;
+}
 function saveGame() {
-  if(journeyPreview)return 'Preview · not saved';
+  if (journeyPreview || practice?.moments) return 'Preview · not saved';
   if (online) return 'Room ' + online.code;
   if (lesson || tutorialFromHome) return 'Tutorial';
   if (!localPlayEnabled) return '';
   if (!practice && recovery) return 'Unsaved · Recovery';
   try {
-    const store = practice ? sessionStorage : localStorage;
-    store.setItem(practice ? practiceKey : saveKey, JSON.stringify({ ...s, schema: saveSchema }));
-    return practice ? 'Practice' : 'Saved locally';
+    const position = JSON.stringify({ ...s, schema: saveSchema });
+    if (!practice) return saveLocalPosition(position);
+    if (sessionStorage.getItem(practiceKey) !== position) sessionStorage.setItem(practiceKey, position);
+    return 'Practice';
   } catch {
     return 'Session only';
   }
@@ -202,17 +255,21 @@ function load() {
   let raw;
   try {
     raw = localStorage.getItem(saveKey);
+    localSave.raw = raw;
   } catch {}
   if (raw != null) {
     try {
       s = decodeSave(raw);
+      if (Number.isSafeInteger(s.saveRevision) && s.saveRevision > 0) localSave.revision = s.saveRevision;
+      delete s.saveRevision;
+      localSave.position = JSON.stringify({ ...s, schema: saveSchema });
     } catch {
       recovery = true;
     }
   }
   // Keep the local journey in memory while visiting a room or the tutorial.
   openingPending = !s && !recovery;
-  if (!s) fresh(defaults(4));
+  if (!s) freshLocal();
   if (!recovery && !journeyPreview) {
     try {
       const data = sessionStorage.getItem(practiceKey);

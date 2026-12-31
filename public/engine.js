@@ -45,9 +45,60 @@ const me = () => s.p[s.a],
   at = (x) => s.map[x],
   slot = (x) => s.slot[x] != null;
 const isPath = (x) => x !== 0 && x > -darkLimit() && x < lightLimit();
+// Both thresholds count as seen for Retrace from turn one. A visit leaves a
+// permanent trace instead: the Precipice's Guide was identified, or a Guide
+// was offered at the Summit. Both survive a retreat, a reload and room sync.
+function thresholdReached(x) {
+  return (x < 0 ? !!s.known[x] : slot(x)) || s.p.some(p => p.x === x);
+}
+// Story beats use only public, committed events. Keep these counters on the
+// board so a room, an undo and a restored journey all remember the same visits.
+function excursionAt(x, state) {
+  return x * 2 >= lightLimit(state) ? 1 : -x * 2 >= darkLimit(state) ? -1 : 0;
+}
+function rememberJourney(state) {
+  // For a save from before visit tracking, only infer current positions.
+  const edge = -darkLimit(state);
+  const count = (n, fallback = 0) => Number.isSafeInteger(n) && n >= 0 ? n : fallback;
+  const story = state.story;
+  state.story = {
+    four: story?.four === true || (state.p.length === 4 && state.p.every(p => p.x === edge)),
+    escapes: count(story?.escapes), lastEscape: count(story?.lastEscape, null),
+    architect: count(story?.architect), catches: count(story?.catches),
+  };
+  for (const p of state.p) {
+    const m = p.memory;
+    p.memory = {
+      summit: count(m?.summit, Number(p.x === lightLimit(state))),
+      precipice: count(m?.precipice, Number(p.x === edge)),
+      excursion: [-1, 0, 1].includes(m?.excursion) ? m.excursion : excursionAt(p.x, state),
+      stargaze: Math.min(3, count(m?.stargaze)), beacon: count(m?.beacon),
+    };
+  }
+}
+function resetWatch(player) {
+  player.memory.stargaze = player.memory.beacon = 0;
+}
 // A jump or fall reveals only the space where the traveler actually lands.
 function arrive(player, x) {
+  const from = player.x;
   player.x = x;
+  if (x !== from) {
+    const { memory } = player;
+    resetWatch(player);
+    if (x === lightLimit()) memory.summit++;
+    if (x === -darkLimit()) {
+      memory.precipice++;
+      if (s.p.length === 4 && s.p.every(p => p.x === x)) s.story.four = true;
+    }
+    if (from === -darkLimit()) {
+      s.story.escapes = s.story.lastEscape === s.turn - 1 ? s.story.escapes + 1 : 1;
+      s.story.lastEscape = s.turn;
+    }
+    // Read the previous board for a return to Origin. A new excursion starts
+    // only on landing there, not on a jump over it.
+    memory.excursion = x === 0 ? 0 : excursionAt(x, s) || memory.excursion;
+  }
   s.seen[x] = true;
   if (x < 0 && slot(x)) s.known[x] = true;
 }
@@ -78,6 +129,7 @@ function fresh(names, journey = journeys[0]) {
     revealed: [],
     stats: { draws: 0, falls: 0, tests: 0 },
   };
+  rememberJourney(s);
   s.seen[-darkLimit()] = s.seen[lightLimit()] = true;
   for (let i = 1; i <= darkLimit(); i++) s.slot[-i] = bag.pop();
   for (const d of [-1, 1])
@@ -91,20 +143,34 @@ function fresh(names, journey = journeys[0]) {
 // Server checkpoints and local saves can contain a provisional move from
 // an older rule set. Preserve the dice and any still-valid choice.
 function upgradeWatchRules(state) {
+  rememberJourney(state);
   delete state.beaconUsed;
-  const oldChain = state.phase === 'catch' && state.to < state.catchAt - 1;
-  let changedWinner = false;
-  if ((state.phase === 'catch' || state.phase === 'offer') && state.map[state.origin] === Path.WeepingWillow) {
-    // Evaluate the incoming roll without replacing an open journey during save validation.
+  state.caughtBy ??= null;
+  let expired = false;
+  const catching = state.phase === 'catch';
+  const willow = state.map[state.origin] === Path.WeepingWillow;
+  if (catching || state.phase === 'offer') {
+    // Use the incoming board so an open journey (or a room being validated)
+    // cannot influence Sparrow's Rest, the Fool, Eclipse or a changed Willow roll.
     const current = s;
     try {
       s = state;
-      changedWinner = result() !== (state.phase === 'catch' ? 'Dark' : 'Light');
+      if (catching) {
+        expired = guardianOwner() < 0 || state.to < state.catchAt - 1 || !needsCatch(state.catchAt) ||
+          state.p.some((p, i) => i !== state.a && p.x === state.catchAt);
+      } else expired = !offers().length;
+      if (!catching && result() === 'Harmony') {
+        // A saved Light bonus may have extended a Harmony move before the rule changed.
+        // Keep an offer only if the same destination and Wanderer cost still apply.
+        s = { ...state, phase: 'after' };
+        expired = !routes().some(r => !r.block && r.x === state.to &&
+          r.steps === state.pending?.steps && r.w === state.pending?.w);
+      } else if (willow && result() !== (catching ? 'Dark' : 'Light')) expired = true;
     } finally {
       s = current;
     }
   }
-  if (oldChain || changedWinner) {
+  if (expired) {
     state.phase = 'after';
     state.to = state.catchAt = state.pending = null;
   }
@@ -116,6 +182,7 @@ function begin(test = isThreshold(here())) {
     dice: null,
     preview: [],
     landingFall: null,
+    caughtBy: null,
     shieldedLegacy: false,
     used: null,
     usedGuides: [],
@@ -135,8 +202,19 @@ function begin(test = isThreshold(here())) {
     log(who() + ' faces the ' + testName() + '.');
   }
 }
+// Only remember faces the group has seen, never positions in the spread.
+// A single Stargazer pick stays hidden until the second card is selected.
+function collectedSkies() {
+  const known = new Set([...(s.pastSkies ?? []), ...s.revealed]);
+  if (s.preview?.length === 2) for (const i of s.preview) known.add(s.spread[i]);
+  return known;
+}
+function rememberSkies() {
+  s.pastSkies = [...collectedSkies()].sort((a, b) => a - b);
+}
 function resetSpread(k = -1) {
   // Only fresh() deals the sky. A traveler can remember a card's position.
+  if (s.revealed.length) rememberSkies();
   s.preview = [];
   s.revealed = k < 0 ? [] : [k];
   s.sky = k;
@@ -153,23 +231,30 @@ function observing() {
   return s.rolled && s.spread.length - s.revealed.length >= 2 && !protectedByFool() &&
     s.p.some((p, i) => at(p.x) === Path.Observatory && canWatch(i));
 }
+function skyAnnouncement(k) {
+  return skyname(k) + ' · ' + skies[k][1];
+}
 function reveal(index) {
   const k = s.spread[index];
   if (s.phase !== 'spread' || k == null || s.revealed.includes(k)) return;
   if (observing()) {
     s.preview ??= [];
     if (s.preview.length < 2) {
-      if (!s.preview.includes(index)) s.preview.push(index);
+      // The first star is still face down. Only a second, distinct pick
+      // exposes information and locks the pair.
+      if (s.preview[0] === index) s.preview.pop();
+      else s.preview.push(index);
       return;
     }
     if (!s.preview.includes(index)) return;
+    rememberSkies();
     s.preview = [];
     log('Stargazer’s Point · ' + who() + ' chooses ' + skyname(k) + '.');
   }
   s.revealed.push(k);
   s.sky = k;
   s.stats.draws++;
-  const t = skyname(k) + ' · ' + skies[k][1];
+  const t = skyAnnouncement(k);
   if (s.rolled) done(t);
   else {
     s.phase = 'before';
@@ -197,8 +282,8 @@ function benevolenceCovers(k, i = s.a) {
   return k >= 8 && k !== Path.Observatory && k !== Path.TempleOfReturn &&
     skyReaches(Sky.Benevolence, i);
 }
-function pathFor(i, x) {
-  if (protectedByFool(i, true)) return -1;
+function pathFor(i, x, includeWatcher = true) {
+  if (protectedByFool(i, includeWatcher)) return -1;
   const k = at(x) ?? -1;
   if (benevolenceCovers(k, i)) return -1;
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
@@ -222,8 +307,9 @@ function canGiveNow() {
 }
 // Abandoned Monastery and Veiled Valley only restrict travelers standing there.
 function locationBlocks(k, i = s.a) {
-  const x = s.p[i].x;
-  return at(x) === k && !protectedByFool(i) && !benevolenceCovers(k, i);
+  // A watching Fool protects everyone here under Transcendence, including
+  // an off-turn recipient or someone intervening from the Monastery.
+  return pathFor(i, s.p[i].x) === k;
 }
 function permit(k) {
   if (isPendingFall() && ![Guide.Seer, Guide.Alchemist, Guide.Weaver].includes(k)) return false;
@@ -358,8 +444,13 @@ function change(source, index) {
   else s.rerolled.push(rerollId(source));
   s.dice = applyDiceAction(action, s.dice);
 }
+// Intervening invokes a carried Guide at the helper's own location.
+function interventionOwner(k) {
+  return s.p.findIndex((p, i) =>
+    i !== s.a && p.h.includes(k) && !locationBlocks(Path.TempleOfSilence, i));
+}
 function guardianOwner() {
-  return s.p.findIndex((p, i) => i !== s.a && p.h.includes(Guide.Guardian));
+  return interventionOwner(Guide.Guardian);
 }
 function catchFall() {
   const i = guardianOwner();
@@ -405,11 +496,15 @@ function rollDecision() {
   const tile = path();
   if (tile === Path.FaultLine) return { outcome: 'Dark', rule: pathName(tile) };
   if (tile === Path.MercysWell) return { outcome: 'Light', rule: pathName(tile) };
-  if (active(Sky.Harmony)) return { outcome: 'Light', rule: skyname(Sky.Harmony) };
+  if (active(Sky.Harmony)) return { outcome: 'Harmony', rule: skyname(Sky.Harmony) };
   return { outcome: 'Balance' };
 }
 function result() {
   return rollDecision().outcome;
+}
+// Harmony permits a voluntary step without triggering either side's win effects.
+function canChooseDirection(outcome) {
+  return outcome === 'Light' || outcome === 'Harmony';
 }
 // A reroll or parting with a Guide can immediately change the outcome.
 // Threshold tests are never Falls, and landing restores ordinary actions.
@@ -457,6 +552,7 @@ function settleTie() {
 function quiet(index) {
   const k = s.spread[index];
   if (s.phase !== 'spread' || !canQuiet() || !s.revealed.includes(k)) return;
+  rememberSkies();
   s.revealed.splice(s.revealed.indexOf(k), 1);
   s.sky = s.revealed.at(-1) ?? -1;
   done('Communion · ' + who() + ' quiets ' + skyname(k) + '.');
@@ -464,9 +560,10 @@ function quiet(index) {
 function resolveTest() {
   if (!s.test || s.phase !== 'after' || !isThreshold(here())) return;
   const r = result();
-  if (r !== 'Light' && r !== 'Dark') return;
+  const towardLight = canChooseDirection(r);
+  if (!towardLight && r !== 'Dark') return;
 
-  if (here() > 0 === (r === 'Light')) {
+  if ((here() > 0) === towardLight) {
     s.end = here() > 0 ? 'Enlightenment' : 'the Abyss';
     s.phase = 'end';
     log(who() + ' brought everyone to ' + s.end + '.');
@@ -480,7 +577,7 @@ function resolveTest() {
 function eligibleMartyr() {
   return active(Sky.Isolation) || s.martyrDeclined
     ? -1
-    : s.p.findIndex((p, i) => i !== s.a && p.h.includes(Guide.Martyr));
+    : interventionOwner(Guide.Martyr);
 }
 function offers() {
   let list = hand().map((g) => [s.a, g]),
@@ -488,12 +585,33 @@ function offers() {
   if (a >= 0) list.push([a, Guide.Martyr]);
   return list;
 }
-function target(d, n, soft = false) {
+// Sparrow's Rest catches the required landing like a Guide, but doesn't
+// occupy the slot. Unrevealed cards must yield the same routes in a room.
+function restCatches(x) {
+  // A borrowed Fool stays behind. Only a carried Fool reaches this empty landing.
+  return x < 0 && isPath(x) && s.seen[x] && !slot(x) && pathFor(s.a, x, false) === Path.Ledge;
+}
+function needsCatch(x) {
+  return x < 0 && isPath(x) && !slot(x) && !restCatches(x);
+}
+function travelerCatcher(x) {
+  return needsCatch(x) ? companionAtLanding(x) : null;
+}
+function companionAtLanding(x) {
+  // Anyone present can catch, even when Lost or isolated. Pick one nearby
+  // helper for the animation and message only, in the board's seat order.
+  const party = s.p.flatMap((p, i) => p.x === x || i === s.a ? [i] : []);
+  if (party.length < 2) return null;
+  const seat = party.indexOf(s.a);
+  if (party.length === 3) return party[seat === 1 ? 2 : 1];
+  return party[seat ^ 1]; // Two rows of pairs: 0 with 1, 2 with 3.
+}
+function target(d, n) {
   let x = Math.max(-darkLimit(), Math.min(lightLimit(), here() + d * n));
   if (d < 0 && result() === 'Dark') {
     while (x > 0 && !slot(x)) x--;
     // Check only the required Dark landing, never the extra step itself.
-    if (!soft && x < 0 && x > -darkLimit() && !slot(x)) x--;
+    if (needsCatch(x) && !s.p.some(p => p.x === x)) x--;
   }
   return x;
 }
@@ -542,8 +660,12 @@ function land() {
   if (s.to > 0 && !slot(s.to)) return;
   // An offering can change hand bonuses after a voluntary move was chosen.
   // Only a forced descent counts as a Fall, even when moving toward Dark.
-  if (s.phase !== 'offer' && result() === 'Dark')
+  if (s.phase !== 'offer' && result() === 'Dark') {
     s.landingFall = hardFall() ? 'Hard Fall' : 'Fall';
+    // Meeting a traveler on the extra step is not a rescue.
+    if (here() - s.to === s.pending?.steps) s.caughtBy = travelerCatcher(s.to);
+    if (s.caughtBy != null) s.story.catches++;
+  }
   if (s.pending?.w) spend(Guide.Wanderer);
   if (s.pending?.fall && here() - s.to > s.pending.steps) s.stats.falls++;
   const beacon = s.pending?.travel === pathName(Path.BeaconHill);
@@ -553,15 +675,13 @@ function land() {
     old = here();
   arrive(me(), x);
   const prefix = s.landingFall ? s.landingFall + ' · ' : '';
-  log(prefix + who() + (beacon ? ' follows the Watchfire from ' : ' moves from ') + loc(old) + ' to ' + loc(x) + '.');
+  log(prefix + who() + (beacon ? ' follows the Beacon from ' : ' moves from ') + loc(old) + ' to ' + loc(x) + '.');
   if (x < 0 && slot(x)) s.phase = 'discover';
+  else if (s.caughtBy != null) finishLanding(who(s.caughtBy) + ' catches ' + who() + ' at ' + loc(x) + '.');
   else finishLanding();
 }
 function finishLanding(msg) {
-  done(
-    (msg || who() + ' reached ' + loc(here()) + '.') +
-      (isThreshold(here()) ? ' ' + testName() + ' on your next turn.' : ''),
-  );
+  done(msg || who() + ' reached ' + loc(here()) + '.');
 }
 function canPickUp() {
   return canManageGuides() && !isPendingFall() && here() < 0 && slot(here()) && recipient(s.a);
@@ -628,6 +748,9 @@ function swaps() {
 function swap(x, y) {
   if (!canUse(Guide.Architect) || !swaps().some(([a, b]) => a === x && b === y)) return;
   spend(Guide.Architect);
+  s.story.architect++;
+  // Swapping a watch station away also ends a stay, even on another turn.
+  for (const p of s.p) if (p.x === x || p.x === y) resetWatch(p);
   [s.map[x], s.map[y]] = [s.map[y], s.map[x]];
   const message = 'The Architect exchanged ' + loc(x) + ' and ' + loc(y) + '.';
   log(message);
@@ -669,7 +792,7 @@ function passGuide(from, to, g) {
   log(message);
   if (s.phase === 'done') s.done = message;
 }
-// A traveler must be present to light the Watchfire. As at Stargazer’s Point,
+// A traveler must be present to light the Beacon. As at Stargazer’s Point,
 // the traveler receiving its benefit must be able to use Path effects.
 function beaconDestination() {
   if (here() >= 0 || protectedByFool() || active(Sky.Eclipse)) return null;
@@ -679,7 +802,7 @@ function beaconDestination() {
   return keeper?.x ?? null;
 }
 function canKeepWatch() {
-  if (s.test || s.phase !== 'after' || result() !== 'Light') return false;
+  if (s.test || s.phase !== 'after' || !canChooseDirection(result())) return false;
   return at(here()) === Path.BeaconHill && path() === Path.BeaconHill;
 }
 function bonuses(d, outcome) {
@@ -689,39 +812,36 @@ function bonuses(d, outcome) {
     if (hardFall()) forced.push('Hard Fall');
     if (path() === Path.GlassRidge) forced.push(pathName(Path.GlassRidge));
     if (active(Sky.Undertow)) forced.push(skyname(Sky.Undertow));
-  } else if (d === 1) {
-    if (path() === Path.SunrisePass) optional.push(pathName(Path.SunrisePass));
-    if (active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
-  }
-  if (outcome === 'Light') {
+  } else if (outcome === 'Light') {
+    if (d === 1 && path() === Path.SunrisePass) optional.push(pathName(Path.SunrisePass));
+    if (d === 1 && active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
     if (s.dice[0] === 6) optional.push('Light 6');
-    if (permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
   }
+  if (canChooseDirection(outcome) && permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
   return { forced, optional };
 }
 function routes() {
   if (s.phase !== 'after' || !s.dice) return [];
   const r = result(),
     a = [];
-  if (!['Light', 'Dark'].includes(r)) return a;
+  if (!canChooseDirection(r) && r !== 'Dark') return a;
   if (s.test) {
     if (here() === -darkLimit() && r === 'Light') addTravel(a);
     return a;
   }
-  for (let d of r === 'Light' ? [1, -1] : [-1]) {
+  for (const d of canChooseDirection(r) ? [1, -1] : [-1]) {
     const { forced, optional } = bonuses(d, r);
-    function add(effects, soft = false) {
+    function add(effects) {
       const n = 1 + effects.length,
-        x = target(d, n, soft),
+        x = target(d, n),
         w = effects.includes(gname(Guide.Wanderer));
       const fall = r === 'Dark' && here() - x > n;
       const first = here() - n;
       const catchAt = fall && first < 0 && guardianOwner() >= 0 ? first : null;
       if (a.some((v) => v.x === x)) return;
-      a.push({ x, d, steps: n, effects, w, fall, catchAt, soft, block: barred(x) });
+      a.push({ x, d, steps: n, effects, w, fall, catchAt, block: barred(x) });
     }
     for (let n = 0; n <= optional.length; n++) add(forced.concat(optional.slice(0, n)));
-    if (r === 'Dark' && path() === Path.Ledge) add(forced, true);
   }
   if (r === 'Light') addTravel(a);
   return a;
@@ -735,7 +855,7 @@ function addTravel(options) {
     if (index >= 0 && !options[index].w) return;
     const route = {
       x, d: Math.sign(x - here()), steps: Math.abs(x - here()), effects: [],
-      w: false, fall: false, catchAt: null, soft: false, block: barred(x), travel,
+      w: false, fall: false, catchAt: null, block: barred(x), travel,
     };
     if (index < 0) options.push(route);
     else options[index] = route;
@@ -768,6 +888,9 @@ function addTravel(options) {
 
 function stayReason(options = routes()) {
   if (canKeepWatch()) return 'Keep watch';
+  if (!s.test && s.phase === 'after' && canChooseDirection(result()) && path() === Path.Observatory)
+    return 'Stargaze';
+  if (!s.test && s.phase === 'after' && result() === 'Harmony') return 'Harmony';
   if (canStayAtRampart()) return pathName(Path.Rampart);
   if (!options.length) return '';
   const open = options.filter((r) => !r.block);
@@ -783,9 +906,14 @@ function stay() {
   }
   const reason = stayReason();
   if (!reason) return;
+  if (reason === 'Stargaze') {
+    const memory = me().memory;
+    memory.stargaze = Math.min(3, memory.stargaze + 1);
+  }
   if (reason === 'Keep watch') {
+    me().memory.beacon++;
     s.keptWatch = true;
-    done(who() + ' keeps the Watchfire lit.');
+    done(who() + ' keeps the Beacon lit.');
     return;
   }
   done(who() + ' stays at ' + loc(here()) + '.');
@@ -809,9 +937,13 @@ function replaceWatcher(g) {
 
 // The server protects the same shot the client plays. Leave the closing
 // line on screen long enough to read after the traveler reaches Origin.
+const sunlightMs = 3600;
+const returnTiming = { sun: 1800, ascent: 4000, pause: 1000, stride: 1550, landing: 2050 };
+// The silhouette has completely dissolved into the traveling light at 79%.
+const lightDepartureMs = returnTiming.sun + returnTiming.ascent * .79 + returnTiming.pause;
 function endingDuration(journey, outcome) {
   if (outcome === 'the Abyss') return 2500;
-  return journey === '9/9' ? 2975 + 9 * 1550 + 2050 : journey === '5/9' ? 3000 : 3600;
+  return journey === '9/9' ? lightDepartureMs + 9 * returnTiming.stride + returnTiming.landing : sunlightMs;
 }
 const endingReadMs = 2500;
 if (typeof module !== 'undefined') module.exports = { journeys, endingDuration, endingReadMs };

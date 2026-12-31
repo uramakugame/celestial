@@ -175,3 +175,11 @@
 .learning button.lessonTarget:hover {
   transform: none;
 }
+/* The lesson strip already explains the highlighted star. Keep the
+   instruction readable when the pointer rests on it or Tab focuses it. */
+.is-world #table.learning .skyRow .spread .starHint {
+  display: none;
+}
+.is-world #table.learning .skyRow .spread button:enabled:not(.justAwakened):is(:hover,:focus-visible) .starName {
+  visibility: visible;
+}

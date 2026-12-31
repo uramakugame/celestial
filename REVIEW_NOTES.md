@@ -2,20 +2,20 @@
 
 ## Paths and landmarks
 
-Select a revealed name on the board to see its flavor line above the effect. The card collection lists all sixteen Paths. The atlas keeps undiscovered locations hidden. Check Origin, the Summit and the Precipice as well. Existing card numbers and saved reroll limits carry over.
+Select a revealed name on the board to see its flavor line above the effect. The shared collection lists only discoveries. Open the atlas and collection during a hop and check that the Path and waiting Guide appear only at landing. The tutorial tracks its own discoveries and stops before the Summit. Check Origin, the Summit and the Precipice as well. Existing card numbers and saved reroll limits carry over.
 
 | Previous name | Current name | What to check |
 | --- | --- | --- |
-| Beacon Hill | The Watchfire | A traveler keeps the fire lit. A traveler deeper in Darkness can follow it on their own Light win. |
+| Beacon Hill | The Beacon | A traveler keeps the fire lit. A traveler deeper in Darkness can follow it on their own Light win. |
 | Echo Cave | Echoing Depths | Reroll Dark once, even across a reload. |
 | Sunrise Pass | Dawn’s Passage | On a Light win, take an optional step toward Light. |
 | Mercy’s Well | Mercy’s Well | Balance favors Light. The water rises to meet you. |
 | Hallowed Grove | Hallowed Grove | Dark Celestials have no effect here. |
 | The Rampart | The Old Fortress | A Dark win with either die showing 6 lets you stay. |
-| The Ledge | Sparrow’s Rest | Stop on an empty Dark landing after the required steps. |
+| The Ledge | Sparrow’s Rest | Catches you if your last required step lands here, even without a Guide. |
 | The Weeping Willow | The Weeping Willow | Lost ignores +1 Dark. Guided gets +1 Light. Attuned keeps its usual +1 Light. |
 | Temple of Return | The Waystone | A Guide watching the revealed Path enables travel on a Light win from Origin or Light. |
-| The Observatory | Stargazer’s Point | While an eligible traveler is here, look at two and awaken one if at least two remain. A Light win still requires normal movement. |
+| The Observatory | Stargazer’s Point | While an eligible traveler is here, look at two and awaken one if at least two remain. On a Light win, choose Stargaze to stay or choose a destination. |
 | Glass Ridge | Cloud’s Edge | Add one required step to a Fall or Hard Fall. |
 | The Fault Line | Narrow Crossing | Balance favors Dark. |
 | The Hidden Valley | Veiled Valley | Swapping with the watcher works even though you cannot receive a Guide. |
@@ -25,9 +25,9 @@ Select a revealed name on the board to see its flavor line above the effect. The
 
 ## Rules to play through
 
-- **Hard Fall + Undertow** crosses a guided Dark I and an empty Dark II to land on guided Dark III. Check only the required landing. An empty Dark landing adds a single step, even if the next space is empty. Check the Guardian at the required landing. The Precipice remains the limit.
+- **Hard Fall + Undertow** crosses a guided Dark I and an empty Dark II to land on guided Dark III. Check only the required landing. A traveler or Guide there catches you. An empty Dark landing normally adds a single step, even if the next space is empty. Check the Guardian at the required landing. The Precipice remains the limit.
 - **The Old Fortress · Shepherd** offers the choice to stay. Resolve the Fall before asking for a Guide. Before a Fall, available dice actions, leaving a Guide and giving one to someone here still work. After resolving it, normal actions return.
-- **The Watchfire · Shepherd rescue** lets the keeper share a Guide remotely and spend a Light win staying put. In **Follow the Watchfire · Abyss Roll**, the traveler at the Precipice has already won Light and chooses between a single step and the shortcut.
+- **The Beacon · Shepherd rescue** lets the keeper share a Guide remotely and spend a Light win staying put. In **Follow the Beacon · Abyss Roll**, the traveler at the Precipice has already won Light and chooses between a single step and the shortcut.
 - **Fool + Reversal** starts with the Fool in hand. Leave the Fool, check the changed roll and choose Keep watch. In **Stargazer’s Point · the Fool**, Transcendence lets the watching Fool affect both occupants. Swap for the Fool. Your companion now enables the sky bonus while you cannot. A Guide alone cannot activate either Path.
 - **Willow + Reversal** gives Attuned Light 5 and Dark 6. The totals are 6–6 and resolve as Balance. Matching faces bypass bonuses. Test the Willow when Lost and Guided, and with Eclipse active.
 
@@ -39,7 +39,12 @@ Select a revealed name on the board to see its flavor line above the effect. The
 - In Skyward, check the first Tab on a fresh decision, one-tap travel on touchscreens, two-finger panning while zooming and the travelers standing on Origin at the title. Check the tutorial controls and all three journey descriptions.
 - Follow the [Railway checklist](README.md#persistent-rooms) before relying on recovery across deployments. With a writable volume, verify the private room checkpoint and anonymous totals per difficulty. Without a volume, restarts clear rooms.
 
+- Each traveler follows the restrictions of the Path they occupy, even during someone else’s turn. A traveler at Abandoned Monastery cannot invoke the Guardian or Martyr to intervene elsewhere. A traveler in Veiled Valley cannot receive a Guide through the Shepherd. Carrying the Fool or standing with a watching Fool under Transcendence bypasses these restrictions. Ordinary hand limits and consent still apply.
+- Verify that the Beacon sounds on ignition and extinction, and stays quiet when one eligible keeper replaces another.
+
 ## Historical playtest notes
+
+These earlier notes describe previous versions. The current checks above supersede old names, direct Beacon calls and earlier fall distances.
 
 The sections below document earlier builds. The review above and the current [rules](README.md) supersede their older Path names and mechanics.
 
@@ -48,7 +53,7 @@ The sections below document earlier builds. The review above and the current [ru
 - Start a journey and check that the opening prompt asks you to choose a Celestial.
 - Try sending and requesting a Guide through the Shepherd. The other traveler can decline without spending the ability.
 - At Beacon Hill, check that you can only call travelers deeper in Darkness, including the Precipice. The Temple of Return remains a destination on your own Light win.
-- In **Harmony + Communion · Balance**, Light 4 and Dark 5 while Attuned give a Light win through Harmony. Check that the sky stays unchanged. Set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
+- In **Harmony + Communion · Balance**, Light 4 and Dark 5 while Attuned let you stay or move either way under Harmony. Check that the sky stays unchanged. Set 3 / 3 and quiet Isolation. Try 1 / 1 to clear the whole sky.
 - In **The Fault Line + Harmony**, the same totals give a Dark win. Check that matching 5s still change the sky without a move.
 - Leave a traveler at **the Observatory**. On another traveler’s pair, choose two face-down cards and awaken one. The other goes back face down. If Communion is active, try quieting a revealed card before looking instead.
 - In **Duality · double sixes**, remember Duality’s position and flip both sixes with the Alchemist for Quiet Skies. On the next pair of 2–6, pick that spot to awaken Duality again. In **Duality · optional rerolls**, each reroll affects both dice.
@@ -108,7 +113,7 @@ Open **Playtest**, choose **Stack up to four steps** and select a glowing Path. 
 - Give before rolling, during an open roll or after landing. Try **Shepherd · send once** mid-roll and check that losing Attuned updates the totals. You may still give Guides after a fall, rescue or return from a threshold.
 - In **Architect · swap**, select a highlighted Path. Only other revealed Paths on its side should remain available for exchange. Try Escape, then swap in either order. Check that the Guides stay in place.
 - **Fall** starts at one step. **Hard Fall** starts at two when Dark wins outright with a final 6 on the Dark die. Compare **Guardian · rescue** and **Guardian · Hard Fall**. Both allow an immediate pickup. Double sixes and threshold tests are exempt.
-- Use eligible abilities and manage local Guides before selecting the highlighted destination on either win. A Dark win still forces the distance. The Rampart, the Ledge and the Guardian retain their usual effects.
+- On a Dark win, check the required distance first. Landing on empty Sparrow’s Rest should stop the fall without a Guardian prompt. Falling from it or passing through it has no effect.
 - The Fool replaces the Hermit. The effect is passive and includes beneficial effects, the Temple of Silence and the Hidden Valley on arrival. With Transcendence, a Fool watching your space can protect you without changing Lost status. Protection follows the Guide.
 - The Alchemist normally flips only the higher visible face. With Duality, flip both dice together, even on doubles. At a threshold, a pair can change the sky even while Lost.
 

@@ -48,13 +48,16 @@ function createMatch(names, saved = null, journey = '5/5', pending = null) {
   const engine = rules.runInNewContext();
   if (saved) engine.restore(structuredClone(saved));
   else engine.start(names, journey);
-  // Before Keep watch, The Watchfire could invite someone off the Precipice.
+  // Before Keep watch, the Beacon could invite someone off the Precipice.
   // Restore the caller's decision without moving the invited traveler.
   let prompt = pending?.prompt && pending.prompt.kind !== 'beacon' ? { ...pending.prompt } : null;
   // Old rooms could pause mid-Fall for a Shepherd reply. Return the roll to
   // the active traveler without spending the Guide. Ordinary gifts still stand.
   if ((prompt?.kind === 'request' || prompt?.shepherd) && engine.isPendingFall()) prompt = null;
-  if (prompt?.kind === 'martyr' && engine.state.phase !== 'offer') prompt = null;
+  // A restored Monastery may now silence the volunteer. Keep the traveler's
+  // own offers available, or return to the roll if no offer is possible.
+  if (prompt?.kind === 'martyr' && (engine.state.phase !== 'offer' ||
+      !engine.offers().some(([i, g]) => i === prompt.to && g === prompt.guide))) prompt = null;
   let castIndex = pending?.castIndex ?? null;
   function decision() {
     if (prompt) return prompt.to;

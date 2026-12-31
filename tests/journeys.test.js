@@ -57,7 +57,7 @@ test('Default old saves to the short board and validate the full extent of long 
   const engine = game.runInNewContext();
   const legacy = JSON.parse(engine.deal());
   delete legacy.journey;
-  legacy.beaconUsed = true; // A former The Watchfire invitation did not alter the dice.
+  legacy.beaconUsed = true; // A legacy invitation to the Beacon did not alter the dice.
   legacy.templeUsed = true;
   legacy.declared = -1;
   const migrated = JSON.parse(engine.decode(JSON.stringify(legacy)));

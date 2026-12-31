@@ -168,16 +168,40 @@ function suite() {
       });
     }
   }
-  // Use the tutorial’s real dice, page transitions, backtracking, and retry
-  // check. Only paint and focus are stubbed since this suite has no DOM.
+  // Run the real tutorial, including its branching dice and undo history.
+  // Only painting and focus are stubbed since this suite has no DOM.
   globalThis.render = function() {
     const page=lessonPlan[lesson.steps.length-1].page;
     lesson.current=typeof page==='function'?page():page;
   };
   tutorialFocus=()=>{};
-  for (const opening of [-1,1]) test('Tutorial, first step '+opening+' through final page',()=>{
-    lesson={};
-    restartTutorial();
+  for (const first of [-2,1]) test('Tutorial, starting toward '+(first<0?'Dark II':'Light I')+' through the final page',()=>{
+    const names=first<0?['Jade','Pearl','Iris','Ember']:['Rain','Blossom','Ash','Rain'];
+    const initial=[Guide.Seer,Guide.Architect,Guide.Shepherd,Guide.Fool];
+    const sky=[Sky.Communion,Sky.Radiance];
+    const lost=first===1?0:1, attuned=1-lost;
+    lesson={names};
+    function discoveries(visited, stars=sky) {
+      same(boardNums().filter(x=>isPath(x) && s.seen[x]),visited);
+      const expected=initial.slice();
+      if (visited.includes(-2)) expected.push(Guide.Weaver);
+      if (visited.includes(-1)) expected.push(Guide.Wanderer);
+      if (visited.includes(-3)) expected.push(Guide.Alchemist);
+      const watchers=boardNums().filter(x=>slot(x) && (x>0 || s.known[x]));
+      same(s.p.flatMap(p=>p.h).concat(watchers.map(x=>s.slot[x])).sort(),expected.sort());
+      same([...collectedSkies()],stars);
+    }
+    function openingDeal() {
+      check();
+      eq(s.journey,'5/5');
+      same(s.p.map(p=>p.name),names);
+      same(s.p.map(p=>p.h),initial.map(g=>[g]));
+      assert(s.p.every(p=>p.x===0));
+      same([1,2,3,4,5].map(n=>s.slot[-n]),[Guide.Wanderer,Guide.Weaver,Guide.Alchemist,Guide.Martyr,Guide.Guardian]);
+      same([-1,-2,-3,-4].map(x=>at(x)),[Path.HallowedGrove,Path.SunrisePass,Path.EchoCave,Path.BeaconHill]);
+      same([1,2,3,4].map(x=>at(x)),[Path.ShrineOfVows,Path.Observatory,Path.TempleOfReturn,Path.GlassRidge]);
+      discoveries([],[]);
+    }
     function step(action,...args) {
       const count=lesson.steps.length, from=lesson.current.title;
       commands[action](...args);
@@ -186,63 +210,180 @@ function suite() {
       eq(lesson.steps.length,count+1,from);
       check();
     }
+    function openingMove(x) {
+      const seat=s.a;
+      eq(routes().find(r=>r.x===x).steps,Math.abs(x));
+      step('move',x);
+      if (x===-2) {
+        phase('discover');
+        // Passing over Dark I doesn't reveal it or the Wanderer.
+        assert(!s.known[-1]);
+        discoveries(seat===0?[-2]:[-2,1],[Sky.Communion]);
+        step('discover',seat);
+        same(hand(),[initial[seat],Guide.Weaver]);
+        assert(!slot(-2));
+      } else {
+        phase('offer');
+        discoveries(seat===0?[]:[-2],[Sky.Communion]);
+        step('offer',seat,initial[seat]);
+        eq(s.slot[1],initial[seat]);
+        same(hand(),[]);
+      }
+      phase('done');
+      eq(here(),x);
+      discoveries(seat===0?[x]:[-2,1],[Sky.Communion]);
+      step('nextTurn');
+    }
+    restartTutorial();
+    openingDeal();
     lessonNext();
     step('reveal',5);
+    discoveries([],[Sky.Communion]);
+    eq(s.a,0);
     step('roll');
     same(s.dice,[2,5]);
     previousLessonStep();
     phase('before');
     step('roll');
     step('change',Guide.Seer,BOTH_DICE);
-    same(s.dice,[5,2]);
-    for(const x of [opening,-opening]) {
-      if (s.a===1) step('roll');
-      step('move',x);
-      if(x>0) step('offer',s.a,hand()[0]);
-      else step('discover',s.a);
-      phase('done');
-      eq(here(),x);
-      step('nextTurn');
-    }
-    step('give',3,Guide.Wanderer);
+    same(s.dice,[6,2]);
+
+    // Change the first choice after seeing the second traveler's roll.
+    // Both that roll and the next destination must follow the new branch.
+    const fork=structuredClone(s);
+    const second=first===1?-2:1;
+    openingMove(second);
     step('roll');
-    step('move',-2);
-    phase('catch');
-    eq(here(),0);
-    eq(s.to,-2);
-    step('catchFall');
-    eq(here(),-1);
-    eq(s.seen[-2],undefined);
-    step('discover',-1);
+    same(s.dice,first===1?[4,2]:[6,2]);
+    for (let i=0;i<4;i++) previousLessonStep();
+    same(s,fork);
+    discoveries([],[Sky.Communion]);
+    openingMove(first);
+    eq(s.a,1);
+    step('roll');
+    same(s.dice,second===1?[4,2]:[6,2]);
+    openingMove(second);
+
+    eq(s.a,2);
+    step('roll');
+    same(s.dice,[4,2]);
+    step('move',-1);
+    phase('discover');
+    discoveries([-2,-1,1],[Sky.Communion]);
+    step('discover',2);
+    same(hand(),[Guide.Shepherd,Guide.Wanderer]);
+    assert(!slot(-1));
     step('nextTurn');
+
+    eq(s.a,3);
+    same(hand(),[Guide.Fool]);
     step('roll');
-    eq(result(),'Balance');
-    step('settleTie');
-    const before=structuredClone(s);
-    commands.give(2,Guide.Wanderer,true);
-    tutorialChanged();
-    eq(lesson.retry,true);
-    same(s,before);
-    render();
-    step('give',s.p.findIndex(p=>p.x===1),Guide.Wanderer,true);
-    step('nextTurn');
-    step('roll');
+    same(s.dice,[3,3]);
     eq(result(),'Celestial');
     step('reveal',6);
-    same(s.revealed,[Sky.Communion,Sky.Radiance]);
-    lessonNext();
-    eq(here(),3);
-    step('roll');
-    step('move',5);
-    step('offer',0,Guide.Shepherd);
+    discoveries([-2,-1,1]);
+    previousLessonStep();
+    eq(result(),'Celestial');
+    discoveries([-2,-1,1],[Sky.Communion]);
+    step('reveal',6);
     step('nextTurn');
-    eq(s.test,true);
+
+    for (let seat=0;seat<2;seat++) {
+      eq(s.a,seat);
+      assert(s.caughtBy == null);
+      step('roll');
+      const dest=seat===attuned?1:-1;
+      assert(lesson.current.text.includes('select '+lessonPlace(dest)) ||
+        lesson.current.text.includes('Select '+lessonPlace(dest)));
+      eq(lessonPlace(dest),pathName(at(dest))+' ('+loc(dest)+')');
+      if (seat===attuned) {
+        eq(here(),-2);
+        same(s.dice,[4,2]);
+        same(scores(),[5,2]);
+        const ascent=routes().find(r=>r.x===1);
+        eq(ascent.steps,3);
+        eq(ascent.w,false);
+        same(ascent.effects,[pathName(Path.SunrisePass),skyname(Sky.Radiance)]);
+        step('move',1);
+        eq(here(),1);
+        eq(s.slot[1],initial[lost]);
+        same(hand(),[initial[seat],Guide.Weaver]);
+      } else {
+        eq(here(),1);
+        same(s.dice,[2,6]);
+        same(scores(),[2,7]);
+        assert(hardFall());
+        const [fall]=routes();
+        eq(fall.steps,2);
+        eq(fall.x,-1);
+        eq(fall.catchAt,null);
+        const pending=structuredClone(s);
+        step('move',-1);
+        eq(s.caughtBy,2);
+        previousLessonStep();
+        same(s,pending);
+        step('move',-1);
+        eq(here(),-1);
+        eq(s.landingFall,'Hard Fall');
+        eq(s.caughtBy,2);
+        eq(slot(-1),false);
+        same(s.p[2].h,[Guide.Shepherd,Guide.Wanderer]);
+      }
+      phase('done');
+      eq(s.stats.falls,0);
+      discoveries([-2,-1,1]);
+      step('nextTurn');
+    }
+
+    eq(s.a,2);
     step('roll');
-    step('resolveTest');
-    phase('end');
-    eq(s.end,'Enlightenment');
-    eq(lesson.steps.length,lessonPlan.length);
-    eq(lessonPlan.length,31);
+    same(s.dice,[4,5]);
+    same(scores(),[5,5]);
+    eq(result(),'Balance');
+    assert(canUse(Guide.Shepherd));
+    const before=structuredClone(s);
+    // Both recipients are valid. Rewind the first ending to try the other.
+    for (const to of [3,lost]) {
+      step('give',to,Guide.Wanderer,true);
+      assert(!lesson.retry && usedGuide(Guide.Shepherd));
+      same(hand(),[Guide.Shepherd]);
+      same(s.p[to].h,[...before.p[to].h,Guide.Wanderer]);
+      same(scores(),[4,5]);
+      eq(result(),'Dark');
+      assert(!hardFall());
+      assert(!slot(-2) && !s.p.some(p=>p.x===-2));
+      const [fall]=routes();
+      eq(fall.steps,1);
+      eq(fall.x,-3);
+      eq(fall.catchAt,null);
+      const pending=structuredClone(s);
+      step('move',-3);
+      phase('discover');
+      eq(here(),-3);
+      eq(s.landingFall,'Fall');
+      eq(s.stats.falls,1);
+      assert(s.caughtBy == null && s.known[-3]);
+      eq(s.slot[-3],Guide.Alchemist);
+      discoveries([-3,-2,-1,1]);
+      eq(lesson.current.next,'Finish tutorial');
+      assert(lesson.current.text.includes('The rest of the climb is yours.'));
+      eq(lesson.steps.length,lessonPlan.length);
+      if (to===3) {
+        previousLessonStep();
+        same(s,pending);
+        discoveries([-2,-1,1]);
+        previousLessonStep();
+        same(s,before);
+        eq(result(),'Balance');
+        assert(canUse(Guide.Shepherd));
+      }
+    }
+    eq(lessonPlan.length,28);
+    eq(lessonChapters.length,4);
+    eq(lessonPlan.at(-1).chapter,lessonChapters.length-1);
+    assert(!thresholdReached(lightLimit()) && !thresholdReached(-darkLimit()));
+    restartTutorial();
+    openingDeal();
     lesson=null;
   });
   // Targeted edge cases below use explicit starting arrangements. All fixture
@@ -616,7 +757,7 @@ function suite() {
   test('Path rules take priority over Harmony and unequal faces never open the sky',()=>{
     fixture([[Alchemist,Weaver],[],[Seer],[Guardian]],[Sky.Harmony]);
     for (const [x,tile,outcome,rule] of [
-      [0,undefined,'Light',skyname(Sky.Harmony)],
+      [0,undefined,'Harmony',skyname(Sky.Harmony)],
       [-1,Path.MercysWell,'Light',pathName(Path.MercysWell)],
       [1,Path.FaultLine,'Dark',pathName(Path.FaultLine)],
     ]) {
@@ -631,6 +772,29 @@ function suite() {
       snapshot();
     }
   });
+  test('A restored Harmony offer keeps the Wanderer cost and cancels a retired Radiance step',()=>{
+    fixture([[Wanderer,Seer],[],[Weaver],[Guardian]],[Sky.Harmony,Sky.Radiance]);
+    roll([4,5]);
+    commands.move(2);
+    phase('offer');
+    const valid=snapshot();
+    eq(valid.pending.w,true);
+    const older={...valid,pending:{...valid.pending,w:false,effects:['Radiance']}};
+    for (const restored of [
+      decodeSave(JSON.stringify({...older,schema:saveSchema})),
+      createMatch(people,older).view().game,
+    ]) {
+      eq(restored.phase,'after');
+      same(restored.dice,[4,5]);
+      eq(restored.to,null);
+      eq(restored.pending,null);
+      eq(restored.p[0].x,0);
+    }
+    commands.offer(0,Seer);
+    phase('done');
+    assert(usedGuide(Wanderer));
+    eq(here(),2);
+  });
   test('An interrupted Skyward v11 Harmony preview reloads at the original roll',()=>{
     fixture([[Alchemist,Weaver],[],[Seer],[Guardian]],[Sky.Harmony]);
     roll([2,3]);
@@ -641,7 +805,7 @@ function suite() {
     phase('after');
     same(s.preview,[]);
     eq('ignored' in s || 'balanceWin' in s,false);
-    same(rollDecision(),{outcome:'Light',rule:skyname(Sky.Harmony)});
+    same(rollDecision(),{outcome:'Harmony',rule:skyname(Sky.Harmony)});
     snapshot();
   });
   test('All Skyward practice positions keep unique cards and can be reloaded',()=>{
@@ -649,12 +813,30 @@ function suite() {
     try {
       practiceAction=fn=>fn();
       for (let n=2;n<=4;n++) {
-        for (let i=0;i<=55;i++) {
+        const ids = practiceTopics().flatMap(([,items])=>items.map(([id])=>id)).filter(Number.isInteger);
+        same([...ids].sort((a,b)=>a-b),arr(63,i=>i));
+        for (const i of ids) {
           fresh(people.slice(0,n));
           preset(i);
           check();
           eq(new Set(Object.values(s.map)).size,darkLimit()+lightLimit()-2);
-          eq(decodeSave(JSON.stringify(s)).p.length,i===48?4:n);
+          eq(decodeSave(JSON.stringify(s)).p.length,[48,58,62].includes(i) ? 4 : n);
+          if (i===58) {
+            eq(here(),0);
+            eq(result(),'Dark');
+            eq(hardFall(),false);
+            eq(s.p.filter(p=>p.x===-1).length,2);
+            eq(guardianOwner(),3);
+            const [route]=routes();
+            eq(route.x,-1);
+            eq(route.catchAt,null);
+            commands.move(-1);
+            phase('done');
+            eq(here(),-1);
+            eq(s.caughtBy,1);
+            eq(guardianOwner(),3);
+            eq(slot(-1),false);
+          }
           if (i===40) assert(shepherdDonors().length);
           if (i===41) eq(result(),'Dark');
           if (i===1 || i===47) {
@@ -666,13 +848,20 @@ function suite() {
             phase('discover');
             eq(s.landingFall,i===47?'Hard Fall':'Fall');
           }
+          if(i===57){
+            eq(here(),0);
+            commands.move(-1);phase('discover');assert(canWatch(s.a));
+            commands.discover(s.a);phase('done');assert(!canWatch(s.a));
+            commands.leaveGuide(Guide.Fool);assert(canWatch(s.a));
+          }
+          if(i===56){
+            eq(here(),-darkLimit());assert(s.test);eq(result(),'Dark');
+            commands.resolveTest();eq(s.end,'the Abyss');phase('end');
+          }
           if (i===52) {
             eq(at(here()),Path.Observatory);
             eq(result(),'Light');assert(observing());
-            eq(stayReason(),'');
-            commands.stay();
-            phase('after');
-            assert(!s.keptWatch);
+            eq(stayReason(),'Stargaze');
             commands.move(3);
             phase('offer');assert(observing());
             commands.offer(0,Seer);
@@ -721,7 +910,7 @@ function suite() {
           if (i===51) {
             eq(s.test,true);
             eq(result(),'Light');
-            same(routes().map(r=>[r.travel,r.x]),[['The Watchfire',-1]]);
+            same(routes().map(r=>[r.travel,r.x]),[['The Beacon',-1]]);
             commands.move(-1);
             eq(here(),-1);
             eq(s.test,false);
@@ -840,18 +1029,70 @@ function suite() {
     eq(active(Sky.Undertow),true);
     eq(active(Sky.Radiance),false);
   });
-  test('Ledge permits a soft landing on an empty Dark space',()=>{
+  test('Sparrow’s Rest catches locally and in a room without spending the Guardian or placing a Guide',()=>{
     fixture();
+    position(0,-2,Path.Ledge);
+    position(0,-1,Path.EchoCave);
+    s.p[1].h.push(s.slot[-2]);
+    delete s.slot[-2];
+    roll([1,5]);
+    same(routes().map(r=>[r.x,r.catchAt]),[[-2,null]]);
+    const stop=match();
+    stop.act(0,'move',-2);
+    eq(stop.view().phase,'done');
+    eq(stop.view().p[0].x,-2);
+    assert(stop.view().p[1].h.includes(Guardian));
+    eq(stop.view().slot[-2],undefined);
+    commands.move(-2);
+    phase('done');
+    eq(here(),-2);
+    eq(slot(-2),false);
+    eq(s.stats.falls,0);
+    snapshot();
+  });
+  test('Leaving a watching Fool lets Sparrow’s Rest catch without a Guardian prompt locally and in a room',()=>{
+    fixture(undefined,[Sky.Transcendence,Sky.Reversal]);
+    const x=boardNums().find(n=>s.slot[n]===Fool);
+    [s.slot[-1],s.slot[x]]=[s.slot[x],s.slot[-1]];
+    position(0,-2,Path.Ledge);
+    position(0,-1,Path.EchoCave);
+    s.p[1].h.push(s.slot[-2]);
+    delete s.slot[-2];
+    roll([1,5]);
+    eq(active(Sky.Reversal),false);
+    same(routes().map(r=>[r.x,r.catchAt]),[[-2,null]]);
+    const stop=match();
+    stop.act(0,'move',-2);
+    commands.move(-2);
+    for(const game of [stop.view(),snapshot()]){
+      eq(game.phase,'done');
+      eq(game.p[0].x,-2);
+      eq(game.slot[-1],Fool);
+      assert(game.p[1].h.includes(Guardian));
+      eq(game.stats.falls,0);
+    }
+    eq(active(Sky.Reversal),true);
+  });
+  test('Falling from Sparrow’s Rest cannot bypass the Guardian decision',()=>{
+    fixture();
+    position(0,-2,Path.EchoCave);
     position(0,-1,Path.Ledge);
     s.p[1].h.push(s.slot[-2]);
     delete s.slot[-2];
     roll([1,5]);
-    const soft=routes().find(r=>r.soft);
-    eq(soft.x,-2);
-    eq(soft.catchAt,null);
-    commands.move(soft.x);
-    phase('done');
+    same(routes().map(r=>[r.x,r.catchAt]),[[-3,-2]]);
+    const longer=match();
+    longer.act(0,'move',-3);
+    eq(longer.view().phase,'catch');
+    longer.act(1,'fall');
+    eq(longer.view().p[0].x,-3);
+    commands.move(-2);
+    phase('after');
+    commands.move(-3);
+    phase('catch');
+    commands.catchFall();
     eq(here(),-2);
+    eq(s.slot[-2],Guardian);
     eq(s.stats.falls,0);
     snapshot();
   });

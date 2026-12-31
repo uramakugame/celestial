@@ -45,7 +45,7 @@
       }
     }
 
-    function draw(view,items) {
+    function draw(view,items,backdrop) {
       if (width !== view.width || height !== view.height) {
         width = view.width;
         height = view.height;
@@ -55,15 +55,26 @@
         depth = new Float32Array(width*height);
       }
       if (!width || !height) return;
-      pixels.fill(0);
-      depth.fill(0);
+      if (backdrop) {
+        // Restore the same color and depth behind a moving detail each frame.
+        for (let y=0; y<height; y++) {
+          const i = (y+backdrop.top)*backdrop.stride+backdrop.left;
+          pixels.set(backdrop.pixels.subarray(i,i+width),y*width);
+          depth.set(backdrop.depth.subarray(i,i+width),y*width);
+        }
+      } else {
+        pixels.fill(0);
+        depth.fill(0);
+      }
       const u = Math.cos(view.yaw), v = Math.sin(view.yaw);
       const c = Math.cos(view.pitch), s = Math.sin(view.pitch);
       const {cx,cy,focal,distance} = view;
       const px = new Float64Array(3), py = new Float64Array(3), pz = new Float64Array(3);
       const settings=window.CelestialProfile.data;
       for (const item of items) {
-        const {mesh:m, scale=1, alpha=1} = item;
+        const {mesh:m, scale=1, alpha=1, heightScale=1} = item;
+        // The deck stays at local y=0 while a landmark unfolds vertically.
+        const up=scale*heightScale;
         const opacity = channel(alpha);
         if (!opacity || scale <= 0) continue;
         const x = item.x-view.x, y = item.y-view.y, z = item.z-view.z;
@@ -81,14 +92,19 @@
         const strength=hue ? (settings.ambience??30)*.004/255 : 0;
         const baseR=(hue>>16)*strength,baseG=((hue>>8)&255)*strength,baseB=(hue&255)*strength;
         for (let i=0; i<m.length; i+=30) {
-          const nx = m[i+3], ny = m[i+4], nz = m[i+5];
+          let nx = m[i+3], ny = m[i+4], nz = m[i+5];
+          if(heightScale!==1){
+            ny/=heightScale;
+            const k=1/Math.sqrt(nx*nx+ny*ny+nz*nz);
+            nx*=k;ny*=k;nz*=k;
+          }
           // Normals are constant across each triangle. Cull before projection.
-          if (nx*(-v*c*distance-x-scale*m[i]) + ny*(s*distance-y-scale*m[i+1]) +
+          if (nx*(-v*c*distance-x-scale*m[i]) + ny*(s*distance-y-up*m[i+1]) +
               nz*(u*c*distance-z-scale*m[i+2]) <= 0) continue;
           let j = 0;
           for (; j<3; j++) {
             const k = i+10*j;
-            const X = x+scale*m[k], Y = y+scale*m[k+1], Z = z+scale*m[k+2];
+            const X = x+scale*m[k], Y = y+up*m[k+1], Z = z+scale*m[k+2];
             const away = X*v-Z*u, d = distance+away*c-Y*s;
             if (d <= .5) break;
             pz[j] = 1/d;
@@ -110,15 +126,42 @@
           triangle(px[0],py[0],pz[0],px[1],py[1],pz[1],px[2],py[2],pz[2],pack(r,g,b,opacity));
         }
       }
-      ctx.putImageData(image,0,0);
+      ctx.putImageData(image,backdrop?.left??0,backdrop?.top??0);
       return image;
     }
+
+    // Repaint a small area without redrawing every island or changing the
+    // cached terrain. The inset shares the camera and the original canvas.
+    // Each recurring detail has one slot. Keep its pixel and depth buffers
+    // when other details of a different size also move in the same frame.
+    const insets=new Map();
+    draw.detail = (view,item,{left,top,right,bottom},slot) => {
+      if (left>=right || top>=bottom || !depth) return;
+      let inset=insets.get(slot);
+      if(!inset){
+        inset=window.CelestialSoftware(canvas);
+        insets.set(slot,inset);
+      }
+      inset({...view,cx:view.cx-left,cy:view.cy-top,width:right-left,height:bottom-top},
+        Array.isArray(item)?item:[item],{left,top,pixels,depth,stride:width});
+    };
 
     // CelestialScene.project returns backing pixels and camera depth. Match
     // the buffer's precision so an equal-depth point stays visible.
     draw.occluded = (x,y,d) => {
       if (!depth || !(x >= 0 && x < width && y >= 0 && y < height && d > 0 && Number.isFinite(d))) return false;
       return depth[Math.floor(y)*width+Math.floor(x)] > Math.fround(1/d);
+    };
+    // Lowest occupied pixel edge in a small projected region. The caller
+    // only needs this when the camera or the cached island mesh changes.
+    draw.bottomIn = (left,top,right,bottom) => {
+      const x0=Math.max(0,Math.floor(left)),x1=Math.min(width,Math.ceil(right));
+      const y0=Math.max(0,Math.floor(top)),y1=Math.min(height,Math.ceil(bottom));
+      for(let y=y1-1;y>=y0;y--){
+        const row=y*width;
+        for(let x=x0;x<x1;x++)if(depth[row+x])return y+1;
+      }
+      return top;
     };
     return draw;
   };

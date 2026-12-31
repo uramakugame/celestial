@@ -5,10 +5,14 @@ const journeyAudio = (() => {
   // The original clips have 55 ms of lead-in trimmed here. Guide transfers
   // start in a separate section so their soft attacks play in full.
   const transfer = (offset, duration) => [38.348 + offset, duration];
+  // Four soft stone contacts, alternating feet. Auditioning a sound never
+  // advances the stride on the board.
+  const footfalls = [57.660, 58.210, 58.760, 59.310].map(start => [start, .365]);
+  let nextFoot = 0, previewFoot = 0;
   const clips = {
     roll: [.080, .638], reroll: [.895, .895], flip: [1.99, .621],
     tap: [2.79, .225, 1.45, .26],
-    move: [2.755, .564], fall: [3.455, .936], hardFall: [4.555, 1.375],
+    fall: [3.455, .936], hardFall: [4.555, 1.375],
     // Short cuts from the same two falls. The fifth field is the time
     // from the cut to its audible strike, used to align it with contact.
     fallAir: [3.455, .355, 1, .83],
@@ -17,12 +21,17 @@ const journeyAudio = (() => {
     hardFallStep: [4.795, .302, 1, .70, .040],
     hardFallImpact: [5.045, .885, 1, 1, .088],
     guardian: [6.055, 2.817],
+    // A shorter, lighter echo of the Guardian's rescue for a watching jewel.
+    guideCatch: [6.058, 1.70, 1.34, .53],
     give: transfer(0, 1.8), martyr: transfer(2, 2.7), place: transfer(4.9, 1.9),
     swap: transfer(7, 1.75), take: transfer(8.95, 1.6), leave: transfer(10.75, 1.72),
     shepherdSend: transfer(12.6, 2.48), shepherdReceive: transfer(15.3, 2.66),
     // Two damped stone contacts. Swapping Paths keeps its original clip.
     architectSelect: [56.553, .310], architectDeselect: [57.113, .250],
     architect: [17.855, 1.009], beacon: [18.955, 2.358],
+    // Only the air at the head of Quiet Skies and the tail after a Hard Fall.
+    // The keeper's horn belongs to Keep watch, never to a change of flame.
+    ignite: [26.405, .960, 1.14, .77], extinguish: [5.335, .540, .71, .60],
     awaken: [21.455, 2.225], quiet: [23.855, 2.115], clear: [26.055, 2.788],
     enlightenment: [28.955, 4.575], abyss: [33.655, 4.535],
     // The handoff uses the table's wood tap, paper brush and bell, respectively.
@@ -62,7 +71,8 @@ const journeyAudio = (() => {
     ['move', 'Move', 'A traveler sets out for another Path.'],
     ['fall', 'Fall', 'Dark wins and a traveler falls.'],
     ['hardFall', 'Hard Fall', 'A natural Dark six forces a longer fall.'],
-    ['guardian', 'The Guardian', 'A Guide catches a falling traveler.'],
+    ['guardian', 'The Guardian', 'A traveler sends the Guardian to break a fall.'],
+    ['guideCatch', 'Guide catch', 'A waiting Guide breaks a fall in Darkness.'],
     ['give', 'Give a Guide', 'Pass a Guide to another traveler on your Path.'],
     ['martyr', 'The Martyr', 'Another traveler offers the Martyr.'],
     ['place', 'Offer a Guide', 'A Guide begins watching a Light Path.'],
@@ -74,7 +84,9 @@ const journeyAudio = (() => {
     ['architectSelect', 'Architect · Select Path', 'The Architect selects the first Path.'],
     ['architectDeselect', 'Architect · Deselect Path', 'The Architect releases the selected Path.'],
     ['architect', 'The Architect', 'Two revealed Paths trade places.'],
-    ['beacon', 'Keep watch', 'Remain at the Watchfire on a Light win.'],
+    ['beacon', 'Keep watch', 'Stay at the Beacon to keep the fire lit.'],
+    ['ignite', 'The Beacon · Light', 'The first traveler able to keep watch lights the flame.'],
+    ['extinguish', 'The Beacon · Extinguish', 'The flame goes out when no one can keep watch.'],
     ['awaken', 'Awaken a Celestial', 'A new star lights up in the sky.'],
     ['quiet', 'Quiet a Celestial', 'A revealed star fades.'],
     ['clear', 'Quiet Skies', 'Double ones turn all Celestials face down.'],
@@ -105,6 +117,7 @@ const journeyAudio = (() => {
   let context, musicGain, effectsGain, music, score = null, originBellAt = null;
   let preview = null, progressTimer, scrubbing = false;
   let audition = null, effectGeneration = 0;
+  let ascentCue = null;
   const buffers = new Map();
   const offsets = new Map();
   const voices = new Set();
@@ -201,6 +214,12 @@ const journeyAudio = (() => {
     if (freshStart) {
       offset = (5.51 + (performance.now() - originBellAt) / 1000) % track.duration;
       originBellAt = null;
+    } else if (!request && name === 'enlightenment' && ascentCue) {
+      // First clear attack in enlightenment.mp3. Seek past the quiet lead-in
+      // and any decode delay, measured on this viewer's running animation.
+      const elapsed = ascentCue.elapsed();
+      if (elapsed !== null) offset = Math.max(0, 2.42 + (elapsed - ascentCue.liftAt) / 1000) % track.duration;
+      ascentCue = null;
     }
     const now = context.currentTime;
     source.start(now, offset);
@@ -211,7 +230,15 @@ const journeyAudio = (() => {
       showPreview();
     }
   }
+  function cueAscent(liftAt, elapsed) {
+    if (score !== 'enlightenment' || preview) return;
+    if (music?.name === score) release(.25);
+    offsets.delete(score);
+    ascentCue = { liftAt, elapsed };
+    mix();
+  }
   function beginOpening(revealAt) {
+    ascentCue = null;
     release(.42);
     offsets.clear();
     originBellAt = revealAt;
@@ -221,6 +248,7 @@ const journeyAudio = (() => {
   }
   function setJourney(name) {
     if (name === score) return;
+    ascentCue = null;
     originBellAt = null;
     const changingScene = !name || !score;
     score = name;
@@ -339,7 +367,10 @@ const journeyAudio = (() => {
         effectsGain.connect(context.destination);
         mix();
       }
-      if (context.state !== 'running') context.resume().catch(audioError);
+      if (context.state === 'running') audioStatus('context', false);
+      else context.resume().then(() => {
+        if (context.state === 'running') audioStatus('context', false);
+      }).catch(audioError);
     } catch (error) { audioError(error); }
   }
   function input(name, args, castIndex) {
@@ -363,11 +394,14 @@ const journeyAudio = (() => {
   function playClips(cues, fx, sample = null, impactAt = null) {
     const now = context.currentTime;
     for (const [i, key] of cues.entries()) {
-      if (!clips[key]) continue;
+      const clip = key === 'move'
+        ? footfalls[(sample ? previewFoot++ : nextFoot++) % footfalls.length]
+        : clips[key];
+      if (!clip) continue;
       // Origin supplies the opening bell. Keep the normal turn cue when
       // music is off and on every subsequent handoff.
       if (key === 'turnStart' && byId('opening').open && level('music')) continue;
-      const [start, duration, rate = 1, volume = 1, attack = 0] = clips[key];
+      const [start, duration, rate = 1, volume = 1, attack = 0] = clip;
       const voice = context.createBufferSource();
       voice.buffer = fx;
       voice.playbackRate.value = rate;
@@ -391,6 +425,18 @@ const journeyAudio = (() => {
         gain.gain.linearRampToValueAtTime(volume, at + (finalImpact ? .060 : .012));
         gain.gain.setValueAtTime(volume,at+duration-.108);
         gain.gain.linearRampToValueAtTime(0,at+duration-.005);
+      } else if (key === 'guideCatch') {
+        const at=now+delay;
+        gain.gain.setValueAtTime(0,at);
+        gain.gain.linearRampToValueAtTime(volume,at+.022);
+        gain.gain.setValueAtTime(volume,at+.46);
+        gain.gain.linearRampToValueAtTime(0,at+duration/rate-.005);
+      } else if (key === 'ignite' || key === 'extinguish') {
+        const at=now+delay, length=duration/rate;
+        gain.gain.setValueAtTime(0,at);
+        gain.gain.linearRampToValueAtTime(volume,at+(key==='ignite'?.035:.055));
+        gain.gain.setValueAtTime(volume,at+length*.48);
+        gain.gain.linearRampToValueAtTime(0,at+length-.005);
       } else if (key === 'architectSelect' || key === 'architectDeselect') {
         // Taper the last traces of the impact before the next selection.
         const at = now + delay, length = duration / rate;
@@ -537,5 +583,5 @@ const journeyAudio = (() => {
   window.addEventListener('resize', positionPanel);
   refresh();
   if (level('music')) unlock();
-  return { input, play, setJourney, beginOpening, prepareEffects };
+  return { input, play, setJourney, beginOpening, cueAscent, prepareEffects };
 })();

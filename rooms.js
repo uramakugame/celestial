@@ -26,7 +26,8 @@ function requireRoom(condition, status, message) {
 
 function makePlayer(value, token, id = secret(8)) {
   const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/ +/g, ' ') : '';
-  requireRoom(name && [...name].length <= 16 && !/[<>\p{Cc}\p{Cs}\u202A-\u202E\u2066-\u2069]/u.test(name),
+  requireRoom(/[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(name) && [...name].length <= 16 &&
+    !/[<>\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name),
     400, 'Enter a name of up to 16 characters.');
   return { id, name, tokenHash: hashToken(token), lastSeen: 0, online: true, absent: false, ready: false };
 }
@@ -38,14 +39,21 @@ function roomName(room) {
 
 function validateRoomName(value) {
   const name = typeof value === 'string' ? value.normalize('NFC').trim().replace(/\p{Zs}+/gu, ' ') : '';
-  requireRoom([...name].length <= 40 && /[^\s\p{Default_Ignorable_Code_Point}]/u.test(name) &&
+  requireRoom([...name].length <= 40 && /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(name) &&
     !/[<>\p{Cc}\p{Cs}\p{Zl}\p{Zp}\p{Bidi_Control}]/u.test(name),
     400, 'Enter a room name of up to 40 characters.');
   return name;
 }
 
 function canRemove(room, caller, player) {
-  return player !== caller && ((!room.match && room.host === caller.id) || player.absent);
+  if (player === caller) return false;
+  if (!room.match) return room.host === caller.id || (player.id === room.host && player.absent);
+  // Only the host retires a guest. If the host is the one who vanishes,
+  // another traveler must still be able to restore the room after grace.
+  return player.absent && (room.host === caller.id || room.host === player.id);
+}
+function journeyPaused(room) {
+  return !!room.match && !room.match.ended() && room.players.some(p => !p.online);
 }
 
 function clearReady(room) {
@@ -65,6 +73,18 @@ function reseat(room, doubleId = room.host) {
   if (seats.some((id, i) => id !== room.seats[i])) clearReady(room);
   room.seats = seats;
   room.looks = room.seats.map(id => byOwner.get(id).shift() ?? null);
+}
+
+// The host supplies one default per physical seat. Only explicit changes
+// follow the owner when seats move. Older rooms have no saved lineup.
+function seatLook(room, seat) {
+  return room.looks[seat] ?? room.lineup?.[seat] ?? null;
+}
+
+function validateLineup(looks) {
+  if (looks === undefined) return null;
+  requireRoom(Array.isArray(looks) && looks.length === 4, 400, 'Choose four travelers.');
+  return Array.from(looks, validateLook);
 }
 
 function validateLook(value) {
@@ -105,6 +125,7 @@ function setEndingDeadline(room, time) {
 function startDecision(room, time) {
   room.decisionSince = time;
   room.idle = null;
+  delete room.hostCheck;
 }
 function refreshDecision(room, time) {
   if (!room.match || room.match.ended() || room.players.length < 2 ||
@@ -127,6 +148,31 @@ function refreshDecision(room, time) {
   }
   return false;
 }
+// A guest cannot replace a connected host just because the room is quiet.
+// Someone else must have exhausted a mandatory decision timer or be absent.
+// A waiting third player must ask, then allow a full minute for a reply.
+function hostCheckTarget(room) {
+  if (!room.match || room.match.ended() || room.players.length < 3 ||
+      !room.players.some(p => p.id === room.host && p.online)) return;
+  const id = room.players.find(p => p.absent)?.id ??
+    (room.idle?.stage === 'claimable' && !room.idle.optional ? room.idle.id : undefined);
+  return id === room.host ? undefined : id;
+}
+function refreshHostCheck(room, time) {
+  const check = room.hostCheck;
+  if (!check) return false;
+  if (check.id !== hostCheckTarget(room) ||
+      !room.players.some(p => p.id === check.by && p.online) ||
+      (check.answered && time >= check.deadline)) {
+    delete room.hostCheck;
+    return true;
+  }
+  if (!check.expired && time >= check.deadline) {
+    check.expired = true;
+    return true;
+  }
+  return false;
+}
 function canRecover(room, caller) {
   const pending = room.idle;
   return pending?.stage === 'claimable' && caller.id !== pending.id &&
@@ -143,7 +189,7 @@ function roomSnapshot(room, caller) {
       ready: !room.match && (p.id === room.host || p.ready),
     })),
     seats: [...room.seats],
-    looks: [...room.looks],
+    looks: room.seats.map((_, i) => seatLook(room, i)),
     journey: room.journey,
     listed: room.listed,
     version: room.version,
@@ -166,6 +212,7 @@ function notify(room) {
   for (const listener of room.listeners) listener();
 }
 function refreshPresence(room, time, publishing = false) {
+  const paused = journeyPaused(room);
   let changed = false;
   for (const p of room.players) {
     const age = time - p.lastSeen;
@@ -174,7 +221,12 @@ function refreshPresence(room, time, publishing = false) {
     p.online = online;
     p.absent = absent;
   }
-  if ((refreshDecision(room, time) || changed) && !publishing) publish(room);
+  // Never count time spent waiting for a connection against a decision.
+  const waiting = journeyPaused(room);
+  if (waiting !== paused) startDecision(room, time);
+  if (!waiting && refreshDecision(room, time)) changed = true;
+  if (refreshHostCheck(room, time)) changed = true;
+  if (changed && !publishing) publish(room);
 }
 
 function waitForUpdate(room, caller, duration, signal) {
@@ -207,6 +259,12 @@ function createRooms({
 } = {}) {
   function snapshot(room, caller) {
     const view = roomSnapshot(room, caller);
+    const id = hostCheckTarget(room), check = room.hostCheck;
+    if (id && !check && caller.id !== id && caller.id !== room.host)
+      view.hostCheck = {id, action:'askHost'};
+    if (check && !check.answered && (caller.id === room.host || caller.id === check.by))
+      view.hostCheck = {id, action:caller.id === room.host ? 'keepHost' : check.expired ? 'takeHost' : 'wait',
+        remaining:Math.max(0, check.deadline - now())};
     if (room.resetAt != null) view.endingWait = Math.max(0, room.resetAt - now());
     return view;
   }
@@ -216,6 +274,7 @@ function createRooms({
   if (store) {
     try {
       for (const room of store.load(now(), idleMs)) {
+        delete room.hostCheck;
         Object.assign(room, { store, waiting: new Set(), listeners: new Set() });
         rooms.set(room.code, room);
       }
@@ -262,8 +321,16 @@ function createRooms({
     requireRoom(player, 401, 'This seat is no longer yours. Join the room again.');
     requireRoom([...room.listeners].filter(fn => fn.player === player).length < 4,
       429, 'Too many connections. Close another tab and try again.');
-    function detach() {
-      room.listeners.delete(update);
+    function detach(disconnected = false) {
+      if (!room.listeners.delete(update) || !disconnected || stopped || rooms.get(code) !== room ||
+          !room.players.includes(player) || [...room.listeners].some(fn => fn.player === player)) return;
+      // A real socket close is stronger evidence than a missed heartbeat.
+      // Keep the seat reserved. Reloading this tab can still recover it.
+      const at = now();
+      player.awaitingReconnect = true;
+      player.lastSeen = at;
+      try { refreshPresence(room, at); }
+      catch (error) { console.error('Unable to save room presence', error); }
     }
     function update() {
       if (rooms.get(code) !== room || !room.players.includes(player)) {
@@ -289,7 +356,7 @@ function createRooms({
     // The authenticated player may speak for any traveler they lead, even
     // off-turn. Keep one cooldown across their tabs and no history to replay.
     function react(i, kind) {
-      if (!room.listeners.has(update) || !room.match || room.match.ended() ||
+      if (!room.listeners.has(update) || !room.match || room.match.ended() || journeyPaused(room) ||
           !Number.isInteger(i) || room.seats[i] !== player.id || !reactions.has(kind)) return;
       const time = now();
       if (time < player.nextReaction || time - room.updated >= idleMs) return;
@@ -330,7 +397,7 @@ function createRooms({
       const room = {
         code, host: caller.id, players: [caller], seats: travelerSeats([caller.id]), journey: '5/5',
         listed: false, customName: null,
-        looks: Array(4).fill(null),
+        lineup: validateLineup(data.looks), looks: Array(4).fill(null),
         version: 1, readySince: 1, revision: 0, updated: time, waiting: new Set(), listeners: new Set(), match: null,
       };
       room.store = store;
@@ -406,10 +473,33 @@ function createRooms({
       const player = room.players.find((p) => p.id === data.id);
       requireRoom(player, 409, 'That player has already left.');
       requireRoom(canRemove(room, caller, player), 403, 'This player cannot be removed.');
+      if (data.version !== undefined) requireRoom(data.version === room.version, 409, 'Check the current room.');
       depart(room, player);
       return receiptOnly ? { version: room.version } : snapshot(room, caller);
     }
-    if (command === 'stillHere' || command === 'claimIdle') {
+    if (['askHost', 'keepHost', 'takeHost'].includes(command)) {
+      const id = hostCheckTarget(room), check = room.hostCheck;
+      // A host answering during the final second may race the expiry
+      // publication. Their reply is still valid for that original check.
+      const sameCheck = command === 'keepHost' && Number.isInteger(data.version) &&
+        data.version >= check?.version && data.version <= room.version;
+      requireRoom(id && id === data.id && (data.version === room.version || sameCheck) && data.revision === room.revision,
+        409, 'That decision has changed.');
+      if (command === 'askHost') {
+        requireRoom(!check && caller.id !== room.host && caller.id !== id, 403, 'Please wait for the host.');
+        room.hostCheck = {id, by:caller.id, version:room.version + 1, deadline:time + decisionGrace};
+      } else if (command === 'keepHost') {
+        requireRoom(check && !check.answered && room.host === caller.id, 403, 'Only the host can respond.');
+        // Give a responsive host time to manage the room without repeated prompts.
+        room.hostCheck = {...check, answered:true, deadline:time + warnDecisionAfter};
+      } else {
+        requireRoom(check?.expired && !check.answered && caller.id === check.by, 403, 'Please wait for the host.');
+        const oldHost = room.host;
+        room.host = caller.id;
+        room.listed = false;
+        room.hostCheck = {id, by:oldHost, answered:true, deadline:time + warnDecisionAfter};
+      }
+    } else if (command === 'stillHere' || command === 'claimIdle') {
       requireRoom(room.idle && room.match && !room.match.ended() && data.revision === room.revision,
         409, 'That decision has changed.');
       if (command === 'stillHere') {
@@ -445,7 +535,7 @@ function createRooms({
       requireRoom(room.seats[seat] === caller.id, 403, 'Choose a traveler you lead.');
       const look = validateLook(data.look);
       // Cosmetic changes belong to this room. Pending decisions keep their revision.
-      if (JSON.stringify(room.looks[seat]) === JSON.stringify(look))
+      if (JSON.stringify(seatLook(room, seat)) === JSON.stringify(look))
         return receiptOnly ? { version: room.version } : snapshot(room, caller);
       room.looks[seat] = look;
     } else if (command === 'act') {
@@ -455,6 +545,7 @@ function createRooms({
       const view = room.match.view();
       const actor = data.action?.name === 'withdraw' && view.prompt ? view.game.a : view.decision;
       requireRoom(seats.includes(actor), 403, 'Another player is deciding.');
+      requireRoom(!journeyPaused(room), 409, 'Wait for all travelers to return.');
       const action = data.action;
       requireRoom(action && typeof action.name === 'string' && Array.isArray(action.args),
         400, 'Invalid action.');

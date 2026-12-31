@@ -38,14 +38,23 @@ def exercise(page):
 
     def preset(text):
         click("Playtest")
+        page.locator("#practiceSearch").fill(text)
         click(text)
+
+    def replace_dice(light, dark=None):
+        click("Playtest")
+        page.locator(".practiceMenu details > summary").click()
+        page.select_option("#ld", str(light))
+        if dark is not None:
+            page.select_option("#dd", str(dark))
+        click("Replace dice")
 
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
     def check_opening_prompt():
-        assert page.locator(".stage h2").inner_text() == "Choose a Celestial"
-        assert page.locator(".stage .sub").inner_text() == "Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit."
+        assert page.locator(".stage h2").inner_text() == "Touch a star in the sky to begin."
+        assert not page.locator(".stage .sub").inner_text()
         assert page.get_by_role("button", name="Set up players", exact=True).is_visible()
         assert page.locator(".spread .back:enabled").count() == 12
 
@@ -129,18 +138,13 @@ def exercise(page):
     click("↶ Undo")
     assert page.evaluate("s.p.map(p=>p.h[0])") == hand
     click("Cards")
-    for tab, count in [("Guides", 9), ("Dark Paths", 8), ("Light Paths", 8), ("Celestials", 12)]:
+    for tab, count in [("Guides", 4), ("Dark Paths", 0), ("Light Paths", 0), ("Celestials", 1)]:
         page.get_by_role("tab", name=tab).click()
         assert page.locator("tbody tr").count() == count
-    assert page.locator("tbody td:first-of-type").all_text_contents() == (
-        ["Light"] * 4 + ["Dark"] * 4 + ["Neutral"] * 4
-    )
-    for card, alignment in [("Transcendence", "Light"), ("Harmony", "Neutral")]:
-        row = page.locator("tbody tr").filter(has_text=card)
-        assert row.locator("td").first.inner_text() == alignment
-    harmony = page.locator("tbody tr").filter(has_text="Harmony")
-    assert harmony.locator("td").last.inner_text() == "Equal totals from different die faces count as a Light win."
-    assert "including Origin" in page.locator("#catalog").inner_text()
+        assert page.locator("#catalog .pathFlavor").count() == 0
+    assert page.locator("tbody th").inner_text() == "Radiance"
+    assert page.locator("tbody td:first-of-type").inner_text() == "Light"
+    assert "of eight" not in page.locator("#catalog").inner_text()
     click("Close")
     click("How to play")
     intro = page.locator("#modal")
@@ -245,10 +249,7 @@ def exercise(page):
     # Recreate a double six under Oppression and Reversal. The sky must wait
     # for the mandatory reroll, even if the traveler reloads the game.
     page.evaluate("s.revealed.push(Sky.Reversal)")
-    click("Playtest")
-    page.select_option("#ld", "6")
-    page.select_option("#dd", "6")
-    click("Replace dice")
+    replace_dice(6, 6)
     oppression_prompt(6)
     page.reload()
     oppression_prompt(6)
@@ -274,9 +275,7 @@ def exercise(page):
     state("s.phase==='done' && s.stats.draws===1 && s.revealed.length===2")
     assert page.locator(".spread .back").count() == 10
     preset("Stargazer’s Point · choose a star")
-    click("Playtest")
-    page.select_option("#ld", "6")
-    click("Replace dice")
+    replace_dice(6)
     oppression_prompt(2)
     click("Reroll Light")
     state("s.dice[0] === 2 && s.rollNotes.length === 1 && s.rollNotes[0].includes('Oppression')")
@@ -292,19 +291,13 @@ def exercise(page):
     check_cast("Light")
     assert -1 not in choices()
     click("↶ Undo")
-    click("Playtest")
-    page.select_option("#ld", "3")
-    page.select_option("#dd", "3")
-    click("Replace dice")
+    replace_dice(3, 3)
     assert page.locator(".seat.active .gCard.use").count() == 0
     assert page.locator("button.die").count() == 0
     page.locator(".seat.i0 .gCard").click()
     assert "The dice match" in page.locator("#modal").inner_text()
     click("Close")
-    click("Playtest")
-    page.select_option("#ld", "2")
-    page.select_option("#dd", "5")
-    click("Replace dice")
+    replace_dice(2, 5)
     click("Change Dark die, showing 5")
     assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2"]
     click("The Alchemist · Flip Dark · 5 → 2")
@@ -450,7 +443,7 @@ def exercise(page):
     assert choices() == [-3]
     state("!canUse(Guide.Wanderer) && !document.querySelector('.tile.wanderer')")
     page.locator(".seat.active .gCard").filter(has_text="Wanderer").click()
-    assert "The Wanderer needs a Light win." in page.locator("#modal").inner_text()
+    assert "The Wanderer can only extend a voluntary step." in page.locator("#modal").inner_text()
     click("Close")
     move(-3)
     state("s.phase==='catch' && s.catchAt===-2 && !s.pending.w")
@@ -528,9 +521,9 @@ def exercise(page):
         s.slot[1]===Guide.Fool && s.slot[2]===Guide.Martyr""")
     assert choices() == []
 
-    # Harmony awards a Light win on Balance. A reroll can still create a true pair.
+    # Harmony allows voluntary movement on Balance. A reroll can still create a true pair.
     preset("Harmony + Communion · Balance")
-    state("scores().join()==='5,5' && result()==='Light' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
+    state("scores().join()==='5,5' && result()==='Harmony' && stayReason()==='Harmony' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
     assert "Harmony" in page.locator(".stage .sub").inner_text()
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     assert 1 in choices()
@@ -607,7 +600,7 @@ def exercise(page):
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     assert choices() == [0]
     page.evaluate("() => changeState(() => s.revealed.push(Sky.Benevolence))")
-    state("active(Sky.Benevolence) && result()==='Light' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
+    state("active(Sky.Benevolence) && result()==='Harmony' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
     assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     assert "Harmony" in page.locator(".stage .sub").inner_text()
     assert 2 in choices()
@@ -657,7 +650,10 @@ def exercise(page):
     state("active(Sky.Benevolence) && s.phase==='after' && s.dice.join()==='4,5'")
     assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     click("Change Dark die, showing 5")
-    assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2", "The Seer · Reroll both"]
+    panes = page.locator("dialog .diePane")
+    assert panes.count() == 2
+    assert panes.nth(0).locator(".choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2", "The Seer · Reroll both"]
+    assert panes.nth(1).locator(".choice").all_text_contents() == ["The Seer · Reroll both"]
     click("The Alchemist · Flip Dark · 5 → 2")
     state("usedGuide(Guide.Alchemist) && s.dice.join()==='4,2'")
     use("Seer")
@@ -781,7 +777,7 @@ def exercise(page):
     state("usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)")
 
     # The watcher can help from afar, but the traveler still needs an Abyss Roll.
-    preset("The Watchfire · Shepherd rescue")
+    preset("The Beacon · Shepherd rescue")
     click("Keep watch")
     state("s.keptWatch && s.phase==='done' && here()===-1 && s.p[1].x===-5")
     use("Shepherd")
@@ -792,7 +788,7 @@ def exercise(page):
     state("s.a===1 && s.test && here()===-5 && s.phase==='before' && hand().includes(Guide.Seer)")
 
     # A successful roll offers either the normal step or a return to the watcher.
-    preset("Follow the Watchfire · Abyss Roll")
+    preset("Follow the Beacon · Abyss Roll")
     assert choices() == [-4, -1]
     move(-4)
     state("here()===-4 && !s.test && s.phase==='done'")
@@ -930,10 +926,7 @@ def exercise(page):
     click("↶ Undo")
     click("↶ Undo")
     state("pickingSky() && canUse(Guide.Alchemist)")
-    click("Playtest")
-    page.select_option("#ld", "1")
-    page.select_option("#dd", "1")
-    click("Replace dice")
+    replace_dice(1, 1)
     use("Alchemist")
     click("The Alchemist · Flip both · Light 1 → 6 · Dark 1 → 6")
     state("pickingSky() && s.dice.join()==='6,6'")

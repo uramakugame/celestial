@@ -9,6 +9,7 @@ function travelerSeats(ids, doubleId = ids[0]) {
   return Array.from({ length: 4 }, (_, i) => ids[i % ids.length]);
 }
 
+// A room uses player names even when travelers have a custom appearance.
 function travelerNames(players, seats) {
   const owners = new Map(players.map(({ id, name }) => [id, name]));
   const names = seats.map((id, i) => {
@@ -17,9 +18,8 @@ function travelerNames(players, seats) {
     return name + ' ' + seats.slice(0, i + 1).filter((seat) => seat === id).length;
   });
   // A player may already be named, for example, "Ana 1".
-  if (new Set(names.map((name) => name.toLowerCase())).size < 4)
-    return seats.map((id, i) => (i + 1) + ' · ' + owners.get(id));
-  return names;
+  const collision = new Set(names.map((name) => name.toLowerCase())).size < 4;
+  return collision ? seats.map((id, i) => (i + 1) + ' · ' + owners.get(id)) : names;
 }
 
 if (typeof module !== 'undefined') module.exports = { travelerSeats, travelerNames };

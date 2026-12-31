@@ -97,7 +97,7 @@ def open_two_tab_game(browser, url):
     for tab in (host, guest):
         tab.wait_for_function("online?.match && s.phase === 'spread'")
         tab.keyboard.press("Escape")
-    expect(host.locator(".stage .sub")).to_have_text("Choose a star above the board. Guide all 5 Light locations and win the roll at the Summit.")
+    expect(host.locator(".stage h2")).to_have_text("Touch a star in the sky to begin.")
     expect(guest.locator(".stage h2")).to_have_text("Choosing a Celestial")
     expect(guest.locator(".spread .back:enabled")).to_have_count(0)
     return context, host, guest

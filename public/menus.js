@@ -40,77 +40,94 @@ function landingTile(x) {
 }
 function landingPreview(route) {
   if (route.stay === 'Keep watch') return { label:'Keep watch', detail:'Stay here instead of moving' };
-  if (route.escape) return { label:'Step to ' + loc(route.x), detail:'Leave the Precipice · 1 step' };
+  if (route.thresholdReturn === 'Descend') return { label:routeDescription(route), detail:route.thresholdReturn };
+  if (route.thresholdReturn === 'Escape') return { label:'Step to ' + loc(route.x), detail:'Escape' };
+  if (s.test && route.travel === pathName(Path.BeaconHill)) return { label:'Follow the Beacon', detail:'Escape' };
   if (route.stay) return { label:'Stay here', detail:route.stay === 'Blocked'
-    ? routes().find(r => r.block)?.block || 'The way ahead is blocked.' : route.stay };
-  const { x, travel, effects, fall, catchAt, soft } = route;
+    ? blockedPathHint() : route.stay };
+  const { x, travel, effects, catchAt } = route;
   const distance = Math.abs(x - here());
-  const detail = [
+  // The last empty step is already in the destination. Show the same
+  // breakdown as the turn tray instead of adding it to the total twice.
+  const steps = result() === 'Dark' ? [fallSummary(effects, route)] : [
     distance + (distance === 1 ? ' step' : ' steps'), travel,
     ...effects.map(name => name === 'Light 6' ? 'Light 6 win' :
       (name === gname(Guide.Wanderer) ? 'The ' : '') + name + ' +1'),
-    soft && pathName(Path.Ledge),
-    fall && (x < 0 ? 'Empty landing +1' : 'Through empty spaces'),
+  ];
+  const detail = [
+    ...steps,
     x > 0 && !slot(x) && (hand().length ? 'Offer a Guide' : 'Needs the Martyr'),
+    catchNotice(route),
     catchAt !== null && 'The Guardian can catch you at ' + loc(catchAt),
   ].filter(Boolean).join(' · ');
-  if (travel === pathName(Path.BeaconHill)) return { label:'Follow the Watchfire', detail };
+  if (travel === pathName(Path.BeaconHill)) return { label:'Follow the Beacon', detail };
+  if (veiledThreshold(x)) return { label:result() === 'Dark' ? 'Fall here' : 'Move here', detail };
   return { label:(result() === 'Dark' ? 'Fall to ' : 'Move to ') + loc(x), detail };
 }
 function inspectWatcher(x) {
-  inspect(x, undefined, 0, true);
+  if (!slot(x) || (lesson && isThreshold(x))) return;
+  if (veiledThreshold(x) || (x < 0 && !s.known[x]) || window.CelestialWorld?.arrivingAt?.(x)) return;
+  const k = s.slot[x];
+  pop('The ' + gname(k), guideReading(k));
 }
 function pathFlavor(line) {
   return '<em class="pathFlavor">' + esc(line) + '</em>';
 }
-function inspect(x, owner, direction = 0, watching = false) {
-  const places = boardNums();
-  if (!places.includes(x)) return;
-  const stepButton = (step) => {
-    const back = step < 0;
-    const next = places.includes(x + step) ? loc(x + step) : '';
-    const hint = (back ? 'Previous Path' : 'Next Path') + (next ? ' · ' + next : '');
-    return '<button type="button" data-step="' + step + '" title="' + hint +
-      '" aria-keyshortcuts="' + (back ? 'W ArrowUp A ArrowLeft' : 'S ArrowDown D ArrowRight') + '"' + (next ? '' : ' disabled') + '>' +
-      (back ? 'Back' : 'Next') + '</button>';
-  };
-  const pager = '<div class="pathPager" role="navigation" aria-label="Browse Paths">' + stepButton(-1) +
-    '<button type="button" id="allPaths">Path atlas</button>' + stepButton(1) + '</div>';
+// The rules commit a move before Skyward animates it. Only a first visit
+// is veiled, and only until the traveler's final footfall.
+function pathDiscovered(x) {
+  return isPath(x) ? !!s.seen[x] && !window.CelestialWorld?.arrivingAt?.(x) : !veiledThreshold(x);
+}
+function pathHeading(x) {
+  if (veiledThreshold(x)) return '???';
+  if (x === lightLimit()) return 'The Summit';
+  if (x === -darkLimit()) return 'The Precipice';
+  if (!isPath(x) || !pathDiscovered(x)) return loc(x);
+  return pathName(at(x));
+}
+function unseenEndLabel(x) {
+  return x < 0 ? 'Unseen Dark destination' : 'Unseen Light destination';
+}
+function pathGuideDetails(k) {
+  return '<h3>The ' + gname(k) + '</h3><p>' + guides[k][1] + ' · ' + guides[k][2] + '</p>';
+}
+function watchingGuide(x) {
+  if (!x || !slot(x) || (x < 0 && !s.known[x]) || window.CelestialWorld?.arrivingAt?.(x)) return '';
+  const k = s.slot[x];
+  return '<p>The ' + gname(k) + ' watches over this Path.</p>' + pathGuideDetails(k);
+}
+const unseenPathText = x => x > 0 ? 'A guide must be offered to step here.' : 'This Path is revealed when a traveler lands here.';
+const unseenPrecipiceText = 'There’s something ominous about this place…';
+function pathReadingMarkup(x, cost) {
+  // Keep legal movement available without exposing the destination before landing.
+  if (veiledThreshold(x)) {
+    const hint = x < 0 ? unseenPrecipiceText : 'The mist clears when a traveler arrives.';
+    return '<p>' + hint + '</p>' + cost;
+  }
+  const skyward = window.CelestialWorld?.isSkyward?.();
+  if (skyward && isThreshold(x)) {
+    return pathFlavor(x > 0 ? landmarkFlavor.summit : landmarkFlavor.precipice) + watchingGuide(x);
+  }
   const k = at(x),
-    reveal = s.seen[x],
+    reveal = isPath(x) ? pathDiscovered(x) : s.seen[x],
     status =
       x === 0
-        ? 'Everyone can enter Origin without a Guide. Celestials apply here, including on the first roll.'
+        ? 'No Guide can watch over this Path.'
         : slot(x)
           ? x > 0
             ? 'The ' + gname(s.slot[x]) + ' watches here until another Guide replaces it.'
             : s.known[x]
               ? 'The ' + gname(s.slot[x]) + ' can catch the next fall.'
               : 'A hidden Guide can catch you here.'
-          : 'This space is empty. ' +
-            (x > 0
-              ? 'Someone must relinquish a Guide to enter.'
-              : isThreshold(x) ? 'No Guide waits here.'
-              : 'A fall landing here carries you one extra step, then stops.');
-  const option = !watching && pathChoices().find((r) => r.x === x);
-  const tile = option && landingTile(x);
-  const preview = tile && landingPreview(option);
-  const back = travelerBack(owner);
-  const footer = preview
-    ? '<div class="pathActions">' + back + '<button type="button" class="primary" id="commitPath" aria-describedby="pathCost">' +
-      esc(preview.label) + '</button></div>' : back;
-  const t = x === lightLimit() ? 'The Summit' : x === -darkLimit() ? 'The Precipice' : loc(x);
-  const players = s.p.flatMap((p, i) => (p.x === x ? [esc(who(i))] : [])).join(', ');
+          : 'No Guide watches over this Path.';
+  const players = window.CelestialWorld?.arrivingAt?.(x) ? '' : s.p.flatMap((p, i) => (p.x === x ? [esc(who(i))] : [])).join(', ');
   const noKeeper = reveal && players && (k === Path.BeaconHill || k === Path.Observatory) &&
     !s.p.some((p, i) => p.x === x && canWatch(i));
-  pop(
-    t,
-    '<div class="pathReading">' +
-    (preview ? '<p class="aqua" id="pathCost">' + esc(who()) + ' · ' + esc(preview.detail) + '</p>' : '') +
+  return (
     (isPath(x)
       ? reveal
-        ? '<h3>' + paths[k][0] + '</h3>' + pathFlavor(paths[k][3]) + '<p>' + paths[k][1] + '</p>'
-        : '<p>This Path is revealed when someone lands here.</p>'
+        ? pathFlavor(paths[k][3]) + '<p>' + paths[k][1] + '</p>'
+        : '<p>' + unseenPathText(x) + '</p>'
       : !x
         ? pathFlavor(landmarkFlavor.origin)
         : pathFlavor(x > 0 ? landmarkFlavor.summit : landmarkFlavor.precipice) + '<p>' +
@@ -118,20 +135,45 @@ function inspect(x, owner, direction = 0, watching = false) {
             ? 'Every Light Path needs a Guide before you enter. Offer a Guide here if needed. Win the Enlightenment Roll on a later turn.'
             : 'You must face an Abyss Roll here, even when no Guide remains. A Dark win ends the game for everyone.') +
           '</p>') +
-      (!lesson && !watching && reveal && x === s.origin && isPath(x) ? diceDetail(paths[k][0], pathStatus(x)) : '') +
-      (option && !preview ? '<p class="aqua">' + routeDescription(option) + '</p>' : '') +
-      '<p>' +
-      status +
-      '</p>' +
-      (slot(x) && (x>0 || s.known[x])
-        ? '<h3>The '+gname(s.slot[x])+'</h3><p>'+guides[s.slot[x]][1]+' · '+guides[s.slot[x]][2]+'</p>' : '') +
+      (!lesson && !architectPick && reveal && x === s.origin && isPath(x) ? diceDetail(paths[k][0], pathStatus(x)) : '') +
+      cost +
+      (!skyward || !x || (reveal && !slot(x)) ? '<p>' + status + '</p>' : '') +
+      (skyward && reveal ? watchingGuide(x) : '') +
+      (!skyward && slot(x) && (x>0 || s.known[x])
+        ? pathGuideDetails(s.slot[x]) : '') +
       (noKeeper ? '<p class="aqua">' + (k === Path.Observatory
-        ? 'The Fool prevents everyone here from reading the sky.'
-        : 'No one here can keep watch while affected by the Fool.') + '</p>' : '') +
-      (players ? '<p class="aqua">' + players + '</p>' : '') + '</div>' + footer + pager,
+        ? 'No one here is watching the stars.'
+        : 'No one here can keep watch.') + '</p>' : '') +
+      (players ? '<p class="aqua">' + players + '</p>' : '')
   );
+}
+function inspect(x, owner, direction = 0) {
+  const places = visibleBoardNums();
+  if (!places.includes(x)) return;
+  const stepButton = (step) => {
+    const back = step < 0;
+    const dest = x + step;
+    const next = !places.includes(dest) ? '' : veiledThreshold(dest) ? unseenEndLabel(dest) : loc(dest);
+    const hint = (back ? 'Previous Path' : 'Next Path') + (next ? ' · ' + next : '');
+    return '<button type="button" data-step="' + step + '" title="' + hint +
+      '" aria-keyshortcuts="' + (back ? 'W ArrowUp A ArrowLeft' : 'S ArrowDown D ArrowRight') + '"' + (next ? '' : ' disabled') + '>' +
+      (back ? 'Back' : 'Next') + '</button>';
+  };
+  const pager = '<div class="pathPager" role="navigation" aria-label="Browse Paths">' + stepButton(-1) +
+    '<button type="button" id="allPaths">Atlas</button>' + stepButton(1) + '</div>';
+  const option = pathChoices().find((r) => r.x === x);
+  const tile = option && landingTile(x);
+  const preview = tile && landingPreview(option);
+  const back = travelerBack(owner);
+  const cost = preview ? '<p class="aqua" id="pathCost">' + esc(who()) + ' · ' + esc(preview.detail) + '</p>'
+    : option ? '<p class="aqua">' + (veiledThreshold(x) ? landingPreview(option).detail : routeDescription(option)) + '</p>' : '';
+  const footer = preview
+    ? '<div class="pathActions">' + back + '<button type="button" class="primary" id="commitPath">' +
+      esc(preview.label) + '</button></div>' : back;
+  pop(pathHeading(x), '<div class="pathReading">' + pathReadingMarkup(x, cost) + '</div>' + footer + pager);
   if (preview) {
     const confirm = $('commitPath'), turn = s.turn, actor = s.a;
+    if ($('pathCost')) confirm.setAttribute('aria-describedby', 'pathCost');
     confirm.onclick = () => {
       if (!m.open || confirm !== $('commitPath')) return;
       const choice = pathChoices().find(r => r.x === x);
@@ -139,7 +181,7 @@ function inspect(x, owner, direction = 0, watching = false) {
       if (turn !== s.turn || actor !== s.a || tile !== landingTile(x) ||
           current?.label !== preview.label || current?.detail !== preview.detail) {
         confirm.disabled = true;
-        $('pathCost').textContent = 'This move is no longer available.';
+        ($('pathCost') || confirm).textContent = 'This move is no longer available.';
         return;
       }
       closeDialog();
@@ -155,117 +197,164 @@ function inspect(x, owner, direction = 0, watching = false) {
   // always land on the new reading, including at either end of the board.
   modalStepKeys(step => inspect(x + step, owner), 'both');
   const heading = $('modalHeading');
+  heading.dataset.reading = String(x);
+  if (veiledThreshold(x)) {
+    heading.setAttribute('aria-label', unseenEndLabel(x));
+    heading.style.color = x < 0 ? 'var(--lilac)' : 'var(--gold)';
+  }
   heading.tabIndex = -1;
   const button = m.querySelector('[data-step="' + direction + '"]');
   (button && !button.disabled ? button : heading).focus({preventScroll:true});
 }
 const guideNotes = [
   'The new faces replace the original roll, even if the result is worse.',
-  'Opposite faces are 1 and 6, 2 and 5, or 3 and 4. Under Duality, flip both dice together, even on doubles.',
-  'Keep the new result. Under Duality, the Weaver rerolls both dice together.',
+  'Opposite faces are 1 and 6, 2 and 5, or 3 and 4.',
+  'Keep the new result.',
   'The Guardian leaves your hand and stays on the Path where the traveler lands.',
   'If they decline, you can ask again. To pass the Shepherd itself, choose Give Guide.',
   'Volunteer the Martyr when another traveler reaches an unguarded Light space. It stays there until replaced.',
-  'The Fool also affects you while watching your Path under Transcendence. You cannot light the Watchfire or read the sky at Stargazer’s Point. Movement, offerings and threshold rules still apply.',
-  'You can skip a gap, but every ordinary Light Path needs a Guide before you enter the Summit.',
+  'You still move and offer Guides as usual.',
+  'You may pass over an unguarded space.',
   'Choose two Paths on the same side. Select the first again to change your choice. Travelers and Guides stay in place.',
 ];
+function guideReading(k) {
+  return '<p><b>' + guides[k][1] + '</b> · ' + guides[k][2] + '</p><p class="muted">' + guideNotes[k] + '</p>';
+}
 function guideInfo(k, owner) {
-  pop(
-    'The ' + gname(k),
-    '<p class="aqua">' +
-      guideReason(k, owner) +
-      '</p><p><b>' +
-      guides[k][1] +
-      '</b> · ' +
-      guides[k][2] +
-      '</p><p class="muted">' +
-      guideNotes[k] +
-      '</p>' + travelerBack(owner),
-  );
+  pop('The ' + gname(k),
+    '<p class="aqua">' + guideReason(k, owner) + '</p>' + guideReading(k) + travelerBack(owner));
 }
 function skyDetails(k = s.sky) {
   const closeCard = !lesson && mayPlay() && canQuiet() && s.revealed.includes(k);
   pop(
     skyname(k),
-    '<p>' +
+    (skyFlavor[k] ? pathFlavor(skyFlavor[k]) : '') + '<p>' +
       (skies[k]?.[1] || 'No Celestial is active.') +
       '</p>' +
       diceDetail(skyname(k), skyStatus(k)) +
-      (closeCard ? button('Quiet ' + skyname(k), () => play('quiet', s.spread.indexOf(k)), 'choice', true) : '') +
-      '<p>Pairs of 2–6 reveal a card. Communion lets you quiet a revealed card instead. Double ones turn all Celestials face down in place, even at a threshold.</p><h3>Revealed · ' +
-      s.revealed.length +
-      ' / 12</h3>' +
-      join(
-        s.revealed.map(
-          (i) =>
-            '<p><b>' +
-            skyname(i) +
-            '</b> · ' +
-            skies[i][1] +
-            ' <small>' +
-            skyStatus(i) +
-            '</small></p>',
-        ),
-      ),
+      (closeCard ? button('Quiet ' + skyname(k), () => play('quiet', s.spread.indexOf(k)), 'choice', true) : ''),
   );
+}
+function chooseGuideToLeave(label, commit) {
+  const held = hand().slice();
+  pop('Which guide will you leave?',
+    '<div id="watcherChoice" class="wayChoices" role="group" aria-label="' + esc(label) + '">' +
+    join(held.map((g, i) => '<button type="button" class="choice" data-way="' + i + '">' +
+      sigil(g) + '<span>The ' + gname(g) + '</span></button>')) + '</div>');
+  for (const b of m.querySelectorAll('#watcherChoice button'))
+    b.onclick = () => commit(held[+b.dataset.way]);
+  // Wake even a reduced-motion board on both open and native Escape.
+  window.CelestialWorld.layout();
+  m.addEventListener('close', window.CelestialWorld.layout, {once:true});
 }
 function watcherMenu() {
   const discovering = s.phase === 'discover' && hand().length > 0;
   if (travelPending() || !mayPlay() || (!discovering && !canReplaceWatcher())) return;
   const watcher = s.slot[here()];
+  const exchange = g => discovering ? play('discover', s.a, g) : play('replaceWatcher', g);
+  if (hand().length === 1) return exchange(hand()[0]);
+  if (window.CelestialWorld?.isSkyward?.())
+    return chooseGuideToLeave('Swap with the ' + gname(watcher), exchange);
   choose(
     'Replace the ' + gname(watcher),
     loc(here()) + ' stays guarded. Choose a companion to leave in exchange.',
     hand().map((g) => [
       'Leave the ' + gname(g) + ' · Take the ' + gname(watcher),
-      () => discovering ? play('discover', s.a, g) : play('replaceWatcher', g),
+      () => exchange(g),
     ]),
   );
 }
 
 let currentTab = 0;
+const selectedCardTab = () => lesson ? lesson.cardTab ?? 0 : currentTab;
+const collectionSides = ['Neutral', 'Dark', 'Light', null];
 function reference() {
   pop('Card collection', '<div id="catalog"></div>');
   m.classList.add('reference');
-  showCards(currentTab, false);
+  showCards(selectedCardTab(), false);
 }
-function showCards(index, focus = true) {
-  currentTab = index;
-  if (m.open) m.scrollTop = 0;
-  const tabs = ['Guides', 'Dark Paths', 'Light Paths', 'Celestials'];
-  const sides = [null, 'Dark', 'Light', null];
-  const side = sides[index];
-  let headers, rows, note;
+// Alphabetize the displayed rows without changing the deal or saved card IDs.
+const byCardName = ([a], [b]) => a.replace(/^The /, '').localeCompare(b.replace(/^The /, ''), 'en');
+function collectionTable(index) {
+  // All hands and identified watchers are public. Paths stay revealed, even
+  // after a swap. Do not read the hidden deal from a local game.
+  const companions = new Set(s.p.flatMap(p => p.h));
+  const places = new Set();
+  const stars = collectedSkies();
+  for (const x of boardNums()) {
+    const arriving = window.CelestialWorld?.arrivingAt?.(x);
+    if (isPath(x) && pathDiscovered(x)) places.add(at(x));
+    if (slot(x) && (x > 0 || (s.known[x] && !arriving))) companions.add(s.slot[x]);
+  }
+
+  // Use the ordinary effect until every other card named by the longer
+  // wording is also in this journey's collection.
+  const side = collectionSides[index];
+  let headers, rows;
   if (index === 0) {
-    headers = ['Guide', 'Group', 'Timing', 'Ability'];
-    rows = guides.map(([name, time, effect], i) => [
-      'The ' + name,
-      ['Wisdom', 'Compassion', 'Will'][Math.floor(i / 3)],
-      time,
-      effect,
-    ]);
-    note =
-      'Use each active ability once per turn. During a Fall, you may change the dice, leave a Guide or give one to a traveler here. Other actions return after landing or if the outcome changes. Threshold rolls are exempt.';
+    headers = ['Guide', 'Timing', 'Ability'];
+    rows = [guideFamilies.Wisdom, guideFamilies.Will, guideFamilies.Compassion].flatMap(group =>
+      group.filter(id => companions.has(id))
+        .map(id => ['The ' + gname(id), guides[id][1], guides[id][3] ?? guides[id][2]])
+        .sort(byCardName),
+    );
   } else if (index === 3) {
     headers = ['Celestial', 'Alignment', 'Effect'];
-    rows = Object.values(alignments).flat().map((i) => [
-      skyname(i), alignment(i), skies[i][1],
-    ]);
-    note =
-      'Celestials apply across the entire journey, including Origin and both thresholds. When effects conflict, active Paths take precedence over Celestials.';
+    const complete = {
+      [Sky.Benevolence]: places.has(Path.Observatory) && places.has(Path.TempleOfReturn),
+      [Sky.Isolation]: companions.has(Guide.Martyr),
+      [Sky.Duality]: companions.has(Guide.Alchemist),
+    };
+    rows = [alignments.Dark, alignments.Neutral, alignments.Light].flatMap(group =>
+      group.filter(id => stars.has(id))
+        .map(id => {
+          const [name, effect, detail] = skies[id];
+          return [name, alignment(id), complete[id] === false ? effect : detail ?? effect];
+        })
+        .sort(byCardName),
+    );
   } else {
-    const dark = side === 'Dark';
     headers = ['Path', 'Timing', 'Effect'];
-    rows = paths
-      .slice(dark ? 0 : 8, dark ? 8 : 16)
-      .map(([name, effect, timing, line]) => [
-        name, timing, '<div>' + pathFlavor(line) + effect + '</div>',
-      ]);
-    note =
-      ((dark ? darkLimit() : lightLimit()) === 9 ? 'All eight Paths are dealt. ' : 'Four of eight Paths are dealt. ') +
-      (dark ? 'The Precipice is the Dark threshold.' : 'The Summit is the Light threshold.');
+    const complete = {
+      [Path.BeaconHill]: companions.has(Guide.Fool),
+      [Path.Observatory]: companions.has(Guide.Fool),
+      [Path.TempleOfSilence]: stars.has(Sky.Transcendence),
+    };
+    rows = paths.flatMap(([name, effect, timing, , detail], id) =>
+      places.has(id) && (id < 8) === (side === 'Dark')
+        ? [[name, timing, complete[id] === false ? effect : detail ?? effect]] : [],
+    ).sort(byCardName);
   }
+  return '<thead><tr>' +
+    join(headers.map((h) => '<th scope="col">' + h + '</th>')) +
+    '</tr></thead><tbody>' +
+    join(
+      rows.map(
+        ([name, ...cells]) =>
+          // Only Celestials have an individual alignment.
+          '<tr data-family="' + (side || cells[0]) + '"><th scope="row">' +
+          name +
+          '</th>' +
+          join(cells.map((c, i) => '<td data-label="' + headers[i + 1] + '">' + c + '</td>')) +
+          '</tr>',
+      ),
+    ) +
+    '</tbody>';
+}
+// Other players can discover cards while this dialog is open. Keep its
+// tabs, keyboard focus and scroll container in place during room updates.
+function refreshCollection() {
+  if (!m.classList.contains('reference')) return;
+  const table = $('catalog').querySelector('table');
+  const html = collectionTable(selectedCardTab());
+  if (table.innerHTML !== html) table.innerHTML = html;
+}
+function showCards(index, focus = true) {
+  if (lesson) lesson.cardTab = index;
+  else currentTab = index;
+  if (m.open) m.scrollTop = 0;
+  const tabs = ['Guides', 'Dark Paths', 'Light Paths', 'Celestials'];
+  const sides = collectionSides;
   $('catalog').innerHTML =
     '<div role="tablist" aria-label="Card types">' +
     join(
@@ -287,23 +376,7 @@ function showCards(index, focus = true) {
     ) +
     '</div><div id="cardPanel" role="tabpanel" aria-labelledby="tab' +
     index +
-    '"><p class="muted">' +
-    note +
-    '</p><div class="cardScroll"><table><thead><tr>' +
-    join(headers.map((h) => '<th scope="col">' + h + '</th>')) +
-    '</tr></thead><tbody>' +
-    join(
-      rows.map(
-        ([name, ...cells]) =>
-          // Guides and Celestials have a group or alignment in their first data cell.
-          '<tr data-family="' + (side || cells[0]) + '"><th scope="row">' +
-          name +
-          '</th>' +
-          join(cells.map((c, i) => '<td data-label="' + headers[i + 1] + '">' + c + '</td>')) +
-          '</tr>',
-      ),
-    ) +
-    '</tbody></table></div></div>';
+    '"><div class="cardScroll"><table>' + collectionTable(index) + '</table></div></div>';
   $('catalog').querySelector('[role=tablist]').onkeydown = (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
     e.preventDefault();
@@ -317,7 +390,7 @@ function rules() {
   const skyward = window.CelestialWorld?.isSkyward?.() ?? false;
   const start = skyward ? 'Choose a star in the sky' : 'Choose a face-down Celestial above the Paths';
   const move = skyward
-    ? 'Select a highlighted island to move. Select any Path name to preview it.'
+    ? 'Select a highlighted island to move. Hover over an island or select its name on the map to preview it.'
     : 'Select a highlighted Path to move. Select the <b>i</b> on a known Path to read it first.';
   pop('How to play', `
 <p>Work together to leave a Guide on every Light Path and reach the Summit. One traveler can win for everyone.</p>
@@ -366,8 +439,36 @@ function select(id, a, v) {
 function localSeats(count, extra) {
   return travelerSeats(arr(count, i => i), extra);
 }
+function localLookName(i, base) {
+  const name = window.CelestialWorld?.styleName?.(i);
+  return name && name !== base ? name : null;
+}
+function freshLocal(names, journey) {
+  const base = defaults(4);
+  const looks = base.map((name, i) => localLookName(i, name));
+  fresh(base.map((fallback, i) => names?.[i] || looks[i] || fallback), journey);
+  if (looks.some(Boolean)) s.localLookNames = looks;
+}
+// The first deal already exists while the player is choosing the lineup.
+// Keep its cards and dice intact, and never rename a journey in progress.
+function syncStartingNames() {
+  if (practice || recovery || s.localPlayers || s.turn !== 1 || s.rolled || s.revealed.length) return;
+  const base = defaults(4);
+  const looks = base.map((name, i) => localLookName(i, name));
+  s.p.forEach((p, i) => {
+    if (p.name === (s.localLookNames?.[i] || base[i])) p.name = looks[i] || base[i];
+  });
+  if (looks.some(Boolean)) s.localLookNames = looks;
+  else delete s.localLookNames;
+}
 function setup() {
   if (!localGame()) return;
+  // Keep a manual name while the same traveler is equipped. A newly
+  // selected design supplies its own name for the next journey.
+  const names = defaults(4).map((base, i) => {
+    const look = localLookName(i, base);
+    return look === (s.localLookNames?.[i] ?? null) ? s.p[i]?.name ?? base : look || base;
+  });
   const count = s.localPlayers?.length ?? s.p.length;
   const extra = s.localExtra ?? 0;
   pop(
@@ -394,7 +495,7 @@ function setup() {
             '<label id="row' + i + '" style="--traveler:' + colors[i] + '">' +
             '<span><span id="owner' + i + '"></span><small id="ordinal' + i + '"></small></span>' +
             '<input maxlength="18" id="name' + i + '" placeholder="' + name +
-            '" value="' + esc(s.p[i]?.name ?? name) + '"></label>',
+            '" value="' + esc(names[i]) + '"></label>',
         ),
       ) +
       '</div><p class="muted">' +
@@ -426,14 +527,14 @@ function setup() {
 }
 function newJourney() {
   if (!localGame()) return;
-  const names = defaults(4).map((fallback, i) => $('name' + i).value.trim() || fallback);
+  const names = arr(4, i => $('name' + i).value.trim());
   const players = arr(+$('count').value, i => 'Player ' + (i + 1));
   closeDialog();
   if (recovery && !practice) archiveSave();
   historyStack = [];
   window.Skyward?.unpin();
   const extra = +$('localExtra').value;
-  fresh(names, $('localJourney').value);
+  freshLocal(names, $('localJourney').value);
   s.localPlayers = players;
   s.localExtra = extra;
   // Focus the prompt before opening the dialog so dismissal

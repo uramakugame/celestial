@@ -13,7 +13,7 @@ function turnCues(before, after, controlledSeats = null) {
       ? ['turnStart'] : [];
   }
   if (!['done', 'discover'].includes(before.phase) || after.phase !== 'before' || after.turn <= before.turn) return [];
-  // Only the tutorial skips intervening turns to reach the final climb.
+  // A room resync can skip several turns. Don't replay those handoffs.
   if (controlledSeats !== null && after.turn !== before.turn + 1) return [];
   if (solo) return ['turnPass'];
   const cues = [];
@@ -97,10 +97,12 @@ function presentAction(previous, cues) {
   const mover=sameTurn ? previous.p.findIndex((p,i)=>p.x!==s.p[i].x) : -1;
   const steps=mover>=0 && ['move','place','martyr','fall','hardFall'].includes(cues[0]) ? cues : null;
   if(!steps && cues.length)journeyAudio.play(cues);
+  if(previous)globalThis.CelestialWorld?.watchfireSound?.();
   if(!sameTurn)return;
   globalThis.CelestialWorld?.transfer?.(previous.p, shepherdDirection(previous, s));
   globalThis.CelestialWorld?.pathExchange?.(previous);
   globalThis.Skyward?.awaken?.(previous);
+  globalThis.CelestialWorld?.narrate?.(previous);
   if(mover>=0)travel(previous.p[mover].x,mover,steps);
   // Some flights and Guide effects begin after render, including room events.
   globalThis.CelestialReactions?.sync();

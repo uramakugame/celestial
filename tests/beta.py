@@ -92,8 +92,7 @@ def exercise(page, url):
     expect(page.locator("body.is-world #vista")).to_be_visible()
     expect(page.locator("#changeView")).to_be_hidden()
     expect(page.locator("#companions .travelerLine")).to_have_count(4)
-    expect(page.locator(".starPrompt h2")).to_have_text("Choose a Celestial")
-    expect(page.locator(".starPrompt .sub")).to_have_text("Touch a star in the sky to begin.")
+    expect(page.locator(".starPrompt")).to_have_text("Touch a star in the sky to begin.")
     expect(page.get_by_role("button", name="Set up players", exact=True)).to_have_count(0)
     expect(page.locator(".spread .back:enabled")).to_have_count(12)
     page.locator(".spread .back").first.click()
@@ -115,7 +114,7 @@ def exercise(page, url):
     page.locator("#hud-menu").click()
     expect(page.locator("#modal .menuLine")).to_contain_text("Room")
     expect(page.locator("#modal .wayChoices button")).to_have_text([
-        "Room", "How to play", "Path atlas", "Celestials", "Card collection", "Keyboard shortcuts",
+        "Room", "How to play", "Atlas", "Celestials", "Card collection", "Keyboard shortcuts",
     ])
     page.get_by_role("button", name="Room", exact=True).click()
     expect(page.locator(".viewPicker, [data-view]")).to_have_count(0)

@@ -9,7 +9,7 @@ function fixture(overrides = {}) {
   Object.assign(initial, {
     map: { '-1': 0, '-2': 1, '-3': 2, '-4': 3, 1: 8, 2: 9, 3: 10, 4: 11 },
     slot: { '-1': 0, '-2': 1, '-3': 6, '-4': 7, '-5': 8 },
-    p: names.map((name, i) => ({ name, x: 0, h: [i + 2] })),
+    p: initial.p.map((p, i) => ({ ...p, h: [i + 2] })),
     spread: Array.from({ length: 12 }, (_, i) => i),
     phase: 'before',
     ...overrides,
@@ -334,7 +334,7 @@ test('Dark movement invokes the Guardian owner and returns landing choices to th
 test('A Hard Fall adds to Undertow before the Guardian acts and leaves the traveler in control', () => {
   for (const rescue of [true, false]) {
     const game = fixture({phase:'after', dice:[2,6], rolled:true, revealed:[4,8,11]});
-    game.p[2].x = rescue ? -3 : -4;
+    game.p[2].x = rescue ? -2 : -4; // A companion passed en route cannot intervene.
     game.seen[game.p[2].x] = true;
     game.slot[1] = game.slot[-3];
     delete game.slot[-3];
@@ -357,11 +357,17 @@ test('A Hard Fall adds to Undertow before the Guardian acts and leaves the trave
     deny(match,[1],'discover',0);
     command(match,[0],'discover',0);
     deny(match,[0],'give',1,2,false); // Communion cannot reach a distant traveler.
-    const request = command(match,[0],'give',2,2,false);
-    assert.equal(request.decision,2);
-    const accepted = command(match,[2],'respond',true);
-    assert.deepEqual(accepted.game.p[0].h,[rescue?3:7]);
-    assert.deepEqual(accepted.game.p[2].h,[4,2]);
+    assert.equal(arrival.game.caughtBy,null);
+    if (rescue) {
+      deny(match,[0],'give',2,2,false);
+      assert.deepEqual(match.view().game.p[0].h,[2,3]);
+    } else {
+      const request = command(match,[0],'give',2,2,false);
+      assert.equal(request.decision,2);
+      const accepted = command(match,[2],'respond',true);
+      assert.deepEqual(accepted.game.p[0].h,[7]);
+      assert.deepEqual(accepted.game.p[2].h,[4,2]);
+    }
     const next = command(match,[0],'nextTurn');
     assert.equal(next.decision,1);
     assert.equal(next.game.landingFall,null);
@@ -380,23 +386,50 @@ test('A Hard Fall reveals just the landing Path and Guide online', () => {
   assert.deepEqual(command(match,[0],'nextTurn').game.map,game.map);
 });
 
+test('A companion at the required Hard Fall plus Undertow landing keeps the Guardian in hand', () => {
+  for (const mover of [0,1,2,3]) {
+    const game = fixture({a:mover, phase:'after', dice:[2,6], rolled:true, revealed:[4]});
+    game.p.forEach((p,i) => { if (i !== mover) p.x = -3; });
+    game.seen[-3] = true;
+    game.slot[1] = game.slot[-3];
+    delete game.slot[-3];
+    const match = createMatch(names,game);
+    deny(match,[mover],'move',-4);
+    const arrival = command(match,[mover],'move',-3);
+    assert.equal(arrival.decision,mover);
+    assert.equal(arrival.game.phase,'done');
+    assert.equal(arrival.game.landingFall,'Hard Fall');
+    assert.equal(arrival.game.caughtBy,[1,0,3,2][mover]);
+    assert.equal(arrival.game.slot[-3],undefined);
+    assert.deepEqual(arrival.game.p[1].h,[3]);
+    assert.equal(command(match,[mover],'nextTurn').game.caughtBy,null);
+  }
+});
+
 test('Ordinary Dark arrivals can offer a gift online after a rescue', () => {
   const game = fixture({phase:'after', dice:[2,5], rolled:true, revealed:[11]});
-  game.p[2].x = -1;
+  game.p[2].x = game.p[3].x = -1;
   game.seen[-1] = true;
   game.slot[1] = game.slot[-1];
   delete game.slot[-1];
   const match = createMatch(names, game);
   deny(match,[0],'give',2,2,false);
-  command(match,[0],'move',-2);
-  command(match,[1],'catchFall');
-  assert.equal(command(match,[0],'discover',0).game.p[0].h.includes(3),true);
+  deny(match,[0],'move',-2);
+  const arrival = command(match,[0],'move',-1);
+  assert.equal(arrival.decision,0);
+  assert.equal(arrival.prompt,null);
+  assert.equal(arrival.game.phase,'done');
+  assert.equal(arrival.game.caughtBy,2);
+  assert.equal(arrival.game.slot[-1],undefined);
+  deny(match,[1],'catchFall');
+  deny(match,[1],'fall');
   deny(match,[0],'give',1,2,false);
   const gift = command(match,[0],'give',2,2,false);
   assert.equal(gift.decision,2);
   assert.equal(gift.prompt.kind,'gift');
   const accepted = command(match,[2],'respond',true);
-  assert.deepEqual(accepted.game.p[0].h,[3]);
+  assert.deepEqual(accepted.game.p[0].h,[]);
+  assert.deepEqual(accepted.game.p[1].h,[3]);
   assert.deepEqual(accepted.game.p[2].h,[4,2]);
 });
 test('Rooms isolate hidden information and do not accept local-only tools', () => {
@@ -497,7 +530,7 @@ test('Only the traveler who wins Light can follow an occupied Beacon, even from 
   }
 });
 
-test('Leaving the Seer for a companion rechecks the Abyss result before following the Watchfire', () => {
+test('Leaving the Seer for a companion rechecks the Abyss result before following the Beacon', () => {
   for (const dark of [3, 4]) {
     const g = fixture({origin: -5, test: true, phase: 'after', rolled: true, dice: [5, dark]});
     g.p[0].x = g.p[2].x = -5;
@@ -521,7 +554,31 @@ test('Leaving the Seer for a companion rechecks the Abyss result before followin
   }
 });
 
-test('Stargazer’s Point grants a passive choice but rejects staying on a Light win', () => {
+test('An old checkpoint gains public journey memories, without revealing the next card or hidden Guide', () => {
+  const g = fixture({origin: -4, phase: 'after', dice: [2, 5], rolled: true});
+  g.p[0].x = -4;
+  g.seen[-4] = g.known[-4] = true;
+  delete g.story;
+  for (const p of g.p) delete p.memory;
+  const match = createMatch(names, g);
+  const before = match.view().game;
+  assert.equal(before.p[0].memory.excursion, -1);
+  assert.equal(before.p[0].memory.precipice, 0);
+  assert.equal(before.slot[-5], -1);
+  assert.equal(before.map[-3], undefined);
+  deny(match, [1], 'move', -5);
+  const after = command(match, [0], 'move', -5).game;
+  assert.equal(after.p[0].memory.precipice, 1);
+  assert.equal(after.p[1].memory.precipice, 0);
+  assert.equal(after.slot[-5], 8);
+  assert.equal(after.map[-3], undefined);
+  assert.equal(after.slot[-3], -1);
+  assert.deepEqual(after.spread, before.spread);
+  assert.equal(after.story.four, false);
+  assert.deepEqual(match.view().game, after);
+});
+
+test('Stargazer’s Point offers the active traveler a stay on a Light win and still helps companions', () => {
   const g = fixture({origin: 2, phase: 'after', rolled: true, dice: [5, 2]});
   g.p[0].x = 2;
   g.seen[2] = true;
@@ -532,9 +589,13 @@ test('Stargazer’s Point grants a passive choice but rejects staying on a Light
   delete g.slot[-2];
   const match = createMatch(names, g);
   deny(match, [1], 'stay');
-  deny(match, [0], 'stay');
   deny(match, [0], 'nextTurn');
-  assert.equal(command(match, [0], 'move', 3).game.p[0].x, 3);
+  assert.equal(command(match, [0], 'stay').game.p[0].memory.stargaze, 1);
+  deny(match, [0], 'stay');
+  const next = command(match, [0], 'nextTurn').game;
+  assert.equal(next.p[0].memory.stargaze, 1);
+  assert.equal(next.p[0].x, 2);
+  assert.equal(command(createMatch(names, g), [0], 'move', 3).game.p[0].x, 3);
   // In a separate match, a traveler still at the Point helps a companion.
   const stars = createMatch(names, {...g, a: 1, origin: 0, dice: [3, 3]});
   deny(stars, [0], 'reveal', 1);
@@ -729,6 +790,19 @@ test('A Dark roll displaces the keeper by at most one extra empty step, even wit
   }
 });
 
+test('Face-down Celestials stay in the shared collection through Communion and Quiet Skies',()=>{
+  const g=fixture({phase:'spread',rolled:true,dice:[5,5],revealed:[0,11],sky:11});
+  const match=createMatch(names,g);
+  const covered=command(match,[0],'quiet',0).game;
+  assert.deepEqual(covered.pastSkies,[0,11]);
+  assert.equal(covered.spread[0],-1);
+  const later=createMatch(names,fixture({phase:'after',rolled:true,dice:[1,1],revealed:[11,4],sky:4,pastSkies:covered.pastSkies}));
+  const reset=command(later,[0],'settleTie').game;
+  assert.deepEqual(reset.revealed,[]);
+  assert.deepEqual(reset.pastSkies,[0,4,11]);
+  assert.ok(reset.spread.every(id=>id===-1));
+});
+
 test('With Harmony, matching faces still let the active traveler reveal or quiet one Celestial', () => {
   // Harmony, Isolation and Communion are face up. The active traveler is Attuned.
   for (const action of ['reveal', 'quiet']) {
@@ -793,7 +867,7 @@ test('Communion can quiet itself at a threshold, including when every card is fa
 });
 
 
-test('Online Harmony gives Light movement on Balance even with Stargazer’s Point and Communion', () => {
+test('Online Harmony allows one step or a stay with Stargazer’s Point and Communion', () => {
   const g = observatoryGame({dice: [4, 5], revealed: [1, 11]});
   g.p[0].h.push(g.slot[-2]); // Attuned brings Light up to 5.
   delete g.slot[-2];
@@ -802,6 +876,10 @@ test('Online Harmony gives Light movement on Balance even with Stargazer’s Poi
   deny(match, [0], 'quiet', 11);
   deny(match, [0], 'settleTie');
   deny(match, [1], 'move', 1);
+  deny(match, [0], 'move', 2);
+  const stayed = command(createMatch(names, g), [0], 'stay').game;
+  assert.equal(stayed.phase, 'done');
+  assert.equal(stayed.p[0].x, 0);
   const landing = command(match, [0], 'moveOffer', 1, 0, 2).game;
   assert.equal(landing.phase, 'done');
   assert.equal(landing.p[0].x, 1);
@@ -850,7 +928,14 @@ test('Lost travelers can use Harmony to pass either threshold on Balance', () =>
     g.p[0].x = x;
     g.p[1].h.push(g.p[0].h.pop());
     if (x > 0) g.slot = {1: 0, 2: 1, 3: 6, 4: 7, 5: 8};
+    else {
+      g.p[1].x = -1; // An occupied Beacon cannot replace the one-step escape on Harmony.
+      g.seen[-1] = g.known[-1] = true;
+    }
     const match = createMatch(names, g);
+    deny(match, [0], 'stay');
+    deny(match, [0], 'move', x - 1);
+    deny(match, [0], 'move', -1);
     deny(match, [0], 'reveal', 2);
     deny(match, [0], 'quiet', 11);
     deny(match, [0], 'settleTie');
@@ -875,7 +960,7 @@ function observatoryGame(overrides = {}) {
   return g;
 }
 
-test('Only eligible off-turn travelers light the Watchfire and open Stargazer’s Point for a remote player', () => {
+test('Only eligible off-turn travelers light the Beacon and open Stargazer’s Point for a remote player', () => {
   for (const [carried, secondTraveler, transcendence, available] of [
     [true, false, false, false], [true, true, false, true],
     [false, false, false, true], [false, false, true, false], [false, true, true, false],
@@ -923,18 +1008,41 @@ test('An old committed Stargazer’s Point preview can finish once even if its k
   }
 });
 
+test('Online Stargazer’s Point lets the active traveler deselect a hidden star and use Communion', () => {
+  const match = createMatch(names, observatoryGame());
+  const hidden = match.view().game.spread;
+  const first = command(match, [0], 'reveal', 2).game;
+  assert.deepEqual(first.preview, [2]);
+  assert.deepEqual(first.spread, hidden);
+  deny(match, [1], 'reveal', 2);
+  deny(match, [0], 'quiet', 11);
+  const cleared = command(match, [0], 'reveal', 2).game;
+  assert.equal(cleared.phase, 'spread');
+  assert.deepEqual(cleared.preview, []);
+  assert.deepEqual(cleared.spread, hidden);
+  assert.deepEqual(cleared.revealed, [11]);
+  assert.deepEqual(cleared.pastSkies ?? [], []);
+  assert.equal(cleared.stats.draws, 0);
+  const closed = command(match, [0], 'quiet', 11).game;
+  assert.equal(closed.phase, 'done');
+  assert.deepEqual(closed.spread, Array(12).fill(-1));
+});
+
 test('Online Stargazer’s Point shows only two candidates and only the chosen one stays face up', () => {
   for (const chosen of [2, 9]) {
     const match = createMatch(names, observatoryGame());
     const hidden = Array(11).fill(-1).concat(11);
     deny(match,[1],'reveal',2);
+    // A discarded first pick stays hidden and cannot replace either visible candidate.
+    command(match,[0],'reveal',8);
+    assert.deepEqual(command(match,[0],'reveal',8).game.preview,[]);
     const first = command(match,[0],'reveal',2);
     assert.equal(first.decision,0);
     assert.equal(first.game.phase,'spread');
     assert.deepEqual(first.game.spread,hidden);
     assert.deepEqual(first.game.preview,[2]);
+    assert.deepEqual(first.game.pastSkies ?? [],[]);
     assert.deepEqual(first.game.revealed,[11]);
-    deny(match,[0],'reveal',2);
     deny(match,[0],'quiet',11);
     deny(match,[0],'change',2,0);
     deny(match,[0],'give',2,2,false);
@@ -956,6 +1064,7 @@ test('Online Stargazer’s Point shows only two candidates and only the chosen o
     assert.equal(last.sky,hidden[chosen]);
     assert.equal(last.stats.draws,1);
     assert.deepEqual(last.revealed,[11,hidden[chosen]]);
+    assert.deepEqual(last.pastSkies,[2,9,11],'Both public choices are remembered without revealing their positions');
     deny(match,[0],'reveal',chosen === 2 ? 9 : 2);
     deny(match,[0],'quiet',11);
   }
@@ -990,4 +1099,101 @@ test('Stargazer’s Point skips previews when quieting, on double ones or with o
   assert.equal(opened.sky,9);
   assert.equal(opened.stats.draws,1);
   assert.equal(opened.revealed.length,12);
+});
+
+test('Abandoned Monastery checks the helper’s Fool or Benevolence for both interventions', () => {
+  for (const rescue of ['Guardian', 'Martyr']) {
+    for (const [exception, allowed] of [
+      ['none', false], ['carried', true], ['watching', false], ['transcendent', true],
+      ['transcendence-alone', false], ['benevolence', true],
+    ]) {
+      const guardian = rescue === 'Guardian', helper = guardian ? 1 : 3;
+      const g = fixture({phase:'after', rolled:true, dice:guardian ? [2,4] : [4,2]});
+      g.map[2] = 15; // Abandoned Monastery
+      g.p[helper].x = 2;
+      g.seen[2] = true;
+      g.slot[2] = g.slot[-1];
+      delete g.slot[-1];
+      if (exception === 'carried') {
+        g.p[helper].h.push(g.slot[-3]);
+        delete g.slot[-3];
+      }
+      if (exception === 'watching' || exception === 'transcendent')
+        [g.slot[2], g.slot[-3]] = [g.slot[-3], g.slot[2]];
+      if (exception.startsWith('transcenden')) g.revealed.push(10);
+      if (exception === 'benevolence') g.revealed.push(2);
+      const match = createMatch(names, g);
+      const move = command(match, [0], 'move', guardian ? -2 : 1);
+      if (guardian) {
+        assert.equal(move.decision, allowed ? helper : 0);
+        if (allowed) assert.equal(command(match, [helper], 'catchFall').game.slot[-1], 3);
+        else {
+          deny(match, [helper], 'catchFall');
+          assert.equal(move.game.p[0].x, -2);
+          assert.deepEqual(move.game.p[helper].h, [3]);
+        }
+      } else if (allowed) {
+        assert.equal(command(match, [0], 'offer', helper, 5).decision, helper);
+        assert.equal(command(match, [helper], 'respond', true).game.slot[1], 5);
+      } else {
+        deny(match, [0], 'offer', helper, 5);
+        assert.equal(command(match, [0], 'offer', 0, 2).game.slot[1], 2);
+      }
+    }
+  }
+});
+
+test('A Fool watching Veiled Valley shields Shepherd recipients in either direction under Transcendence', () => {
+  for (const request of [false, true]) {
+    const g = fixture();
+    g.map[1] = 12;
+    g.slot[1] = g.slot[-3]; // Fool
+    delete g.slot[-3];
+    g.seen[1] = true;
+    const receiver = request ? 0 : 1;
+    g.p[receiver].x = 1;
+    g.origin = g.p[0].x;
+    if (request) [g.p[0].h, g.p[2].h] = [g.p[2].h, g.p[0].h];
+    else g.p[0].h.push(g.p[2].h.pop());
+    const action = request ? ['requestGuide', 1] : ['give', 1, 2, true];
+    deny(createMatch(names, g), [0], ...action);
+    g.revealed = [10];
+    const match = createMatch(names, g);
+    const offer = command(match, [0], ...action);
+    assert.equal(offer.decision, 1);
+    assert.deepEqual(offer.game.p[receiver].h, g.p[receiver].h);
+    const accepted = command(match, [1], 'respond', true, ...(request ? [3] : []));
+    assert.deepEqual(accepted.game.p[receiver].h, request ? [4,3] : [3,2]);
+    assert.deepEqual(accepted.game.usedGuides, [4]);
+    g.p[receiver].h.push(g.slot[-1]);
+    delete g.slot[-1];
+    deny(createMatch(names, g), [0], ...action);
+  }
+});
+
+test('A restored Monastery cancels stale rescue requests and preserves legal offers', () => {
+  const {restoreMatch} = require('../match');
+  for (const guardian of [true,false]) {
+    const g = fixture({phase:'after',rolled:true,dice:guardian ? [2,4] : [4,2]});
+    g.seen[2] = true;
+    g.p[guardian ? 1 : 3].x = 2;
+    g.slot[2] = g.slot[-1];
+    delete g.slot[-1];
+    const match = createMatch(names, g);
+    command(match,[0],'move',guardian ? -2 : 1);
+    if (!guardian) command(match,[0],'offer',3,5);
+    const checkpoint = match.checkpoint();
+    checkpoint.game.map[2] = 15;
+    const restored = restoreMatch(checkpoint).view();
+    assert.equal(restored.decision, 0);
+    assert.equal(restored.prompt, null);
+    assert.equal(restored.game.phase, guardian ? 'after' : 'offer');
+    assert.deepEqual(restored.game.dice, g.dice);
+    if (!guardian) {
+      checkpoint.game.p[2].h.push(checkpoint.game.p[0].h.pop());
+      assert.equal(restoreMatch(checkpoint).view().game.phase, 'after');
+    }
+    checkpoint.game.revealed = [2];
+    assert.equal(restoreMatch(checkpoint).view().decision, guardian ? 1 : 3);
+  }
 });

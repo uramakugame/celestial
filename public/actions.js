@@ -1,6 +1,6 @@
 // Both tables use the same move vocabulary. Only a local playtest can set dice.
-// Selecting a legal spread position commits the roll. Under Stargazer’s Point
-// the first selection also commits to awakening rather than quieting a card.
+// Selecting a legal spread position commits the roll. Clearing the first
+// hidden Stargazer pick restores Communion, without reopening the dice.
 function selectCelestial(index, closing) {
   if (!Number.isInteger(index) || index < 0 || index >= s.spread.length ||
       !skyOpportunity() || s.revealed.includes(s.spread[index]) !== closing ||

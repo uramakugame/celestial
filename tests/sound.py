@@ -208,7 +208,7 @@ def adaptive_music(page, url):
     check_level(quiet=True)
     page.locator("#learnHome").click()
     page.wait_for_function("lesson?.steps.length === 1")
-    page.evaluate("lessonFinalClimb(); render()")
+    page.locator(".lessonTarget").filter(has_text="Begin").first.click()
     check_level(quiet=True)
     page.locator("#returnGame").click()
     expect(page.locator("#home")).to_be_visible()

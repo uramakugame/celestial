@@ -3,7 +3,6 @@
 .is-world #table .skyRow {
   --touch:clamp(42px,4.6vw,68px);
   --star:clamp(38px,min(4vw,6.55svh),60px);
-  --name:clamp(10px,.85vw,14px);
   position:absolute;
   width:71%;
   height:8svh;
@@ -81,10 +80,31 @@
   touch-action:manipulation;
   -webkit-tap-highlight-color:transparent;
 }
+.is-world #skyReadings .Dark,
 .is-world #table .skyRow .spread button.face.Dark {--glimmer:#e1c6ff;--haze:#ae87ff}
+.is-world #skyReadings .Light,
 .is-world #table .skyRow .spread button.face.Light {--glimmer:#ffe4a0;--haze:#ffc862}
+.is-world #skyReadings .Neutral,
 .is-world #table .skyRow .spread button.face.Neutral {--glimmer:#aff8e6;--haze:#66e9d5}
 .is-world #table .skyRow .spread button:disabled {pointer-events:none}
+.is-world #modal:has(#skyReadings) {width:min(92vw,700px);padding:clamp(16px,3svh,30px)}
+#skyReadings dl {margin:0}
+#skyReadings dl>div {
+  display:grid;grid-template-columns:12rem minmax(0,1fr);gap:.75em;align-items:center;
+  padding:.75em 0;
+}
+#skyReadings dl>div+div {border-top:1px solid var(--line)}
+#skyReadings dt {
+  display:grid;grid-template-columns:2rem 1fr;column-gap:.42em;align-items:center;
+  font:normal 1.15rem/1.2 var(--serif);color:var(--glimmer)
+}
+#skyReadings .firmamentSeal {width:2rem;grid-row:span 2}
+#skyReadings small {grid-column:2;font:normal .75rem var(--sans);color:#c6cfe4}
+#skyReadings dd {margin:0;color:#f2eedd;text-wrap:pretty}
+@media(max-width:600px) {
+  #skyReadings dl>div {grid-template-columns:1fr;gap:.2em}
+  #skyReadings dd {margin-left:2.5rem}
+}
 .is-world #table .skyRow .spread button:focus-visible {outline:1px solid #fff7d3;outline-offset:0}
 .is-world #table .skyRow .firmamentBody {
   display:block!important;
@@ -155,24 +175,68 @@
   50% {opacity:.9;transform:translate(-50%,-50%) scale(1.06)}
 }
 @keyframes astralOrbit {to {transform:rotate(1turn)}}
-.is-world #table .skyRow .spread .starName {
+.is-world #table .skyRow .spread .starName,
+#vista .guideName,
+#vista .pathName {
   position:absolute;
+  font:normal clamp(10px,.85vw,14px)/1.1 Georgia,serif;
+  text-shadow:0 0 6px #020519,0 1px 3px #000,0 0 13px #090c22;
+  color:var(--glimmer);
+}
+.is-world #table .skyRow .spread .starName {
   top:calc(50% + var(--star) * .51 + 3px);
   left:50%;
   transform:translateX(-50%);
-  font:normal var(--name)/1.1 Georgia,serif;
-  text-shadow:0 0 6px #020519,0 1px 3px #000,0 0 13px #090c22;
   white-space:nowrap;
+}
+#vista .guideName,
+#vista .pathName {
+  top:0;
+  left:0;
+  width:max-content;
+  text-align:center;
+  white-space:pre;
+  pointer-events:none;
+}
+#vista .pathName:not([data-cue=""])::after {
+  content:attr(data-cue);
+  display:block;
+  margin-top:3px;
+  font:600 12px/1.1 -apple-system,system-ui,sans-serif;
+  color:#e5e8f3;
+}
+@media (max-width:1119px) {
+  #vista .guideName,
+  #vista .pathName {font-size:12px}
+}
+@media (max-width:539px),(max-height:479px) {
+  #vista .pathName:not([data-cue=""])::after {font-size:10px}
+}
+#vista .pathName[data-cue="Offer a guide"]::after {
+  --rule:14px;
+  margin-top:3px;
+  padding-inline:calc(var(--rule) + 6px);
   color:var(--glimmer);
+  font:italic 17px/1.15 Georgia,serif;
+  text-shadow:0 1px 3px #03091c,0 0 8px #03091c;
+  background:
+    linear-gradient(to right,transparent,currentColor) left center/var(--rule) 1px no-repeat,
+    linear-gradient(to left,transparent,currentColor) right center/var(--rule) 1px no-repeat;
+}
+@media (max-width:539px),(max-height:479px) {
+  #vista .pathName[data-cue="Offer a guide"]::after {--rule:6px;font-size:14px}
 }
 .is-world #table .skyRow .spread .mutedSky .starName {text-decoration:line-through;color:#d1dae6}
 .is-world #table .skyRow .spread .starHint {
-  position:absolute;
   top:calc(100% + 4px);
   left:50%;
+  max-width:min(260px,27vw);
+}
+.is-world #table .skyRow .spread .starHint,
+#vista .pathHint {
+  position:absolute;
   padding:8px 15px;
   width:max-content;
-  max-width:min(260px,27vw);
   font:normal 13px/1.36 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
   border:1px solid color-mix(in srgb,var(--glimmer) 33%,transparent);
   border-radius:13px;
@@ -186,12 +250,33 @@
   transform:translate(-50%,-4px);
   transition:opacity .16s,visibility .16s,transform .16s;
 }
-.is-world #table .skyRow .starHint strong {
+#vista .pathHint {
+  z-index:1;
+  pointer-events:none;
+  max-width:min(260px,calc(100% - 24px));
+  box-sizing:border-box;
+  text-wrap:balance;
+  color:#eeeef8;
+}
+#vista .pathHint.visible {opacity:1;visibility:visible;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce) {
+  #vista .pathHint {transition:none}
+}
+.is-world #table .skyRow .starHint strong,
+#vista .pathHint strong {
   display:block;
   font:normal 16px/1.32 Georgia,serif;
   color:var(--glimmer);
 }
-.is-world #table .skyRow .starHint span {display:block;color:#eeeef8;margin-top:5px}
+.is-world #table .skyRow .starHint span,
+#vista .pathHint span {display:block;color:#eeeef8;margin-top:5px}
+#vista .pathHint .secondName {
+  margin-top:9px;
+  padding-top:8px;
+  border-top:1px solid color-mix(in srgb,var(--glimmer) 26%,transparent);
+}
+#vista .pathHint :empty {display:none}
+#vista .mapGuide {color:color-mix(in srgb,var(--glimmer) 72%,white);}
 .is-world #table .skyRow button:enabled:is(:hover,:focus-visible) {z-index:1}
 .is-world #table .skyRow button:enabled:is(:hover,:focus-visible) .firmamentSeal {
   transform:translate(-50%,-50%) scale(1.2);

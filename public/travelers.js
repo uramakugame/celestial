@@ -29,6 +29,20 @@ const drawTraveler = (() => {
     const near=(upper,lower,lift=0)=>arm(19,29+g.breath-lift*k,turn(103,upper),turn(45,lower));
     const far=(upper,lower,lift=0)=>arm(29+k,28+g.breath-lift*k,turn(31,upper),turn(-26,lower));
     switch(kind) {
+      case 'steady':
+      case 'rise': {
+        // The free palm meets the other traveler's hand. The helper braces
+        // low, then both straighten and draw their elbows back in.
+        const helper=kind==='steady';
+        const bend=smooth(.15,.36)*(1-smooth(.40,.72));
+        g.rescue=true;
+        g.breath=Math.round((helper?2:3)*bend);
+        g.lean=(helper?4:2)*k+2*bend;
+        g.nod=(helper?1.8:-1)*bend+1.4*arc(.65,.89);
+        g.near=near(115,32,2);
+        g.far=far(helper?12+22*bend:10-18*bend,helper?-26+29*bend:-22-24*bend);
+        break;
+      }
       case 'thanks': {
         const bow=smooth(.09,.32)*(1-smooth(.51,.82));
         g.lean=4*bow;
@@ -153,11 +167,13 @@ const drawTraveler = (() => {
       else stamp(hx-2,hy-2,pal,['.###.','#jii#','#irr#','#lll#','.###.']);
     }
     // Traveler's jacket, far arm, hand and lantern held clear of the silhouette.
-    if(g?.far)sleeve(g.far);
+    if(g?.far)sleeve(g.far,g.rescue);
     else stamp(28,26+b,{'#':ink,a:c[0],d:c[2],e:c[3],f:c[4],b:leather,g:gold,i:f[2],j:f[3]},[
       '####......','aed##...##','aeefd##jji','daeeeg#ii#','#addaib##.','.##aab#...','...###....'
     ]);
-    const palmX=g?.far?.[2]??36,palmY=g?.far?.[3]??28+b;
+    // Tuck the lantern against the cloak to free the outstretched hand.
+    const lamp=g?.rescue?g.near:g?.far;
+    const palmX=lamp?.[2]??36,palmY=lamp?.[3]??28+b;
     const X=palmX+1+sway,Y=palmY+4-t;
     line(ink,palmX,palmY,X+3,Y-2,X+5,Y,X+5,Y+2);line(gold,palmX+1,palmY,X+3,Y-3);
     stamp(X,Y,{'#':ink,a:leather,b:metal,c:gold,d:glint,e:'#fffde1',f:'#ff8224'},[
@@ -258,7 +274,7 @@ const drawTraveler = (() => {
       '........##oorrrrs##.....',
       '..........#######.......'
     ]);
-    if(g && g.k>.45 && g.kind!=='help') {
+    if(g && !g.rescue && g.k>.45 && g.kind!=='help') {
       const joy=g.kind==='cheer';
       if(g.kind==='ohno') {
         for(const x of [23,30]){
@@ -418,7 +434,8 @@ const drawTraveler = (() => {
     const step=inAir?Math.round(1.6*Math.sin(walk*Math.PI)):0;
     const brace=pose?.brace>.32?(pose.backward?-1:1):0;
     const sway=brace?2*brace:inAir?-1:Math.round(.72*Math.sin(time*2.7));
-    const action=reaction && !inAir && !pose && reactionFrame(style,reaction,design,gestures);
+    const gesture=pose?.assistance || (!inAir && !pose && reaction);
+    const action=gesture && reactionFrame(style,gesture,design,gestures);
     let runs=action?.runs;
     if(!runs){
       const key=[style,wind,breath,blink,step,sway,brace].join();
