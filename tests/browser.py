@@ -1118,10 +1118,18 @@ def exercise(page):
     click("Reveal Celestial 1")
     assert not opening.is_visible()
     state("!recovery && Object.keys(localStorage).some(k=>k.includes('backup') && localStorage.getItem(k)==='{}')")
+    # A reload reads the saved turn without writing it. A real roll makes
+    # the first new save attempt, which can finish asynchronously under Web Locks.
+    page.wait_for_function("document.getElementById('saved').textContent === 'Saved locally' && JSON.parse(localStorage.getItem(saveKey)).phase === 'before'")
+    saved_turn = page.evaluate("localStorage.getItem(saveKey)")
     page.add_init_script("Storage.prototype.setItem = () => {throw new Error('disabled')}")
     page.reload()
     assert not opening.is_visible()
+    state("s.phase === 'before' && !s.rolled")
+    click("Roll dice")
+    page.wait_for_function("document.getElementById('saved').textContent === 'Session only'")
     assert page.locator("#saved").inner_text() == "Session only"
+    assert page.evaluate("s.rolled && localStorage.getItem(saveKey)") == saved_turn
     assert not errors, errors
 
 
