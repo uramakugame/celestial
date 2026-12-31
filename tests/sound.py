@@ -243,8 +243,9 @@ def adaptive_music(page, url):
         page.locator("#roomButton").click()
         page.locator("#leaveRoom").click()
         page.locator("#confirmLeave").click()
-        page.locator("#openLobby").click()
-        check_level(quiet=True)
+    # Both the hosted and exported builds put local play behind Begin journey.
+    page.locator("#openLobby").click()
+    check_level(quiet=True)
     page.emulate_media(reduced_motion="no-preference")
     page.locator("#localPlay").click()
     expect(page.locator(".stage")).to_be_visible()

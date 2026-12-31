@@ -65,6 +65,11 @@ def exercise(page):
             .map(face => face.closest('.die').classList.contains('dark') ? 'Dark' : 'Light')""")
         assert sorted(moving) == sorted(expected), (moving, expected)
 
+    def check_light_bonus(face):
+        light = page.locator(".stage .dice .die:not(.dark)")
+        assert light.locator("small").text_content() == f"Light {face} + 1"
+        assert light.get_attribute("aria-label").endswith(f"Light die, showing {face}, plus 1, total {face + 1}")
+
     def oppression_prompt(dark, duality=False):
         state("s.phase === 'oppression' && !s.rollNotes.length && !pickingSky()")
         assert page.locator(".stage h2").text_content() == (
@@ -210,11 +215,21 @@ def exercise(page):
     state("document.documentElement.scrollHeight === innerHeight")
     move(2)
     click("The Shepherd")
+    state("hand().length === 1 && hand()[0] === Guide.Wanderer")
     click("Swap with the Shepherd")
-    click("Leave the Wanderer · Take the Shepherd")
-    state("s.slot[2] === 7 && hand().includes(4)")
+    state("!m.open && s.slot[2] === Guide.Wanderer && hand()[0] === Guide.Shepherd")
     click("↶ Undo")
     state("s.slot[2] === 4 && hand().includes(7)")
+    # Two companions still require an explicit choice.
+    preset("Shepherd · send either Guide")
+    click("Swap with the Shepherd")
+    assert page.locator("dialog .choice").all_text_contents() == [
+        "Leave the Seer · Take the Shepherd", "Leave the Weaver · Take the Shepherd",
+    ]
+    click("Leave the Weaver · Take the Shepherd")
+    state("!m.open && s.slot[2] === Guide.Weaver && hand().join() === '0,4'")
+    click("↶ Undo")
+    state("s.slot[2] === Guide.Shepherd && hand().join() === '0,2'")
     page.emulate_media(reduced_motion="no-preference")
     # Fix the replacement die, independent of SVG stars and deck randomness.
     page.evaluate("die = () => 1")
@@ -317,20 +332,20 @@ def exercise(page):
     click("Take the Wanderer")
     page.evaluate("() => {roll([4,5]); render()}")
     state("hand().length===1 && scores().join()==='5,5' && result()==='Balance'")
-    assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
+    check_light_bonus(4)
     page.evaluate("() => {me().h.push(s.slot[-2]); delete s.slot[-2]; render()}")
-    assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
+    check_light_bonus(4)
     state("scores().join()==='5,5' && result()==='Balance'")
     page.evaluate("() => {roll([5,4]); render()}")
     state("scores().join()==='6,4' && result()==='Light' && !routes().some(r=>r.effects.includes('Light 6'))")
     # Reversal cannot turn a natural Dark 6 into a Hard Fall against Attuned Light 5.
     page.evaluate("() => {s.revealed.push(Sky.Reversal); roll([5,6]); render()}")
     state("active(Sky.Reversal) && result()==='Balance' && scores().join()==='6,6' && !hardFall()")
-    assert "Light 5 + 1 = 6" in page.locator(".dice").text_content()
+    check_light_bonus(5)
     # The Fool ignores Reversal but never the Attuned bonus.
     page.evaluate("() => {[hand()[1],s.slot[1]]=[s.slot[1],hand()[1]]; roll([4,6]); render()}")
     state("protectedByFool() && scores().join()==='5,6' && hardFall()")
-    assert "Light 4 + 1 = 5" in page.locator(".dice").text_content()
+    check_light_bonus(4)
     preset("Guided tie")
     assert choices() == []
     page.locator(".spread .back").first.click()
@@ -379,7 +394,7 @@ def exercise(page):
     assert "1 revealed · 1 in effect" in page.locator(".sky").text_content()
     assert "Undertow +1 required" in page.locator(".stage .sub").inner_text()
     page.locator(".tile.here").click()
-    assert "Celestials apply here" in page.locator("#modal").inner_text()
+    assert "No Guide can watch over this Path." in page.locator("#modal").inner_text()
     click("Close")
     move(-3)
     page.reload()
@@ -576,6 +591,11 @@ def exercise(page):
     preset("Stargazer’s Point · Communion")
     state("active(Sky.Harmony) && result()==='Celestial' && observing() && pickingSky() && canQuiet()")
     assert not choices()
+    first = page.evaluate("s.spread.indexOf(Sky.Eclipse) + 1")
+    click(f"Inspect Celestial {first}")
+    state("s.preview.length===1 && !canQuiet() && s.stats.draws===0")
+    click(f"Deselect Celestial {first}")
+    state("!s.preview.length && canQuiet() && s.stats.draws===0 && s.revealed.length===3")
     for sky in ["Eclipse", "Reversal"]:
         index = page.evaluate("name => s.spread.indexOf(Sky[name]) + 1", sky)
         page.locator(f".spread .back:nth-child({index})").click()
@@ -633,7 +653,7 @@ def exercise(page):
     state("!hand().length && s.slot[1]===Guide.Weaver && canUse(Guide.Weaver)")
     assert page.get_by_role("button", name="Use the Weaver", exact=True).is_visible()
 
-    # At the Shrine, Benevolence makes dice actions available as soon as the dice land.
+    # At the Oathstone, Benevolence makes dice actions available as soon as the dice land.
     preset("Abandoned Monastery + Transcendence")
     page.evaluate("""() => {
         s.map[1] = Path.ShrineOfVows
@@ -645,9 +665,14 @@ def exercise(page):
     }""")
     click("Roll dice")
     state("result()==='Balance' && scores().join()==='5,5' && canUse(Guide.Alchemist) && canUse(Guide.Seer)")
-    assert page.get_by_role("button", name="Stay here", exact=True).is_visible()
+    assert choices() == [1]
+    assert page.locator('.tile.here.reachable .distance').inner_text() == "Stay"
+    assert not page.get_by_role("button", name="Stay here", exact=True).count()
     check_prompt(initial_layout)
     state("active(Sky.Benevolence) && s.phase==='after' && s.dice.join()==='4,5'")
+    move(1)
+    state("here()===1 && s.phase==='done' && !usedGuide(Guide.Seer) && !usedGuide(Guide.Alchemist)")
+    click("↶ Undo")
     assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
     click("Change Dark die, showing 5")
     panes = page.locator("dialog .diePane")
@@ -683,7 +708,7 @@ def exercise(page):
     move(1)
     state("s.phase==='done' && !canUse(Guide.Shepherd) && !usedGuide(Guide.Shepherd)")
     page.locator(".seat.active .gCard").filter(has_text="Shepherd").click()
-    assert "Abandoned Monastery" in page.locator("#modal .aqua").inner_text()
+    assert page.locator("#modal .aqua").inner_text() == "You cannot invoke Guides here."
     click("Close")
 
     preset("Veiled Valley · Martyr")
@@ -691,11 +716,9 @@ def exercise(page):
     click("Ask Pearl · Martyr")
     click("Pearl offers Martyr")
     click("Swap with the Martyr")
-    click("Leave the Weaver · Take the Martyr")
-    state("here()===1 && !recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
+    state("!m.open && here()===1 && !recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
     click("Swap with the Weaver")
-    click("Leave the Martyr · Take the Weaver")
-    state("hand()[0]===Guide.Weaver && s.slot[1]===Guide.Martyr")
+    state("!m.open && hand()[0]===Guide.Weaver && s.slot[1]===Guide.Martyr")
 
     # Distant giving is closed even under Communion. A player at the landing
     # can still accept a local gift after a Fall or Hard Fall.
@@ -766,11 +789,15 @@ def exercise(page):
     preset("Shepherd · request")
     click("Use the Shepherd")
     click("Ask Pearl for a Guide")
+    assert page.locator("#modal .choice").all_text_contents() == ["Accept", "Decline"]
     click("Decline")
     state("!hand().length && canUse(Guide.Shepherd) && s.p[1].h.length===2")
     click("Use the Shepherd")
     click("Ask Pearl for a Guide")
-    click("Give the Wanderer")
+    click("Accept")
+    state("!hand().length && !usedGuide(Guide.Shepherd) && s.p[1].h.length===2")
+    assert page.locator("#modal .choice").all_text_contents() == ["Send the Guardian", "Send the Wanderer"]
+    click("Send the Wanderer")
     state("""s.phase==='before' && hand().join()==='7' && s.p[1].h.join()==='3' &&
         s.slot[2]===Guide.Shepherd && usedGuide(Guide.Shepherd) && !canUse(Guide.Shepherd)""")
     page.reload()
@@ -800,7 +827,11 @@ def exercise(page):
     preset("Stargazer’s Point · passing through")
     state("observing() && result()==='Light' && here()===2 && at(here())===Path.Observatory")
     assert not page.get_by_role("button", name="Keep watch", exact=True).count()
-    assert 2 not in choices() and 3 in choices()
+    assert 2 in choices() and 3 in choices()
+    click("Stargaze")
+    state("s.phase==='done' && here()===2 && me().memory.stargaze===1 && observing()")
+    click("↶ Undo")
+    state("s.phase==='after' && me().memory.stargaze===0 && observing()")
     move(3)
     state("s.phase==='offer' && observing()")
     page.locator(".stage").get_by_role("button", name="The Seer", exact=True).click()
@@ -854,9 +885,9 @@ def exercise(page):
 
     preset("Stargazer’s Point · the Fool")
     state("!canWatch(0) && !canWatch(1) && !canKeepWatch()")
+    assert 2 not in choices() and not page.get_by_role("button", name="Stargaze", exact=True).count()
     click("Swap with the Fool")
-    click("Leave the Seer · Take the Fool")
-    state("!canWatch(0) && canWatch(1) && !canKeepWatch()")
+    state("!m.open && hand()[0]===Guide.Fool && s.slot[2]===Guide.Seer && !canWatch(0) && canWatch(1) && !canKeepWatch()")
 
     # The Hard Fall reaches the Seer. Rerolling into a regular Fall stops one platform sooner.
     preset("Seer · catch a fall")
@@ -1052,9 +1083,14 @@ def exercise(page):
             page.get_by_role("tab", name=tab).click()
             page.get_by_role("tab", name=tab).hover()
             state("""document.querySelector('.cardScroll').scrollWidth<=document.querySelector('.cardScroll').clientWidth""")
-            expected = {"Dark Paths": "rgb(209, 184, 255)", "Light Paths": "rgb(255, 220, 145)"}
+            expected = {
+                "Guides": "rgb(151, 243, 224)",
+                "Dark Paths": "rgb(209, 184, 255)",
+                "Light Paths": "rgb(255, 220, 145)",
+                "Celestials": "rgb(243, 211, 150)",
+            }
             selected = page.get_by_role("tab", name=tab, selected=True)
-            assert selected.evaluate("el => getComputedStyle(el).backgroundColor") == expected.get(tab, "rgb(243, 211, 150)")
+            assert selected.evaluate("el => getComputedStyle(el).backgroundColor") == expected[tab]
         click("Close")
         move(2)
         state("s.phase==='offer' && !usedGuide(7)")

@@ -258,18 +258,32 @@ def delayed_join_and_reconnect(browser, url):
         page.wait_for_function("online?.match && s.phase === 'spread'")
         page.keyboard.press("Escape")
     assert guest.evaluate("s") == host.evaluate("s")
-    # Hold off auto-reconnect until we have missed exactly one action.
+    # Drop the link after the server accepts the reveal but before this
+    # client applies it. Once a traveler is offline the room cannot advance.
     guest.evaluate("""() => {
       const socket = session.socket;
       window.seatBefore = online.you;
       socket.io.reconnection(false);
-      socket.io.engine.close();
+      const receive = acceptUpdate;
+      acceptUpdate = (client, next) => {
+        if (next.match?.game.phase !== 'before') return receive(client, next);
+        acceptUpdate = receive;
+        socket.io.engine.close();
+      };
     }""")
-    guest.wait_for_function("!session.ready")
     host.locator(".spread .back:enabled").first.click()
     host.wait_for_function("s.phase === 'before'")
+    guest.wait_for_function("!session.ready && s.phase === 'spread'")
+    for page in (host, guest):
+        expect(page.locator("#wayHome")).to_be_visible()
+        assert page.evaluate("mainTable.inert && !!pausedTraveler()")
+    expect(host.locator("#wayRoom")).to_be_visible()
+    expect(guest.locator("#wayRoom")).to_be_hidden()
     guest.evaluate("session.socket.connect() && true")
     guest.wait_for_function("session.ready && s.phase === 'before'")
+    for page in (host, guest):
+        expect(page.locator("#wayHome")).to_be_hidden()
+        assert page.evaluate("!mainTable.inert && !pausedTraveler()")
     assert guest.evaluate("online.you === seatBefore && heardCues.length === 0")
     assert guest.evaluate("s") == host.evaluate("s")
     host.get_by_role("button", name="Roll dice", exact=True).click()

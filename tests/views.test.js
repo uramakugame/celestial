@@ -75,6 +75,7 @@ class Element {
     return (!tag||tag.toUpperCase()===this.tagName)&&cls.every(k=>this.classList.contains(k));
   }
   closest(s){return this.matches(s)?this:this.parentNode?.closest(s)}
+  contains(node){return this===node || this.all().includes(node)}
   all(){return this.children.flatMap(c=>[c,...c.all()])}
   querySelectorAll(list){
     const out=[];
@@ -106,7 +107,7 @@ test('An offline lobby with a collapsed title never draws a skyline at zero scal
   assert.equal(skyline.firstChild.width,undefined);
   assert.doesNotMatch(read('world.css'),/^#foyer:has\(#offlineIntro|^#offlineIntro/m);
 });
-function boot(local=storage(),reduceMotion=false,fetch,{production=false,search='',observeView}={}){
+function boot(local=storage(),reduceMotion=false,fetch,{production=false,search='',hash='',observeView}={}){
   const html=production
     ? read('index.html').replace(/<!-- local only -->[\s\S]*?<!-- \/local only -->/g,'')
     : read('index.html').replace('<body>','<body data-local-play>');
@@ -124,7 +125,7 @@ function boot(local=storage(),reduceMotion=false,fetch,{production=false,search=
   };
   let queue=[],now=1000;
   const context={structuredClone,document,console,fetch,TextEncoder,AbortSignal,performance:{now:()=>now},ResizeObserver:class{constructor(callback){this.callback=callback}observe(el){if(el.id==='haven')el.onResize=this.callback}},matchMedia:q=>({matches:reduceMotion && q.includes('prefers-reduced-motion')}),
-    localStorage:local,sessionStorage:session,location:{search,protocol:'https:',href:'https://example.test/'},URL,
+    localStorage:local,sessionStorage:session,location:{search,hash,protocol:'https:',href:'https://example.test/'},URL,
     requestAnimationFrame:f=>queue.push(f),setTimeout(){},clearTimeout(){},innerWidth:1450,innerHeight:890,devicePixelRatio:1,
     addEventListener(name,fn,opt){
       if(name==='resize')resizeEvents.push(fn);
@@ -163,6 +164,35 @@ function boot(local=storage(),reduceMotion=false,fetch,{production=false,search=
   }
   return {context,document,$,run,flush,resize,press};
 }
+test('Practice and Moments links open on development and restore the selected scene and perspective',()=>{
+  const preview = hash => boot(storage(),true,undefined,{search:'?preview=1',hash});
+  const menu = preview('#practice');
+  assert.ok(menu.$('modal').open && menu.$('practiceSearch'));
+  assert.equal(menu.$('practiceTopic').options.length,menu.run('practiceTopics().length')+1);
+  assert.equal(menu.$('practiceList').querySelectorAll('button').length,
+    menu.run('practiceTopics(true).flatMap(([,items])=>items).length'));
+
+  const {$,run} = preview('#moments');
+  const groups = $('momentGroup'), scenes = $('momentScene');
+  const topic = value => {groups.value=value;groups.onchange()};
+  assert.equal(groups.options.length,run('new Set(momentScenes().map(row=>row.group)).size'));
+  topic('Sharing Guides');
+  $('momentViews').children[1].click();
+  const scene = scenes.value;
+  assert.equal(run('practice.momentViewer'),1);
+  topic('The Precipice');
+  assert.equal(scenes.options.length,9);
+  topic('Sharing Guides');
+  assert.equal(scenes.value,scene);
+  assert.equal(run('practice.momentViewer'),1);
+  $('momentExit').click();
+  assert.ok(!$('momentTour') && run('!practice'));
+  for (const hash of ['#practice','#moments']) {
+    const beta = boot(storage(),true,undefined,{production:true,search:'?preview=1',hash});
+    assert.ok(!beta.$('practiceSearch') && !beta.$('momentTour') && beta.run('typeof practicePreview==="undefined"'));
+  }
+});
+
 function choose(client,which) {
   const pick=client.document.querySelector('.viewPicker [data-view="'+which+'"]');
   assert.ok(pick);

@@ -169,10 +169,13 @@ def exercise(page):
     assert page.locator("#lessonStrip").count() == 0
     assert page.evaluate("localStorage.getItem(saveKey) === null")
 
-    # The hosted build puts local play on the entry form. The exported file
-    # offers it directly on the title. Exercise both possible handoffs on the Table.
-    if page.locator("#openLobby").is_visible():
-        page.locator("#openLobby").click()
+    # Both builds now offer local play and the tutorial after Begin journey.
+    page.locator("#openLobby").click()
+    page.locator("#learnEntry").click()
+    check("tutorialFromHome && lesson.steps.length === 1")
+    page.locator("#returnGame").click()
+    page.locator("#entry").wait_for()
+    assert page.evaluate("!lesson && localStorage.getItem(saveKey) === null")
     page.locator("#localPlay").click()
     page.locator("#table").wait_for()
     snapshot = "[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]"
