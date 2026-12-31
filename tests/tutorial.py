@@ -178,8 +178,17 @@ def exercise(page):
     assert page.evaluate("!lesson && localStorage.getItem(saveKey) === null")
     page.locator("#localPlay").click()
     page.locator("#table").wait_for()
-    snapshot = "[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]"
-    untouched = page.evaluate(snapshot)
+    def saved_turn():
+        # The visible board updates before Web Locks finish saving. Compare
+        # complete turns, including the exact persisted revision, on both sides.
+        page.wait_for_function("""() => {
+            const saved = JSON.parse(localStorage.getItem(saveKey));
+            return localSave.status === 'Saved locally' && saved &&
+                saved.saveRevision === localSave.revision && saved.phase === s.phase;
+        }""")
+        return page.evaluate("[JSON.stringify(s),JSON.stringify(historyStack),localStorage.getItem(saveKey)]")
+
+    untouched = saved_turn()
     start()
     click("Previous tutorial step")
     check("s.dice.join()==='2,5' && canUse(Guide.Seer)")
@@ -198,7 +207,7 @@ def exercise(page):
     # the lobby's original loop uninterrupted.
     assert page.evaluate("musicLoops.length === 1")
     assert page.locator("#lessonStrip").count() == 0
-    assert page.evaluate(snapshot) == untouched
+    assert saved_turn() == untouched
 
     # Re-enter from an in-progress local game. The board, previous moves
     # and saved game must all survive learning and finishing a second time.
@@ -207,7 +216,7 @@ def exercise(page):
     click("Reveal Celestial 1")
     if page.locator("#opening").is_visible():
         page.keyboard.press("Escape")
-    initial = page.evaluate(snapshot)
+    initial = saved_turn()
     page.set_viewport_size({"width": 390, "height": 844})
     start()
     check("document.documentElement.scrollWidth<=innerWidth")
@@ -218,7 +227,7 @@ def exercise(page):
     finish()
     step("Finish tutorial")
     assert page.evaluate("!lesson && !document.querySelector('#lessonStrip')")
-    assert page.evaluate(snapshot) == initial
+    assert saved_turn() == initial
 
     # An interlude in the tutorial must also leave practice and its undo stack alone.
     click("Playtest")
@@ -231,7 +240,7 @@ def exercise(page):
     click("Exit tutorial")
     assert page.evaluate(practice) == before
     click("Return to journey")
-    assert page.evaluate(snapshot) == initial
+    assert saved_turn() == initial
     assert not errors, errors
 
 
