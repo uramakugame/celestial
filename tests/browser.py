@@ -69,9 +69,14 @@ def exercise(page):
             click("End turn →")
         page.wait_for_function("turn => s.turn === turn + 1", arg=turn)
 
+    def open_benevolence():
+        # The star in the sky has the same name and opens its description.
+        page.locator(".stage .controls").get_by_role("button", name="Benevolence", exact=True).click()
+        assert not errors, errors
+
     def quiet_benevolence():
         before = choices()
-        click("Benevolence")
+        open_benevolence()
         assert choices() == before
         state("active(Sky.Benevolence) && s.blessedAt == null")
         click("Quiet Benevolence")
@@ -653,7 +658,7 @@ def exercise(page):
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     assert choices() == [0]
     page.evaluate("() => changeState(() => s.revealed.push(Sky.Benevolence))")
-    click("Benevolence")
+    open_benevolence()
     assert choices() == [0]
     click("Keep Benevolence")
     state("active(Sky.Benevolence) && result()==='Dark' && path()===Path.FaultLine")
