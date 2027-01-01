@@ -112,13 +112,20 @@ def exercise(page):
     def second_pair(dark_first):
         # The same two outcomes play in opposite orders after the opening choice.
         for i, dark in enumerate((dark_first, not dark_first)):
-            check(f"s.a==={i} && active(Sky.Radiance)")
+            check(f"s.a==={i}")
+            # Only the traveler climbing from Dark II spends Radiance.
+            # The hard fall can happen before or after that climb.
+            if i == 0 or dark:
+                check("active(Sky.Radiance)")
+            else:
+                check("!s.revealed.includes(Sky.Radiance)")
             step("Roll dice")
             if dark:
                 check("here()===-2 && s.dice.join()==='4,2' && hand().includes(Guide.Weaver)")
                 check("routes().some(r=>r.x===1 && r.steps===3 && !r.w && !r.block && r.effects.includes(pathName(Path.SunrisePass)) && r.effects.includes(skyname(Sky.Radiance)))")
                 travel(1)
                 check("s.phase==='done' && here()===1 && hand().length===2 && slot(1)")
+                check("!s.revealed.includes(Sky.Radiance) && s.pastSkies.includes(Sky.Radiance)")
             else:
                 check("here()===1 && hand().length===0 && s.dice.join()==='2,6' && hardFall()")
                 check("routes()[0].steps===2 && routes()[0].x===-1 && routes()[0].catchAt===null")
