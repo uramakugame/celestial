@@ -31,6 +31,7 @@
   const twilight={x:0,z:-1.302,y:.911,r:.528};
   const oathCandles=[[-1.235,.352,-.136],[.317,.352,-.941]];
   const groveLights=[];
+  const woodsLights=[];
   // The small loose crystals share the stone's construction seed, but can
   // move behind the cached terrain without rasterizing the deck again.
   const looseCrystals=new WeakMap(),sparrows=new WeakMap(),flags=new WeakMap();
@@ -1107,51 +1108,55 @@
         quad(a,b,c,d,col,.2);quad(d,c,b,a,shade(col,.83),.16);
       }
     }
-    function veiledValley(){
-      const fern=rgb(0x3a7571),jade=rgb(0x72a870),lichen=rgb(0xc2ce79);
-      const rock=rgb(0x59575a),water=rgb(0x68cbd8),foam=rgb(0xc8fff5);
-      // Afternoon light on the skyline. Keep the lower gorge in shadow
-      // and the moss shelves green so the waterfall reads between them.
-      for(const [x,z,w,h,lean] of [
-        [-1.195,-1.201,.308,1.022,-.03],[-.855,-1.278,.354,1.508,-.042],
-        [-.453,-1.249,.302,1.148,.028],[-.155,-1.224,.244,.817,-.039],
-        [.211,-1.322,.296,.651,0],[.594,-1.279,.294,.936,.077],
-        [1.037,-1.244,.402,1.344,-.066],[1.28,-.918,.243,.813,.011],
-        [-1.159,-.863,.263,.601,.028]
-      ]){
-        const ring=(t,r)=>circle(x+lean*t,z,.008+h*t,w*r,6,.235,.625*w*r);
-        const a=ring(0,1.21),b=ring(.37,.873),c=ring(.48,1.017);
-        const d=ring(.52,.889),e=ring(.91,.689),f=ring(1,.557);
-        const ridge=ring(.755,.756).map(([u,y,v],i)=>[u,y+h*.109*sin(3.86*i+8*x),v]);
-        sides(a,b,lerp(rock,stone,.53),.01,.42);
-        sides(b,c,lerp(fern,slab,.4),.03,.22);sides(c,d,lerp(lichen,gold,.34),.11,.18);
-        // A jagged border between russet cliffs and pale sunlit caps.
-        for(let i=0;i<6;i++){
-          const j=(i+1)%6;
-          const warm=lerp(stone,slab,.34+random()*.5);
-          tri(d[i],ridge[i],d[j],warm,.03);
-          tri(d[j],ridge[i],ridge[j],lerp(warm,gold,i%2?.14:.41),.1);
-          tri(ridge[i],e[i],ridge[j],lerp(warm,gold,i%2?.69:.32),.13);
-          tri(ridge[j],e[i],e[j],lerp(gold,pearl,random()*.36),.14);
+    function lostWoods(){
+      const bark=rgb(0x684238),amber=rgb(0xffad43),pine=rgb(0x214340);
+      const moss=rgb(0x447359),lichen=rgb(0x93a758),wick=rgb(0xffefaa);
+      // Two bent oaks frame a vanishing trail. The canopy stays off the
+      // compass and leaves a gap for the Guide silhouetted between them.
+      function crown(x,z,y,r){
+        const angle=random();
+        const base=circle(x,z,y,r,7,angle,r*.71);
+        const rim=base.map(([u,v,w])=>[u,v-r*(.16+.38*random()),w]);
+        const top=circle(x-r*.12,z,y+.52*r,r*.52,7,angle,r*.43);
+        sides(rim,base,pine,.06,.51);
+        sides(base,top,moss,.11,.54);
+        lid(top,lerp(lichen,gold,.22),.17);
+        for(let j=0;j<7;j++)tri(rim[j],rim[(j+1)%7],[x,y-.12*r,z],root);
+      }
+      woodsLights.length=0;
+      for(const sign of [-1,1]){
+        const h=sign<0?1.6:1.37,z=sign<0?-1.18:-1.26;
+        const limb=(x,y,r,d=0)=>circle(sign*x,z+d,h*y,r,5,.12);
+        const foot=limb(1.04,.008,.234),knee=limb(1.14,.25,.136);
+        const fork=limb(.965,.48,.109),bend=limb(1.005,.67,.079);
+        sides(foot,knee,bark,.07,.48);
+        sides(knee,fork,bark,.07,.48);
+        sides(fork,bend,bark,.09,.5);
+        const crook=limb(.68,.71,.054,.025);
+        sides(bend,crook,stone,.08,.39);
+        sides(crook,limb(.518,.876,.019,.04),bark,.12,.42);
+        sides(fork,limb(1.29,.736,.044,.077),bark,.09,.51);
+        crown(sign*1.26,z+.08,h*.768,.306);
+        crown(sign*.619,z+.056,h*.904,.292);
+        crown(sign*.959,z,h,.391);
+        // Warm brass lanterns suspended from the inner forks.
+        const x=sign*.68,v=z+.025,y=h*.71-(sign<0?.381:.296);
+        drum(x,v,y+.108,.009,.009,h*.71-y-.108,stone,4);
+        drum(x,v,y+.067,.099,.026,.062,gold,6,.23);
+        drum(x,v,y-.071,.056,.071,.138,wick,6,.92);
+        drum(x,v,y-.106,.052,.078,.035,amber,6,.38);
+        woodsLights.push([x,y,v]);
+        for(const [u,w,size] of [[1.28,-.691,.661],[.54,-1.381,.511],[1.323,-.382,.348]]){
+          const a=sign*u,tall=size*(.91+.3*random());
+          drum(a,w,.015,.047,.028,tall*.43,bark,5);
+          drum(a,w,tall*.17,tall*.331,0,tall*.593,pine,6,.07);
+          drum(a,w,tall*.394,tall*.282,0,tall*.619,moss,6,.11);
         }
-        sides(e,f,lerp(edge,gold,.58),.21,.19);lid(f,lerp(lichen,gold,.58),.13);
       }
-      for(const [x,z,y,h] of [[-.862,-1.28,1.515,.372],[-.5,-1.244,1.15,.238],
-        [1.025,-1.247,1.35,.264],[1.318,-.89,.824,.245],[-1.175,-.877,.601,.218]]){
-        drum(x,z,y,.024,.019,h*.618,deep,5);
-        drum(x,z,y+h*.18,h*.341,0,h*.566,fern,6,.08);
-        drum(x,z,y+h*.417,h*.265,0,h*.628,jade,6,.13);
+      for(let i=0;i<6;i++){
+        const r=.126-.014*i;
+        lid(circle(.113*sin(i*1.33),-.925-.102*i,.021,r,6,.14,r*.396),slab,.12);
       }
-      const cascade=[[.211,.671,-1.312,.118],[.211,.667,-1.167,.115],[.183,.39,-1.091,.083],
-        [.236,.343,-1.034,.105],[.235,.068,-.974,.134]];
-      for(let j=1;j<cascade.length;j++){
-        const p=(i,f)=>{const [x,y,z,w]=cascade[i];return [x+w*f,y,z]};
-        for(const [l,r,col] of [[-1,-.68,foam],[-.68,.11,water],[.11,.33,foam],[.33,1,water]])
-          quad(p(j-1,l),p(j,l),p(j,r),p(j-1,r),col,.53);
-      }
-      const pool=circle(.259,-.993,.069,.342,12,0,.123);
-      sides(circle(.259,-.993,.012,.331,12,0,.119),pool,fern);lid(pool,water,.44);
-      for(let i=0;i<5;i++)diamond(.105+i*.063,-.941,.079,.049,.024+random()*.046,foam,.52);
     }
     function watchfire(){
       const {x,z,lip}=brazier;
@@ -1429,8 +1434,8 @@
         case 11: // Narrow Crossing
           crossing();
           break;
-        case 12: // Veiled Valley
-          veiledValley();
+        case 12: // Lost Woods
+          lostWoods();
           break;
         case 13: // The Oathstone
           oathstone();
@@ -1467,5 +1472,5 @@
   window.CelestialIsland.originRadius=originRadius;
   window.CelestialIsland.brazier=brazier;
   window.CelestialIsland.originEdge=square(originRadius,0);
-  window.CelestialIsland.scenery={willowCrown,spring,twilight,sighting,oathCandles,groveLights};
+  window.CelestialIsland.scenery={willowCrown,spring,twilight,sighting,oathCandles,groveLights,woodsLights};
 })();

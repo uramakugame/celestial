@@ -117,7 +117,7 @@ function tutorialReturnHome() {
     const fromEntry = $('titleActions').hidden;
     showHome();
     showEntry(fromEntry);
-    $(fromEntry ? 'learnEntry' : 'learnHome').focus();
+    window.CelestialControls.focusEntry($(fromEntry ? 'learnEntry' : 'learnHome'));
   } else focusDecision();
   tutorialFromHome = false;
 }
@@ -228,7 +228,7 @@ function roomHeader(room, update) {
   if ($('roomHeader')?.dataset.room !== key) {
     $('lobby').innerHTML =
       '<div id="roomHeader"><div id="roomTitle"><h2 id="roomHeading" dir="auto"></h2>' +
-      (editable ? '<button type="button" id="editRoomName" title="Edit room name" aria-label="Edit room name">' +
+      (editable ? '<button type="button" id="editRoomName" aria-label="Edit room name">' +
         '<svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">' +
         '<path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg></button>' : '') + '</div>' +
       (editable ? '<form id="roomNameForm" hidden>' +
@@ -238,8 +238,8 @@ function roomHeader(room, update) {
         '<span id="roomNameError" role="alert"></span></form>' : '') +
       '<div class="between roomMeta">' +
       (editable ? '<div id="roomVisibility" role="group" aria-label="Room visibility">' +
-        '<button type="button" data-visibility="private" title="Join by code or invite link">Private</button>' +
-        '<button type="button" data-visibility="public" title="Show this room name and code in Browse rooms">Public</button></div>'
+        '<button type="button" data-visibility="private" aria-description="Join by code or invite link">Private</button>' +
+        '<button type="button" data-visibility="public" aria-description="Show this room name and code in Browse rooms">Public</button></div>'
         : '<small id="roomPrivacy"></small>') +
       '<small id="roomCount"></small></div></div><div id="roomSetup"></div>';
     $('roomHeader').dataset.room = key;
@@ -283,7 +283,7 @@ function bindRoomName(update) {
       field.value = heading.textContent;
       field.focus();
       field.select?.();
-    } else edit.focus();
+    } else window.CelestialControls.focusEntry(edit);
   }
   edit.onclick = () => editing(true);
   cancel.onclick = () => editing(false);
@@ -323,7 +323,7 @@ function lobbyPanel(updateHeader = roomUpdate) {
     : myReady ? 'Good tidings, traveler.' : 'Mark ready when you’re set to begin.';
   roomHeader(online, updateHeader);
   $('roomSetup').innerHTML =
-    '<div class="invite"><button type="button" id="copyCode" title="Copy room code" ' +
+    '<div class="invite"><button type="button" id="copyCode" ' +
     'aria-label="Copy room code ' + esc(online.code) + '" onclick="copyInvite(\'code\')">' +
     '<strong id="inviteCode">' + esc(online.code) + '</strong>' +
     '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">' +
@@ -347,7 +347,7 @@ function lobbyPanel(updateHeader = roomUpdate) {
     (host ? '<button id="startRoom" class="primary" onclick="roomUpdate(\'start\')"' +
       (allOnline && allReady ? '' : ' disabled') + '>Begin journey</button>'
       : '<button type="button" id="readyRoom"' + (myReady
-        ? ' title="Mark yourself as not ready" aria-label="Wait, mark me as not ready">Wait'
+        ? ' aria-label="Wait, mark me as not ready">Wait'
         : ' class="primary">Mark ready') + '</button>') +
     '</div>';
   if (!host) {
@@ -949,7 +949,8 @@ function browseRooms() {
           $('roomCode').value = room.code;
           $('entryError').textContent = '';
           entryMode();
-          $($('displayName').value.trim() ? 'joinRoom' : 'displayName').focus();
+          if ($('displayName').value.trim()) window.CelestialControls.focusEntry($('joinRoom'));
+          else $('displayName').focus();
         };
         list.append(button);
       }
@@ -1060,12 +1061,13 @@ function bootTable() {
       !document.querySelector('canvas').getContext('2d'))) return skywardUnavailable();
   $('openLobby').onclick = () => {
     showEntry(true);
-    $(offlineFile ? 'localPlay' : 'displayName').focus();
+    if (offlineFile) window.CelestialControls.focusEntry($('localPlay'));
+    else $('displayName').focus();
   };
   $('backEntry').onclick = () => {
     $('entryError').textContent = '';
     showEntry(false);
-    $('openLobby').focus();
+    window.CelestialControls.focusEntry($('openLobby'));
   };
   $('travelersEntry').onclick = window.CelestialWorld.chooseLineup;
   if (localPlayEnabled) {

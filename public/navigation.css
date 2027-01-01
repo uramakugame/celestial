@@ -149,31 +149,35 @@
 .is-world #table .stage [data-outcome="Dark"] {color:var(--lilac)}
 .is-world #table .stage :is([data-outcome="Balance"],[data-outcome="Harmony"]) {color:var(--neutral-ink)}
 .turnReadout b {color:var(--starlit)}
+/* Keep the dice anchored while the path sheds its restriction. */
+.is-world #table .stage.blessing :is(#turnTools,.turnReadout,.controls,h2) {visibility:hidden}
 #turnTools {
   --cell:clamp(132px,12.25vw,224px);--cellHeight:clamp(45px,5.4svh,62px);
   --space:clamp(5px,.5vw,10px);order:-2;width:min(100%,calc(3 * var(--cell) + 2 * var(--space)));
   position:relative;pointer-events:none;
+}
+.is-world #table .stage .hint.pathRestriction {color:var(--starlit);text-wrap:balance}
+#turnTools button.turnOption:disabled {
+  --edge-strength:26%; --tint-strength:4%; opacity:.6; filter:saturate(.55); cursor:default;
 }
 #quickActions,#quickActions .transferRow {
   display:flex;gap:var(--space);flex-wrap:wrap;justify-content:center;align-content:flex-start;
 }
 #quickActions .transferRow {flex:0 0 100%}
 #turnTools button.turnOption {
-  --ink:#a5f7de;display:flex;align-items:center;justify-content:center;gap:clamp(5px,.54vw,10px);
+  display:flex;align-items:center;justify-content:center;gap:clamp(5px,.54vw,10px);
   flex:0 0 calc((100% - 2 * var(--space)) / 3);min-width:0;min-height:0;
   height:var(--cellHeight);padding:2px 6px;
-  font:400 clamp(14px,1.07vw,20px)/1.12 var(--serif);text-align:left;
-  color:#fff1cf;background:linear-gradient(116deg,color-mix(in srgb,var(--ink) 11%,#0b1930),#07152ced);
-  box-shadow:inset 0 0 0 2px #06132777,inset 0 0 0 3px #c7ede50a;
-  border:1px solid color-mix(in srgb,var(--ink) 52%,transparent);border-radius:8px;
+  font-size:clamp(14px,1.07vw,20px);line-height:1.12;text-align:left;
+}
+#turnTools button.turnOption.starChoice {
+  flex-basis:calc((100% - var(--space)) / 2);max-width:224px;text-align:center;
 }
 #turnTools button.turnOption svg {width:clamp(22px,1.85vw,34px);height:auto;display:block;flex:none;color:var(--ink)}
 #turnTools button.turnOption svg:not(.orb) {width:1.25em}
 #turnTools .turnOption span {min-width:0;text-wrap:balance}
 #turnTools .turnOption small {display:block;font:500 clamp(10px,.76vw,14px)/1.2 var(--sans);margin-top:2px;color:var(--ink);letter-spacing:0}
 #turnTools button.turnOption.lessonTarget {border-color:#b9ffe7;box-shadow:inset 0 0 16px #89ffdc40}
-#turnTools button.turnOption:hover {border-color:var(--ink)}
-#turnTools button.turnOption:focus-visible {outline-offset:-3px}
 @media(max-width:1160px) and (min-width:760px) {
   .is-world #table .table .stage {width:calc(100vw - 444px);min-width:46vw}
   #company {--portrait:35px;width:clamp(166px,18vw,195px)}
@@ -343,6 +347,39 @@
   #company[data-layout=row] .travelerLine {padding-block:2px;gap:1px}
   #company:not([data-layout=row]) .travelerLine {padding-block:1px}
   .is-world main:has(#company[data-layout=grid]) #table .table .stage {bottom:calc(70px + env(safe-area-inset-bottom))}
+}
+
+/* Leave the destination in sight through the personal offering, request
+   and reply. Room controls remain available during a long decision. */
+.is-world:has(.guideOffering) :is(#company,#routeLens,#placeLabel,#table .skyRow,#awakening) {visibility:hidden}
+.is-world #table .table .stage:has(.guideOffering) {
+  width:100%;height:100%;left:50%;bottom:0;align-items:center;justify-content:center;pointer-events:auto;
+  background:radial-gradient(ellipse at 50% 48%,transparent 14%,#030b2144 48%,#020819d1 99%)
+}
+#turnTools.guideOffering {
+  width:min(92vw,590px);height:82dvh;display:flex;flex-direction:column;
+  align-items:center;justify-content:space-between;color:var(--starlit);text-shadow:var(--noon);
+}
+.is-world #table .stage .guideOffering h2 {margin:0 0 1dvh;font-size:clamp(16px,2.6dvh,24px)}
+.guideOffering strong {font-size:clamp(24px,min(7.3vw,4.8dvh),43px)}
+.guideOffering > div:last-child {width:100%;display:grid;justify-items:center;gap:clamp(12px,2.5dvh,24px)}
+.guideOffering .offerPrompt {font-size:clamp(17px,2.7dvh,23px);line-height:1.3}
+.guideOffering #quickActions {width:min(100%,460px);display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.guideOffering #quickActions button.turnOption {
+  height:auto;min-height:clamp(48px,6dvh,62px);padding:.5em .36em;
+  font-size:clamp(16px,min(4.5vw,2.65dvh),22px);line-height:1.15;text-align:center
+}
+.guideOffering #quickActions button.turnOption svg {display:block;width:1.4em}
+.guideOffering #quickActions button:only-child,.guideOffering #quickActions button:nth-child(3):last-child {
+  grid-column:1 / -1;justify-self:center;width:calc(50% - 4px)
+}
+.guideOffering #quickActions button:only-child {width:min(100%,260px)}
+@media(max-height:550px) and (min-width:540px) {
+  #turnTools.guideOffering {height:91dvh;width:min(95vw,700px)}
+  .guideOffering > div:last-child {gap:6px}
+  .guideOffering #quickActions {width:100%;gap:6px;grid-template-columns:repeat(auto-fit,minmax(0,156px))}
+  .guideOffering #quickActions button.turnOption {min-height:40px;font-size:16px;padding:.4em .2em}
+  .guideOffering #quickActions button:nth-child(3):last-child {grid-column:auto;width:100%}
 }
 
 /* The dice remain the last row below any actions and status text. */
@@ -516,7 +553,7 @@
 #modal .pathFlavor {
   display:block;
   margin:.3em 0 .6em;
-  font:italic 1.05em/1.35 Georgia,serif;
+  font:italic 1.05em/1.35 var(--serif);
   color:var(--card-ink,var(--gold));
 }
 #modal .pathFlavor + p {margin-top:0}
@@ -524,7 +561,7 @@
 .pathReading > :last-child {margin-bottom:0}
 #modal .travelerBack {align-self:flex-start;max-width:100%;margin-top:.95em;overflow-wrap:anywhere}
 #modal .atlasSteps button[aria-current="location"] {border-color:var(--action)}
-#modal .atlasSteps button:focus {box-shadow:inset 0 0 0 1px var(--gold)}
+#modal .atlasSteps button:focus-visible:where(:not([data-entry-focus])) {box-shadow:inset 0 0 0 1px var(--gold)}
 #modal .atlasSteps button:focus-visible {outline-offset:-2px}
 @media(max-height:490px) {
   .is-world #modal:has(.pathPager,.atlasSteps) {padding:12px 16px}
@@ -723,4 +760,19 @@ body.momentTour #skySound {right:var(--edge)}
   #momentViews button {min-height:30px}
   #momentTour .momentButtons,#momentTour select {font-size:14px}
   #momentViews .die svg {width:17px}
+}
+
+
+/* The Architect's local map replaces the tray until the swap or Back. */
+.is-world:has(#table[data-state="architect"]) #starHUD :is(#company,#routeLens,#hud-center,#hud-map,#placeLabel),
+.is-world #table[data-state="architect"] .stage .dice {display:none!important}
+.is-world:has(#company) #table[data-state="architect"] .table .stage:has(.turnReadout) {
+  display:flex;left:50%;bottom:max(3svh,env(safe-area-inset-bottom));width:min(94vw,510px);
+}
+.is-world #table[data-state="architect"] .stage .controls:not(.extra) {
+  width:100%;flex-wrap:nowrap;gap:clamp(6px,1vw,12px);
+}
+.is-world #table[data-state="architect"] .stage .controls button {
+  min-width:0;flex:1 1 0;min-height:var(--turn-slot);padding:.35em;
+  font-size:clamp(16px,2.35svh,22px);line-height:1.2;
 }

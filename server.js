@@ -68,7 +68,7 @@ function createApp({ localPlay = false, databasePath = null, ...options } = {}) 
   const resources = new Map();
   for (const name of readdirSync(root)) {
     const type = mime[path.extname(name)];
-    if (!type || (!localPlay && name === 'practice.js')) continue;
+    if (!type || (!localPlay && (name === 'practice.js' || name.startsWith('showcase')))) continue;
     let data = readFileSync(path.join(root, name));
     if (name === 'index.html') {
       let html = data.toString().replace('<!-- room transport -->',

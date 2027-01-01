@@ -1,0 +1,92 @@
+/* Suppress only the automatic entry ring. Selected and hovered states remain. */
+[data-entry-focus]:focus { outline: none !important; }
+
+/* Shared Skyward action surface. Keep button dimensions, icon placement and
+   responsive rules with their layouts. Dice also use this surface in Table. */
+:is(.is-world, .diePane) button.actionButton {
+  --ink: var(--neutral-ink);
+  --edge-strength: 52%;
+  --tint-strength: 11%;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-style: normal;
+  color: var(--starlit);
+  border: 1px solid color-mix(in srgb, var(--ink) var(--edge-strength), transparent);
+  border-radius: 8px;
+  background: linear-gradient(116deg, color-mix(in srgb, var(--ink) var(--tint-strength), #0b1930), #07152ced);
+  box-shadow: inset 0 0 0 2px #06132777, inset 0 0 0 3px #c7ede50a;
+}
+.is-world button.actionButton.Dark { --ink: var(--lilac); }
+.is-world button.actionButton.Light { --ink: var(--gold); }
+.is-world button.actionButton:is(.thresholdConfirm, .architectSide, .architectBack) { color: var(--ink); }
+.is-world button.actionButton.thresholdConfirm {
+  --edge-strength: 72%;
+  --tint-strength: 19%;
+  box-shadow: inset 0 0 0 2px #06132777, inset 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent), 0 3px 12px #030c2080;
+  text-shadow: 0 1px 4px #061327;
+  white-space: nowrap;
+}
+.is-world button.actionButton[aria-pressed="true"] {
+  --tint-strength: 23%;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px #06132777, 0 0 13px color-mix(in srgb, var(--ink) 17%, transparent);
+}
+:where(.is-world, .diePane) button.actionButton:enabled:is(:hover, :focus-visible) {
+  border-color: var(--ink);
+  filter: brightness(1.14);
+  transform: none;
+}
+:where(.is-world, .diePane) button.actionButton:focus-visible { outline-color: var(--ink); }
+.is-world button.actionButton.turnOption:focus-visible { outline-offset: -3px; }
+
+/* The die pane supplies the color wash. Disabled explanations stay readable. */
+.diePane button.actionButton {
+  --ink: var(--faceInk);
+  color: var(--powerInk);
+  background: transparent;
+  border-color: rgb(var(--faceTint) / .54);
+  box-shadow: none;
+}
+.diePane button.actionButton.blockedEffect:disabled {
+  color: var(--ink);
+  opacity: 1;
+  border-color: rgb(var(--faceTint) / .22);
+}
+
+/* A guide decision can live over the board or in a dialog. */
+.is-world #modal:has(#shepherdChoice) .between h2,
+.is-world #table .stage .guideOffering h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .8em;
+  color: var(--gold);
+  font-weight: 400;
+  font-family: var(--serif);
+  line-height: 1.2;
+  font-variant: small-caps;
+  letter-spacing: .1em;
+}
+:is(#modal:has(#shepherdChoice), .guideOffering) h2::before,
+:is(#modal:has(#shepherdChoice), .guideOffering) h2::after {
+  content: '';
+  width: clamp(28px, 7vw, 76px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #f8d799bb);
+}
+:is(#modal:has(#shepherdChoice), .guideOffering) h2::after { transform: rotate(180deg); }
+#shepherdTarget strong, .guideOffering strong {
+  font-family: var(--serif);
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+#shepherdChoice .shepherdPrompt, .guideOffering .offerPrompt {
+  font-style: italic;
+  font-family: var(--serif);
+  color: var(--starlit);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  text-shadow: var(--noon);
+}

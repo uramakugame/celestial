@@ -23,6 +23,20 @@ def check_first_turn(host, guest, common):
     assert guest.evaluate("heardCues") == common
 
 
+def reroll_oppression(actor):
+    light = actor.get_by_role("button", name="Oppression · Reroll Light die, showing 6", exact=True)
+    expect(light).to_have_class(re.compile(r"\boppressed\b"))
+    light.click()
+    actor.wait_for_function("s.phase === 'after'")
+
+
+def finish_turn(actor, turn):
+    # The table hides End turn and hands off automatically if no actions remain.
+    if actor.evaluate("turn => s.turn === turn && !onlyEndTurnLeft()", turn):
+        actor.get_by_role("button", name="End turn →", exact=True).click()
+    actor.wait_for_function("turn => s.turn === turn + 1", arg=turn)
+
+
 def resolve_opening_roll(host, guest):
     # Random opening skies can require the active player to reroll a Light six.
     for tab in (host, guest):
@@ -32,7 +46,7 @@ def resolve_opening_roll(host, guest):
         assert host.evaluate("s.dice[0] === 6 && active(Sky.Oppression)")
         assert guest.evaluate("s.phase === 'oppression'")
         expect(guest.locator(".stage button:enabled")).to_have_count(0)
-        host.get_by_role("button", name="Reroll Light", exact=True).click()
+        reroll_oppression(host)
         expected.append("reroll")
     for tab in (host, guest):
         tab.wait_for_function("s.phase === 'after' && s.dice.length === 2")
@@ -48,7 +62,7 @@ def play_opening_result(host):
         host.locator(".spread .back:enabled").first.click()
     elif host.evaluate("result() === 'Quiet'"):
         cue = "clear"
-        host.get_by_role("button", name="Clear the sky").click()
+        host.get_by_role("button", name="Quiet the Skies", exact=True).click()
     else:
         cue = "move"
         if host.evaluate("result() === 'Dark'"):
@@ -162,12 +176,11 @@ def rapid_guide_pickup(browser, url):
         actor.get_by_role("button", name="Roll dice", exact=True).click()
         actor.wait_for_function("s.rolled")
         if actor.evaluate("s.phase === 'oppression'"):
-            actor.get_by_role("button", name=re.compile("^Reroll ")).click()
-            actor.wait_for_function("s.phase === 'after'")
+            reroll_oppression(actor)
         play_opening_result(actor)
         if actor.evaluate("s.phase === 'discover'"):
             break
-        actor.get_by_role("button", name="End turn →", exact=True).click()
+        finish_turn(actor, turn)
         actor, peer = peer, actor
     else:
         raise AssertionError("No movement after 20 consecutive opening rolls")
@@ -474,7 +487,7 @@ def exercise(browser, url):
             !s.known[here()-1] && Object.keys(s.map).length === 1 && at(here()) < 8""")
         host.get_by_role("button", name="Leave here", exact=True).click()
         host.wait_for_function("s.phase === 'done'")
-    host.get_by_role("button", name="End turn →", exact=True).click()
+    finish_turn(host, 1)
     host.wait_for_function("s.a === 1 && s.turn === 2")
     synchronized()
     assert host.evaluate("heardCues") == ["turnStart"] + opening_cues + landings + ["turnEnd"]
@@ -516,13 +529,11 @@ def exercise(browser, url):
     host.get_by_role("button", name="Roll dice", exact=True).click()
     host.wait_for_function("s.rolled")
     if host.evaluate("s.phase === 'oppression'"):
-        host.get_by_role("button", name="Reroll Light", exact=True).click()
-        host.wait_for_function("s.phase === 'after'")
+        reroll_oppression(host)
     play_opening_result(host)
     if host.evaluate("s.phase === 'discover'"):
         host.get_by_role("button", name="Leave here", exact=True).click()
-    host.get_by_role("button", name="End turn →", exact=True).click()
-    host.wait_for_function("s.turn === 2")
+    finish_turn(host, 1)
     assert host.evaluate("heardCues.filter(cue => cue.startsWith('turn'))") == ["turnPass"]
     host.locator("#roomButton").click()
     leave(host)

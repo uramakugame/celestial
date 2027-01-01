@@ -18,7 +18,7 @@ const rules = new Script(
 );
 
 const signatures = {
-  reveal: 'n', quiet: 'n', roll: '', rerollOppression: '', change: 'dn', swap: 'nn',
+  reveal: 'n', quiet: 'n', bless: '', roll: '', rerollOppression: '', change: 'dn', swap: 'nn',
   give: 'nnb', requestGuide: ['n', 'nn'], leaveGuide: 'n', pickUp: '', replaceWatcher: 'n', move: 'n', stay: '',
   offer: 'nn', moveOffer: 'nnn', cancelMove: ['', 'b'], catchFall: '', fall: '', discover: ['n', 'nn'],
   endDiscovery: '', resolveTest: '', settleTie: '', nextTurn: '', respond: ['b', 'bn'], withdraw: '',

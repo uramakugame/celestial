@@ -1,6 +1,6 @@
 /* The spread is pinned to the upper sky. Every star is an ordinary, focusable
    game button, with wide transparent hit targets and no separate hit map. */
-.is-world #table .skyRow {
+.is-world #table :is(.skyRow,.spentSky) {
   --touch:clamp(42px,4.6vw,68px);
   --star:clamp(38px,min(4vw,6.55svh),60px);
   position:absolute;
@@ -115,7 +115,7 @@
 }
 .is-world #table .skyRow .firmamentBody::before,
 .is-world #table .skyRow .firmamentBody::after,
-.is-world #table .skyRow .firmamentSeal {
+.is-world #table :is(.skyRow,.spentSky) .firmamentSeal {
   position:absolute;
   top:50%;
   left:50%;
@@ -132,7 +132,7 @@
   background:radial-gradient(ellipse,color-mix(in srgb,var(--haze) 60%,transparent),transparent 63%);
   opacity:.48;
 }
-.is-world #table .skyRow .firmamentSeal {
+.is-world #table :is(.skyRow,.spentSky) .firmamentSeal {
   color:var(--glimmer);
   filter:drop-shadow(0 0 3px color-mix(in srgb,var(--haze) 76%,transparent));
 }
@@ -179,7 +179,7 @@
 #vista .guideName,
 #vista .pathName {
   position:absolute;
-  font:normal clamp(10px,.85vw,14px)/1.1 Georgia,serif;
+  font:normal clamp(10px,.85vw,14px)/1.1 var(--serif);
   text-shadow:0 0 6px #020519,0 1px 3px #000,0 0 13px #090c22;
   color:var(--glimmer);
 }
@@ -217,7 +217,7 @@
   margin-top:3px;
   padding-inline:calc(var(--rule) + 6px);
   color:var(--glimmer);
-  font:italic 17px/1.15 Georgia,serif;
+  font:italic 17px/1.15 var(--serif);
   text-shadow:0 1px 3px #03091c,0 0 8px #03091c;
   background:
     linear-gradient(to right,transparent,currentColor) left center/var(--rule) 1px no-repeat,
@@ -265,7 +265,7 @@
 .is-world #table .skyRow .starHint strong,
 #vista .pathHint strong {
   display:block;
-  font:normal 16px/1.32 Georgia,serif;
+  font:normal 16px/1.32 var(--serif);
   color:var(--glimmer);
 }
 .is-world #table .skyRow .starHint span,
@@ -292,7 +292,7 @@
   .is-world #table .skyRow .preview .starName {display:block;font-size:min(.96vw,11px)}
 }
 @media (max-width:699px) and (min-height:551px) {
-  .is-world #table .skyRow {
+  .is-world #table :is(.skyRow,.spentSky) {
     top:max(61px,10.7svh);
     height:max(49px,7.7svh);
     width:84%;
@@ -321,7 +321,7 @@
   }
 }
 @media (max-height:550px) {
-  .is-world #table .skyRow {
+  .is-world #table :is(.skyRow,.spentSky) {
     width:62%;left:19%;top:max(20px,6svh);height:6svh;
     --star:clamp(22px,min(5.1vw,8svh),37px);
     --touch:clamp(20px,5.45vw,43px);
@@ -339,4 +339,80 @@
   .is-world #table .skyRow .firmamentLines .threadLight,
   .is-world #table .skyRow .spread .firmamentOrbit {animation:none}
   .is-world #table .skyRow .spread .starHint,.is-world #table .skyRow .spread .firmamentSeal {transition:none}
+}
+
+/* Keep the spent slot dim while its seal folds, then let the tiny star
+   return. Only double ones fade the entire spread and its backdrop. */
+.is-world #table .skyRow .spentStar .firmamentBody {
+  animation:skyReturns 1.32s ease-out both;
+}
+.is-world #table .skyRow.quieting .spread,
+.is-world #table .skyRow.quieting .firmamentLines {
+  animation:skyReturns 2.74s ease-in-out both;
+}
+.quietSky {position:absolute;inset:0;pointer-events:none}
+.cleanSky.is-world #table .spentSky {
+  inset:0;width:auto;height:auto;--star:var(--cinemaSize);
+}
+.cleanSky #table .spentSky .lastLight {left:var(--cinemaX);top:var(--cinemaY)}
+.quietSky:not(.spentSky)::before {
+  content:"";position:fixed;inset:0;
+  background:linear-gradient(180deg,#020519ed,#05091cb0 32%,#06112300 83%);
+  animation:skyDeepens 2.74s ease-in-out both;
+}
+@keyframes skyDeepens {0%,100% {opacity:0} 36%,59% {opacity:1}}
+@keyframes skyReturns {0%,65% {opacity:0}}
+.quietSky .lastLight {
+  position:absolute;width:var(--star);height:var(--star);transform:translate(-50%,-50%);
+  left:var(--starX);top:var(--starY);--glimmer:#a7ffeb;--haze:#78fadd;
+  color:var(--glimmer);
+}
+.quietSky .lastLight.Dark {--glimmer:#ebd8ff;--haze:#bb94ff}
+.quietSky .lastLight.Light {--glimmer:#fff0c3;--haze:#ffce67}
+.quietSky .lastLight .firmamentSeal {animation:skyFold 880ms ease-in var(--hush) both}
+.quietSky .lastLight::before,.quietSky .lastLight::after {
+  content:"";position:absolute;inset:0;border-radius:50%;
+}
+.quietSky .lastLight::before {
+  background:radial-gradient(circle,#fff 2%,var(--glimmer) 9%,transparent 68%);
+  animation:skyPulse 1s ease-out var(--hush) both;
+}
+.quietSky .lastLight::after {
+  border:1px solid;animation:skyRing .88s ease-out calc(var(--hush) + .62s) both;
+}
+.quietSky .lastLight i {
+  position:absolute;top:50%;left:50%;height:19px;width:2px;border-radius:100%;
+  background:linear-gradient(transparent,currentColor 84%,#fff);
+  filter:drop-shadow(0 0 4px var(--haze));
+  animation:skyFall 1.28s ease-out calc(var(--hush) + .62s + var(--lag)) both;
+}
+@keyframes skyFold {
+  0% {transform:translate(-50%,-50%);opacity:1}
+  45% {transform:translate(-50%,-50%) scale(1.12);filter:drop-shadow(0 0 9px var(--haze))}
+  85% {opacity:1}
+  100% {transform:translate(-50%,-50%) scale(.02) rotate(52deg);opacity:0}
+}
+@keyframes skyPulse {
+  0%,100% {opacity:0}
+  44% {transform:scale(2);opacity:.54}
+  74% {transform:scale(3.1,.14);opacity:1}
+  100% {transform:scale(.04)}
+}
+@keyframes skyRing {
+  from {transform:scale(.18);opacity:.88}
+  to {transform:scale(2.3);opacity:0}
+}
+@keyframes skyFall {
+  0% {opacity:0;transform:scale(.2)}
+  28% {opacity:1}
+  60% {transform:translate(var(--drift),calc(var(--fall)*.63)) scale(.9,1.1);opacity:.78}
+  100% {transform:translate(calc(var(--drift)*1.21),var(--fall)) scale(.55,.1);opacity:0}
+}
+@media (max-width:699px) and (min-height:551px) {
+  .quietSky .lastLight {left:var(--narrowX);top:var(--narrowY)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .is-world #table .skyRow.quieting :is(.spread,.firmamentLines),.quietSky:not(.spentSky)::before {animation-duration:.4s}
+  .is-world #table .skyRow .spentStar .firmamentBody {animation:none}
+  .quietSky .lastLight {display:none}
 }

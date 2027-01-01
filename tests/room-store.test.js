@@ -257,12 +257,14 @@ test('Without a reply, the Shepherd request survives a restart and only the dono
 
 test('A pending Guardian catch retains the real unseen Guide until landing after restart', async t => {
   const { request, restart } = table(t, fixture(g => {
-    g.revealed = [4, 8];
+    // Duality alone forces two steps. Restore rechecks that same catch point.
+    g.revealed = [8];
     g.slot[1] = g.slot[-2];
     delete g.slot[-2];
   }));
   const { host, guest } = await pair(request);
   const offer = await request('act', act(host, 1, 'move', -3));
+  assert.equal(offer.match.game.catchAt, -2);
   assert.equal(offer.match.decision, 1);
   assert.equal(offer.match.game.slot[-3], -1);
   restart();

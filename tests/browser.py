@@ -24,6 +24,14 @@ def exercise(page):
         page.locator(f'.tile.reachable[data-x="{x}"]').click()
         assert not errors, errors
 
+    def radiance_offer():
+        move(2)
+        state("s.phase==='after' && active(Sky.Radiance) && !usedGuide(Guide.Wanderer)")
+        click("Quiet Radiance")
+        state("s.phase==='offer' && active(Sky.Radiance) && !usedGuide(Guide.Wanderer)")
+        click("The Shepherd")
+        state("s.phase==='done' && here()===2 && usedGuide(Guide.Wanderer) && !s.revealed.includes(Sky.Radiance)")
+
     def choices():
         return page.locator(".tile.reachable").evaluate_all("els => els.map(el=>Number(el.dataset.x))")
 
@@ -52,6 +60,23 @@ def exercise(page):
     def state(expression):
         assert page.evaluate(expression), (expression, page.locator(".stage").inner_text())
 
+    def end_turn():
+        turn = page.evaluate("s.turn")
+        state("s.phase === 'done'")
+        if page.evaluate("onlyEndTurnLeft()"):
+            assert not page.locator(".stage .turnAction").is_visible()
+        else:
+            click("End turn →")
+        page.wait_for_function("turn => s.turn === turn + 1", arg=turn)
+
+    def quiet_benevolence():
+        before = choices()
+        click("Benevolence")
+        assert choices() == before
+        state("active(Sky.Benevolence) && s.blessedAt == null")
+        click("Quiet Benevolence")
+        state("!s.revealed.includes(Sky.Benevolence) && s.blessedAt === s.origin && path() === -1")
+
     def check_opening_prompt():
         assert page.locator(".stage h2").inner_text() == "Touch a star in the sky to begin."
         assert not page.locator(".stage .sub").inner_text()
@@ -70,15 +95,17 @@ def exercise(page):
         assert light.locator("small").text_content() == f"Light {face} + 1"
         assert light.get_attribute("aria-label").endswith(f"Light die, showing {face}, plus 1, total {face + 1}")
 
-    def oppression_prompt(dark, duality=False):
+    def die_labels(panel):
+        return [choice.get_attribute("aria-label") for choice in panel.locator(".choice:enabled").all()]
+
+    oppressed_die = "Oppression · Reroll Light die, showing 6"
+
+    def oppression_prompt(dark):
         state("s.phase === 'oppression' && !s.rollNotes.length && !pickingSky()")
-        assert page.locator(".stage h2").text_content() == (
-            "Oppression + Duality" if duality else "Oppression"
-        )
+        assert page.locator(".stage h2").text_content() == "Oppression"
         assert page.locator(".stage .die small").all_text_contents() == [f"Dark {dark}", "Light 6"]
-        assert page.locator(".stage button:enabled").all_text_contents() == [
-            "Reroll both dice" if duality else "Reroll Light"
-        ]
+        assert page.locator(".stage button:enabled").count() == 1
+        assert page.locator(".stage button.die.oppressed:enabled").get_attribute("aria-label") == oppressed_die
         assert not choices()
         assert not page.locator(".gCard.use, .spread .back:enabled, .spread .canQuiet").count()
 
@@ -148,7 +175,9 @@ def exercise(page):
         assert page.locator("tbody tr").count() == count
         assert page.locator("#catalog .pathFlavor").count() == 0
     assert page.locator("tbody th").inner_text() == "Radiance"
-    assert page.locator("tbody td:first-of-type").inner_text() == "Light"
+    assert page.locator("#catalog thead th").all_text_contents() == ["Celestial", "Effect"]
+    assert page.locator("#catalog tbody tr").get_attribute("data-family") == "Light"
+    assert page.locator("#catalog tbody td").inner_text() == page.evaluate("skies[Sky.Radiance][2] ?? skies[Sky.Radiance][1]")
     assert "of eight" not in page.locator("#catalog").inner_text()
     click("Close")
     click("How to play")
@@ -194,7 +223,7 @@ def exercise(page):
     state("s.a === 0 && s.phase === 'done' && !hand().length && s.p[1].h.join() === '0,4'")
     click("↶ Undo")
     state("hand().join() === '4' && s.p[1].h.join() === '0' && s.slot[1] === 2")
-    click("End turn →")
+    end_turn()
     state("s.a === 1 && s.phase === 'before' && hand().join() === '0'")
     click("Give Guide")
     assert give.all_text_contents() == ["Give the Seer to Jade"]
@@ -202,7 +231,7 @@ def exercise(page):
     state("!hand().length && s.p[0].h.join() === '4,0' && s.slot[1] === 2")
     preset("Stack up to four steps")
     assert choices() == [-4,-3,-1,0,1,2]
-    state("document.querySelectorAll('.tile.wanderer').length===2")
+    assert page.locator(".tile.wanderer").evaluate_all("tiles => tiles.map(el => Number(el.dataset.x))") == [-4, 1, 2]
     state("canUse(Guide.Shepherd) && !transfers().length && scores().join()==='6,2'")
     use("Shepherd")
     click("Give the Wanderer to Pearl")
@@ -214,7 +243,10 @@ def exercise(page):
     assert turn_layout() == initial_layout
     state("document.documentElement.scrollHeight === innerHeight")
     move(2)
-    click("The Shepherd")
+    click("Keep Radiance")
+    state("active(Sky.Radiance) && here()===-2 && s.phase==='after'")
+    assert 2 in choices()
+    radiance_offer()
     state("hand().length === 1 && hand()[0] === Guide.Wanderer")
     click("Swap with the Shepherd")
     state("!m.open && s.slot[2] === Guide.Wanderer && hand()[0] === Guide.Shepherd")
@@ -244,8 +276,9 @@ def exercise(page):
     state("!diceActions().some(a => a.source === 'Providence')")
     click("Change Dark die, showing 5")
     page.locator("dialog").get_by_role("button", name="Echoing Depths · Reroll Dark").click()
-    state("result() === 'Quiet' && canUse(2)")
+    state("result() === 'Quiet' && !canUse(2) && !diceActions().length")
     check_cast("Dark")
+    replace_dice(3, 5)
     use("Weaver")
     click("The Weaver · Reroll Light")
     check_cast("Light")
@@ -258,9 +291,9 @@ def exercise(page):
     preset("Oppression · Light 6")
     oppression_prompt(2)
     page.evaluate("die = () => 2")
-    click("Reroll Light")
+    click(oppressed_die)
     check_cast("Light")
-    state("s.phase==='after' && s.dice.join()==='2,2' && s.rollNotes.length===1 && canUse(Guide.Weaver)")
+    state("s.phase==='after' && s.dice.join()==='2,2' && s.rollNotes.length===1 && !canUse(Guide.Weaver)")
     # Recreate a double six under Oppression and Reversal. The sky must wait
     # for the mandatory reroll, even if the traveler reloads the game.
     page.evaluate("s.revealed.push(Sky.Reversal)")
@@ -269,14 +302,14 @@ def exercise(page):
     page.reload()
     oppression_prompt(6)
     page.evaluate("die = () => 4")
-    click("Reroll Light")
+    click(oppressed_die)
     check_cast("Light")
     state("s.dice.join()==='4,6' && result()==='Light' && s.rollNotes[0].includes('Oppression')")
     assert choices()
     click("↶ Undo")
     oppression_prompt(6)
     page.evaluate("die = () => 6")
-    click("Reroll Light")
+    click(oppressed_die)
     state("s.phase==='after' && s.dice.join()==='6,6' && pickingSky() && s.rollNotes.length===1")
     page.evaluate("die = () => 2")
     preset("Stargazer’s Point · choose a star")
@@ -292,7 +325,7 @@ def exercise(page):
     preset("Stargazer’s Point · choose a star")
     replace_dice(6)
     oppression_prompt(2)
-    click("Reroll Light")
+    click(oppressed_die)
     state("s.dice[0] === 2 && s.rollNotes.length === 1 && s.rollNotes[0].includes('Oppression')")
     assert "Reroll complete." in page.locator(".sky").inner_text()
     preset("The Old Fortress + Reversal")
@@ -314,7 +347,7 @@ def exercise(page):
     click("Close")
     replace_dice(2, 5)
     click("Change Dark die, showing 5")
-    assert page.locator("dialog .choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2"]
+    assert die_labels(page.locator("dialog")) == ["The Alchemist · Flip Dark · 5 → 2"]
     click("The Alchemist · Flip Dark · 5 → 2")
     check_cast("Dark")
     state("usedGuide(1) && !canUse(1) && s.dice.join() === '2,2' && result() === 'Celestial'")
@@ -324,15 +357,15 @@ def exercise(page):
     page.evaluate("() => {s.revealed.push(Sky.Benevolence); render()}")
     state("path()===Path.SunlessCourt && !active(Sky.Benevolence) && !active(Sky.Providence)")
     preset("The Weeping Willow · Lost")
-    state("scores().join()==='4,5' && !diceActions().length")
-    assert sorted(page.locator(".dice .die small").all_text_contents()) == ["Dark 5", "Light 4"]
-    state("isPendingFall() && !canPickUp()")
-    assert not page.locator(".stage .take").count()
-    page.evaluate("() => {begin(); render()}")
-    click("Take the Wanderer")
-    page.evaluate("() => {roll([4,5]); render()}")
-    state("hand().length===1 && scores().join()==='5,5' && result()==='Balance'")
+    state("scores().join()==='5,5' && result()==='Balance' && canPickUp()")
     check_light_bonus(4)
+    replace_dice(3, 5)
+    state("isPendingFall() && canPickUp()")
+    click("Take the Wanderer")
+    state("hand().length===1 && scores().join()==='3,5' && result()==='Dark'")
+    replace_dice(4, 5)
+    state("scores().join()==='4,5' && result()==='Dark'")
+    assert sorted(page.locator(".dice .die small").all_text_contents()) == ["Dark 5", "Light 4"]
     page.evaluate("() => {me().h.push(s.slot[-2]); delete s.slot[-2]; render()}")
     check_light_bonus(4)
     state("scores().join()==='5,5' && result()==='Balance'")
@@ -356,6 +389,8 @@ def exercise(page):
     state("active(10) && active(11) && s.revealed.length===5")
     state("new Set(Object.values(s.map)).size===8")
     assert "5 revealed · 5 in effect" in page.locator(".sky").text_content()
+    # A matching pair would prevent the borrowed Seer from acting.
+    page.evaluate("() => {const seq = [4,2,5,3]; die = () => seq.shift()}")
     click("Roll dice")
     state("canUse(0) && !hand().includes(0)")
     check_cast("Light", "Dark")
@@ -433,8 +468,7 @@ def exercise(page):
     page.locator("dialog").get_by_role("button", name="Pearl offers Martyr").click()
     state("s.slot[1] === 5")
     preset("Stack up to four steps")
-    move(2)
-    click("The Shepherd")
+    radiance_offer()
     state("s.slot[2] === 4 && s.used === 7")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
     click("Return to journey")
@@ -448,7 +482,7 @@ def exercise(page):
     click("Return to journey")
     assert normal == page.evaluate("localStorage.getItem(saveKey)")
 
-    # Neither the Wanderer nor Duality can extend a Dark win.
+    # Duality extends a Dark win. The Wanderer does not.
     preset("Guardian · rescue")
     page.evaluate("""() => {
         s.p[0].h=[7];s.slot[3]=1;
@@ -464,12 +498,13 @@ def exercise(page):
     state("s.phase==='catch' && s.catchAt===-2 && !s.pending.w")
     click("↶ Undo")
     page.evaluate("() => {overrideSky(Sky.Duality);render()}")
-    move(-3)
-    state("!m.open && s.phase==='catch' && s.catchAt===-2 && !usedGuide(7)")
+    assert choices() == [-4]
+    move(-4)
+    state("!m.open && s.phase==='catch' && s.catchAt===-3 && !usedGuide(7)")
     click("Place Guardian")
-    state("here()===-2 && !usedGuide(7) && !s.stats.falls")
+    state("here()===-3 && !usedGuide(7) && !s.stats.falls")
 
-    preset("Undertow + Duality · fall")
+    preset("Undertow · longer fall")
     assert choices() == [-4]
     description = page.locator(".stage .sub").inner_text()
     assert "Undertow +1 required" in description and "Duality" not in description
@@ -481,12 +516,12 @@ def exercise(page):
     }""")
     assert choices() == [-3]
     assert "Duality" not in page.locator(".stage .sub").inner_text()
-    # Duality now changes the Alchemist's flip and leaves both distances alone.
+    # The Alchemist still targets only the higher die.
     page.evaluate("() => {roll([5, 2]); render()}")
     assert choices() == [-2, 0]
     assert "Duality" not in page.locator(".stage .sub").inner_text()
-    state("diceActions().some(a=>a.source===Guide.Alchemist && a.duality)")
-    preset("Undertow + Duality · fall")
+    state("diceActions().some(a=>a.source===Guide.Alchemist && a.index===0)")
+    preset("Undertow · longer fall")
     move(-4)
     state("!m.open && s.phase==='catch' && s.catchAt===-3 && s.pending.steps===2")
     assert "Dark III" in page.locator(".stage .sub").inner_text()
@@ -550,7 +585,7 @@ def exercise(page):
     click("The Weaver · Reroll Light")
     state("s.dice.join()==='5,5' && result()==='Celestial' && pickingSky() && canQuiet()")
     assert not choices()
-    assert page.locator(".spread .canQuiet").count() == 3
+    assert page.locator(".spread .canQuiet").count() == 2
     page.locator(".spread .back").first.click()
     state("s.phase==='done' && s.revealed.length===4 && s.stats.draws===1")
     click("↶ Undo")
@@ -565,23 +600,21 @@ def exercise(page):
     state("s.revealed.length===2 && !active(Sky.Isolation) && here()===0")
     preset("Harmony + Communion · Balance")
     page.evaluate("() => {roll([2,2]); render()}")
-    page.locator(".spread .canQuiet").filter(has_text="Communion").click()
-    click("Quiet Communion")
-    state("s.phase==='done' && !active(Sky.Communion) && s.sky===Sky.Harmony")
-    click("↶ Undo")
+    assert not page.locator(".spread .canQuiet").filter(has_text="Communion").count()
+    state("!canQuiet(Sky.Communion) && canQuiet(Sky.Harmony)")
     page.evaluate("() => {roll([1,1]); render()}")
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     # Remember Communion's position in this deal, not a fixed card number.
     spread = page.evaluate("s.spread")
     stars = page.locator(".spread button")
     position = stars.all_text_contents().index("Communion")
-    click("Clear the sky")
+    click("Quiet the Skies")
     state("s.phase==='done' && !s.revealed.length")
     page.reload()
     assert page.evaluate("s.spread") == spread
     assert page.locator(".spread .back").count() == 12
     assert "Communion" not in stars.nth(position).evaluate("el => el.outerHTML")
-    click("End turn →")
+    end_turn()
     page.evaluate("() => {roll([3,3]); render()}")
     click(f"Reveal Celestial {position + 1}")
     assert stars.nth(position).inner_text() == "Communion"
@@ -613,19 +646,23 @@ def exercise(page):
     page.reload()
     state("s.phase==='done' && here()===-1 && !pickingSky() && !canQuiet()")
 
-    # Narrow Crossing decides Balance until Benevolence automatically suppresses it.
+    # Narrow Crossing decides Balance unless the traveler spends Benevolence.
     preset("Narrow Crossing + Harmony")
     state("path()===Path.FaultLine && result()==='Dark' && !pickingSky() && !canQuiet()")
     assert "Narrow Crossing" in page.locator(".stage .sub").inner_text()
     assert not page.locator(".spread .back:enabled, .spread .canQuiet").count()
     assert choices() == [0]
     page.evaluate("() => changeState(() => s.revealed.push(Sky.Benevolence))")
-    state("active(Sky.Benevolence) && result()==='Harmony' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
-    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
+    click("Benevolence")
+    assert choices() == [0]
+    click("Keep Benevolence")
+    state("active(Sky.Benevolence) && result()==='Dark' && path()===Path.FaultLine")
+    quiet_benevolence()
+    state("result()==='Harmony' && !pickingSky() && !canQuiet() && canUse(Guide.Weaver)")
     assert "Harmony" in page.locator(".stage .sub").inner_text()
     assert 2 in choices()
     click("↶ Undo")
-    state("!active(Sky.Benevolence) && result()==='Dark' && active(Sky.Harmony)")
+    state("active(Sky.Benevolence) && result()==='Dark' && active(Sky.Harmony) && s.blessedAt == null")
     assert choices() == [0]
     move(0)
     state("s.phase==='done' && here()===0")
@@ -639,21 +676,25 @@ def exercise(page):
     page.evaluate("() => {[s.slot[1],s.p[1].h[0]]=[s.p[1].h[0],s.slot[1]];render()}")
     state("protectedByFool() && canUse(Guide.Alchemist) && canUse(Guide.Weaver)")
 
-    # Benevolence lets a Lost traveler reach the watching Weaver without a click.
+    # The Monastery only offers Benevolence once the watching Weaver could help.
     preset("Abandoned Monastery + Transcendence")
     page.evaluate("""() => {
         s.p[2].h.push(...hand().splice(0))
         s.revealed.push(Sky.Benevolence)
         begin()
+        const seq = [4, 2]
+        die = () => seq.shift()
         render()
     }""")
     state("!hand().length && at(here())===Path.TempleOfSilence && active(Sky.Benevolence) && s.phase==='before'")
-    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
+    assert not page.locator(".stage .bless").count()
     click("Roll dice")
+    state("!canUse(Guide.Weaver) && !diceActions().length")
+    quiet_benevolence()
     state("!hand().length && s.slot[1]===Guide.Weaver && canUse(Guide.Weaver)")
     assert page.get_by_role("button", name="Use the Weaver", exact=True).is_visible()
 
-    # At the Oathstone, Benevolence makes dice actions available as soon as the dice land.
+    # At the Oathstone the traveler may stay without spending the star or unlock both Guides.
     preset("Abandoned Monastery + Transcendence")
     page.evaluate("""() => {
         s.map[1] = Path.ShrineOfVows
@@ -664,7 +705,7 @@ def exercise(page):
         render()
     }""")
     click("Roll dice")
-    state("result()==='Balance' && scores().join()==='5,5' && canUse(Guide.Alchemist) && canUse(Guide.Seer)")
+    state("result()==='Balance' && scores().join()==='5,5' && !canUse(Guide.Alchemist) && !canUse(Guide.Seer)")
     assert choices() == [1]
     assert page.locator('.tile.here.reachable .distance').inner_text() == "Stay"
     assert not page.get_by_role("button", name="Stay here", exact=True).count()
@@ -673,12 +714,13 @@ def exercise(page):
     move(1)
     state("here()===1 && s.phase==='done' && !usedGuide(Guide.Seer) && !usedGuide(Guide.Alchemist)")
     click("↶ Undo")
-    assert not page.get_by_role("button", name="Ignore Path", exact=True).count()
+    quiet_benevolence()
+    state("canUse(Guide.Alchemist) && canUse(Guide.Seer)")
     click("Change Dark die, showing 5")
     panes = page.locator("dialog .diePane")
     assert panes.count() == 2
-    assert panes.nth(0).locator(".choice").all_text_contents() == ["The Alchemist · Flip Dark · 5 → 2", "The Seer · Reroll both"]
-    assert panes.nth(1).locator(".choice").all_text_contents() == ["The Seer · Reroll both"]
+    assert die_labels(panes.nth(0)) == ["The Alchemist · Flip Dark · 5 → 2", "The Seer · Reroll both"]
+    assert die_labels(panes.nth(1)) == ["The Seer · Reroll both"]
     click("The Alchemist · Flip Dark · 5 → 2")
     state("usedGuide(Guide.Alchemist) && s.dice.join()==='4,2'")
     use("Seer")
@@ -711,12 +753,12 @@ def exercise(page):
     assert page.locator("#modal .aqua").inner_text() == "You cannot invoke Guides here."
     click("Close")
 
-    preset("Veiled Valley · Martyr")
+    preset("The Lost Woods · Martyr")
     move(1)
-    click("Ask Pearl · Martyr")
+    click("Request Martyr")
     click("Pearl offers Martyr")
     click("Swap with the Martyr")
-    state("!m.open && here()===1 && !recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
+    state("!m.open && here()===1 && recipient(0) && hand()[0]===Guide.Martyr && s.slot[1]===Guide.Weaver")
     click("Swap with the Weaver")
     state("!m.open && hand()[0]===Guide.Weaver && s.slot[1]===Guide.Martyr")
 
@@ -782,7 +824,7 @@ def exercise(page):
     page.reload()
     state("""hand().join()==='4,8' && !slot(-2) && !transfers(true).length &&
         s.p[1].h[0]===Guide.Weaver && usedGuide(4)""")
-    click("End turn →")
+    end_turn()
     state("s.a===1 && s.turn===2 && !usedGuide(4)")
 
     # Borrow the watcher, then let the other traveler choose a Guide.
@@ -811,7 +853,7 @@ def exercise(page):
     click("Give the Seer to Pearl")
     page.reload()
     state("s.keptWatch && usedGuide(Guide.Shepherd) && s.p[1].h.includes(Guide.Seer)")
-    click("End turn →")
+    end_turn()
     state("s.a===1 && s.test && here()===-5 && s.phase==='before' && hand().includes(Guide.Seer)")
 
     # A successful roll offers either the normal step or a return to the watcher.
@@ -896,7 +938,7 @@ def exercise(page):
     move(-3)
     click("Leave Guide")
     click("Leave the Seer")
-    click("End turn →")
+    end_turn()
     click("Roll dice")
     assert choices() == [-3]
     move(-3)
@@ -914,76 +956,59 @@ def exercise(page):
     state("""s.phase==='done' && s.dice.join()==='2,5' && here()===-2 &&
         !hand().includes(Guide.Seer) && s.slot[-3]===Guide.Seer && s.stats.falls===1""")
 
-    preset("Duality · optional rerolls")
-    assert page.locator(".spread .face.Neutral").inner_text() == "Duality"
+    preset("Providence · reroll any Light face")
     page.emulate_media(reduced_motion="no-preference")
-    page.evaluate("() => {const seq = [1,4,3,2,4,1]; die = () => seq.shift()}")
-    state("s.dice.join()==='1,5' && scores().join()==='2,5'")
-    for die in ["Light die, showing 1, plus 1, total 2", "Dark die, showing 5"]:
+    page.evaluate("() => {const seq = [1,4,3]; die = () => seq.shift()}")
+    state("s.dice.join()==='3,5' && scores().join()==='4,5'")
+    for die in ["Light die, showing 3, plus 1, total 4", "Dark die, showing 5"]:
         click("Change " + die)
-        assert page.locator("dialog .choice").filter(has_text="Flip").all_text_contents() == [
-            "The Alchemist · Flip both · Light 1 → 6 · Dark 5 → 2",
-        ]
-        assert page.locator("dialog .choice").filter(has_text="Reroll").all_text_contents() == [
-            "The Weaver · Reroll both", "Echoing Depths · Reroll both", "Providence · Reroll both",
+        assert die_labels(page.locator("dialog")) == [
+            "The Alchemist · Flip Dark · 5 → 2", "The Weaver · Reroll Dark",
+            "Echoing Depths · Reroll Dark", "The Weaver · Reroll Light", "Quiet Providence · Reroll Light"
         ]
         click("Close")
     use("Alchemist")
-    click("The Alchemist · Flip both · Light 1 → 6 · Dark 5 → 2")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='6,2' && !canUse(Guide.Alchemist) && !providenceReady()")
+    click("The Alchemist · Flip Dark · 5 → 2")
+    check_cast("Dark")
+    state("s.dice.join()==='3,2' && !canUse(Guide.Alchemist) && providenceReady()")
     click("↶ Undo")
     page.locator(".sky.ready").click()
-    click("Providence · Reroll both")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='1,4' && !diceActions().some(a => a.source === 'Providence')")
+    click("Quiet Providence · Reroll Light")
+    check_cast("Light")
+    state("s.dice.join()==='1,5' && !s.revealed.includes(Sky.Providence)")
     page.locator(".tile.here").click()
-    click("Echoing Depths · Reroll both")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='3,2'")
+    click("Echoing Depths · Reroll Dark")
+    check_cast("Dark")
+    state("s.dice.join()==='1,4'")
     use("Weaver")
-    click("The Weaver · Reroll both")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='4,1' && diceActions().every(a => a.source === Guide.Alchemist)")
-    preset("Duality · double sixes")
-    state("pickingSky() && canUse(Guide.Alchemist)")
-    click("Change Light die, showing 6")
-    click("The Alchemist · Flip both · Light 6 → 1 · Dark 6 → 1")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='1,1' && !pickingSky() && !canUse(Guide.Alchemist)")
-    assert page.locator(".roll-note").inner_text() == "Alchemist + Duality · Both 6 / 6 → 1 / 1"
-    click("Clear the sky")
-    state("s.phase==='done' && !s.revealed.length")
-    click("↶ Undo")
-    click("↶ Undo")
-    state("pickingSky() && canUse(Guide.Alchemist)")
+    click("The Weaver · Reroll Light")
+    check_cast("Light")
+    state("s.dice.join()==='3,4' && diceActions().every(a => a.source === Guide.Alchemist)")
+    preset("Double sixes · Guides cannot reroll")
+    state("pickingSky() && !canUse(Guide.Alchemist) && !canUse(Guide.Weaver) && !diceActions().length")
     replace_dice(1, 1)
-    use("Alchemist")
-    click("The Alchemist · Flip both · Light 1 → 6 · Dark 1 → 6")
-    state("pickingSky() && s.dice.join()==='6,6'")
-    page.locator(".spread .back").first.click()
-    state("s.phase==='done' && s.revealed.length===2 && s.revealed.includes(Sky.Duality)")
-    preset("Duality + Oppression")
-    oppression_prompt(4, duality=True)
+    state("!pickingSky() && !diceActions().length")
+    click("Quiet the Skies")
+    state("s.phase==='done' && !s.revealed.length")
+    preset("Oppression · matching sixes")
+    oppression_prompt(6)
     page.reload()
-    oppression_prompt(4, duality=True)
-    click("Reroll both dice")
-    check_cast("Light", "Dark")
-    state("s.dice.join()==='3,5' && s.rollNotes.length===1")
-    assert page.locator(".roll-note").all_text_contents() == [
-        "Oppression + Duality · Both 6 / 4 → 3 / 5",
-    ]
+    oppression_prompt(6)
+    click(oppressed_die)
+    check_cast("Light")
+    state("s.dice.join()==='3,6' && s.rollNotes.length===1")
+    assert page.locator(".roll-note").all_text_contents() == ["Oppression · Light 6 → 3"]
     page.emulate_media(reduced_motion="reduce")
 
     # A threshold landing is separate from the next player's turn and the test.
     def rotate():
-        click("End turn →")
+        end_turn()
         for _ in range(3):
             click("Roll dice")
             move(-1)
             if page.evaluate("s.phase === 'discover'"):
                 click("Leave here")
-            click("End turn →")
+            end_turn()
         state("s.a===0 && s.test && s.phase==='before'")
         click("Roll dice")
 
@@ -1039,9 +1064,9 @@ def exercise(page):
         page.evaluate("preset(30)")
         check_prompt(short_turn)
         page.evaluate("preset(26)")
-        oppression_prompt(4, duality=True)
+        oppression_prompt(6)
         check_prompt(short_turn)
-        click("Reroll both dice")
+        click(oppressed_die)
         check_prompt(short_turn)
         state("document.documentElement.scrollHeight === innerHeight && scrollY === 0")
         page.evaluate("preset(12)")
@@ -1061,8 +1086,8 @@ def exercise(page):
         }""")
         oppression_prompt(1)
         check_prompt(short_turn)
-        click("Reroll Light")
-        state("result() === 'Quiet' && s.rollNotes.length === 1 && canUse(Guide.Seer)")
+        click(oppressed_die)
+        state("result() === 'Quiet' && s.rollNotes.length === 1 && !canUse(Guide.Seer) && !diceActions().length")
         check_prompt(short_turn)
         # Arrive at the Precipice with another player and a waiting Guide.
         reach_precipice(companion=True)
@@ -1092,10 +1117,7 @@ def exercise(page):
             selected = page.get_by_role("tab", name=tab, selected=True)
             assert selected.evaluate("el => getComputedStyle(el).backgroundColor") == expected[tab]
         click("Close")
-        move(2)
-        state("s.phase==='offer' && !usedGuide(7)")
-        click("The Shepherd")
-        state("s.phase==='done' && usedGuide(7)")
+        radiance_offer()
 
     click("＋ New game")
     click("Start practice")

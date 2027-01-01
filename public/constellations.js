@@ -59,10 +59,9 @@
     const info = {
       name:button.classList.contains('face') ? (button.textContent || "").trim() : '',
       label:button.getAttribute?.('aria-label') ?? button['aria-label'],
-      help:button.title || ''
+      help:button.getAttribute?.('aria-description') || button['aria-description'] || ''
     };
-    const [x,y]=onArc(i/11,...full);
-    const [mx,my]=onArc((i%6)/5,...(i<6?upper:lower));
+    const [x,y,mx,my]=starCoords(i);
     const css=button.style;
     css.setProperty('--starX',x+'%'); css.setProperty('--starY',y+'%');
     css.setProperty('--narrowX',mx+'%'); css.setProperty('--narrowY',my+'%');
@@ -75,18 +74,100 @@
       (info.name?'<span class="starName">'+esc(info.name)+'</span>':'')+
       '<span class="starHint"><strong>'+esc(info.name || title)+'</strong>'+
       (info.help?'<span>'+esc(info.help)+'</span>':'')+'</span></span>');
-    button.title='';
+    button.removeAttribute?.('aria-description');
     if (info.name) button.setAttribute('aria-label',[title,info.help].filter(Boolean).join('. '));
     inscribed.set(button,info);
   }
+  // Replay only a seal visible in the previous spread. A room already
+  // masks the spent card in the new one, including its shuffled position.
+  function lastLight(id,i,delay=0){
+    const motes=Array.from({length:6},(_,j)=>{
+      const drift=Math.round(Math.sin(3*i+7*j)*29);
+      const fall=9+((i+5*j)%10);
+      return '<i style="--drift:'+drift+'px;--fall:'+fall+'svh;--lag:'+(j*53)+'ms"></i>';
+    }).join('');
+    return '<div class="lastLight '+alignment(id)+'" style="'+position(i)+';--hush:'+delay+'ms">'+
+      sigil(skyname(id))+motes+'</div>';
+  }
+  let fading=null;
+  function finishQuiet(){
+    if(!fading)return;
+    clearTimeout(fading.timer);
+    if(fading.row.contains(fading.layer))fading.layer.remove();
+    fading.row.classList.remove('quieting');
+    fading=null;
+  }
+  function quiet(previous){
+    if(!inSky || !previous || !previous.revealed.length || s.revealed.length ||
+       previous.dice?.[0]!==1 || previous.dice[1]!==1 || s.phase!=='done')return;
+    finishQuiet();
+    spent.forEach(finishSpend);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const layer=document.createElement('div');
+    layer.className='quietSky';
+    layer.setAttribute('aria-hidden','true');
+    // The outer lights go first. The last embers fall from the center.
+    if(!reduced)layer.innerHTML=previous.spread.map((id,i)=>previous.revealed.includes(id)
+      ? lastLight(id,i,Math.round((5.5-Math.abs(i-5.5))*93)) : '').join('');
+    inSky.append(layer);
+    inSky.classList.add('quieting');
+    fading={row:inSky,layer,turn:s.turn,timer:setTimeout(finishQuiet,reduced?450:2780)};
+  }
+  // The spread itself is replaced whenever another star is spent. Keep
+  // falling embers alongside it so a second spend doesn't snuff them out.
+  const spent=new Map();
+  function finishSpend(effect){
+    clearTimeout(effect.timer);
+    effect.layer.remove();
+    effect.button.classList.remove('spentStar');
+    spent.delete(effect.id);
+  }
+  function spend(previous,id){
+    if(!inSky || !previous?.revealed.includes(id) || s.revealed.includes(id) ||
+       spent.has(id) || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const i=previous.spread.indexOf(id);
+    const button=inSky.querySelectorAll('.spread button')[i];
+    if(!button?.classList.contains('back'))return;
+    const layer=document.createElement('div');
+    layer.className='quietSky spentSky';
+    layer.setAttribute('aria-hidden','true');
+    layer.innerHTML=lastLight(id,i);
+    inSky.after(layer);
+    button.classList.add('spentStar');
+    const effect={id,i,layer,button,turn:s.turn};
+    spent.set(id,effect);
+    // Pulse at 620ms, 265ms stagger, then 1280ms for the final mote.
+    effect.timer=setTimeout(()=>finishSpend(effect),2180);
+  }
+  // The cinematic camera replaces the buttons with a single painted arc.
+  // Follow that arc's exact projection even on phones and panoramic screens.
+  function cinema(view,sx,sy,size){
+    for(const effect of spent.values()){
+      const {layer,i}=effect, x=sx(i)/view.width, y=sy(i)/view.height;
+      if(effect.x===x && effect.y===y && effect.size===size)continue;
+      effect.x=x;effect.y=y;effect.size=size;
+      layer.style.setProperty('--cinemaX',x*100+'%');
+      layer.style.setProperty('--cinemaY',y*100+'%');
+      layer.style.setProperty('--cinemaSize',size*2.6/view.pixel+'px');
+    }
+  }
+  function starCoords(i){
+    return [...onArc(i/11,...full),...onArc((i%6)/5,...(i<6?upper:lower))];
+  }
+  function position(i){
+    const [x,y,mx,my]=starCoords(i);
+    return '--starX:'+x+'%;--starY:'+y+'%;--narrowX:'+mx+'%;--narrowY:'+my+'%';
+  }
   function close() {
+    finishQuiet();
+    spent.forEach(finishSpend);
     if (!inSky) return;
     inSky.querySelector('.firmamentLines')?.remove();
     for (const button of inSky.querySelectorAll('.spread button')) {
       const info=inscribed.get(button);
       if (!info) continue;
       button.querySelector('.firmamentBody')?.remove();
-      button.title=info.help;
+      if(info.help)button.setAttribute('aria-description',info.help);
       if (info.label) button.setAttribute('aria-label',info.label);
       else button.removeAttribute?.('aria-label');
       inscribed.delete(button);
@@ -98,9 +179,15 @@
     const row=document.querySelector('#table .skyRow');
     const spread=row?.querySelector('.spread');
     if (!spread) return;
+    if(fading && (fading.turn!==s.turn || s.phase!=='done' || s.revealed.length ||
+       !row.contains(fading.layer)))finishQuiet();
+    for(const effect of spent.values()){
+      if(effect.turn!==s.turn || s.revealed.includes(effect.id) ||
+         (s.spread[effect.i]!==effect.id && s.spread[effect.i]!==-1))finishSpend(effect);
+    }
     inSky=row;
     if (!row.querySelector('.firmamentLines')) spread.insertAdjacentHTML('beforebegin',curve);
     [...spread.querySelectorAll('button')].forEach(adorn);
   }
-  window.CelestialStars={sync,close,sigil};
+  window.CelestialStars={sync,close,sigil,quiet,spend,cinema,quieting:()=>!!fading || spent.size>0};
 })();

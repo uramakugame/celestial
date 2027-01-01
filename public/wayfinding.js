@@ -24,7 +24,7 @@ window.JourneyPause = (() => {
       if (line.textContent !== copy) line.textContent = copy;
       open.textContent = rehearsal ? 'Rejoin the journey' : 'Room';
       open.hidden = !!self;
-      if (first && !m.open) (self ? line : open).focus({preventScroll:true});
+      if (first && !m.open) window.CelestialControls.focusEntry(self ? line : open, {preventScroll:true});
     } else {
       icon.hidden = true;
       if (!m.open && !mainTable.hidden && online?.match?.game.phase !== 'end') {

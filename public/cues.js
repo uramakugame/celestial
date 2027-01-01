@@ -59,7 +59,7 @@ function journeyCues(before, after, castIndex = null) {
   if (before.phase === 'after' && after.phase === 'done' &&
       before.dice[0] === 1 && before.dice[1] === 1) return ['clear'];
   if (after.revealed.length > before.revealed.length) return ['awaken'];
-  if (after.revealed.length < before.revealed.length) return ['quiet'];
+  if (after.revealed.length < before.revealed.length && x === before.p[a].x) return ['quiet'];
   if (invoked(Guide.Architect)) return ['architect'];
   // Keep watch is one deliberate choice. A following gift has its own sound.
   if (after.keptWatch && !before.keptWatch) return ['beacon'];
@@ -101,9 +101,11 @@ function presentAction(previous, cues) {
   if(!sameTurn)return;
   globalThis.CelestialWorld?.transfer?.(previous.p, shepherdDirection(previous, s));
   globalThis.CelestialWorld?.pathExchange?.(previous);
-  globalThis.Skyward?.awaken?.(previous);
+  if(cues[0]==='clear')globalThis.CelestialStars?.quiet?.(previous);
+  else if(previous.revealed.length>s.revealed.length)globalThis.presentStarSpend?.(previous);
+  else globalThis.Skyward?.awaken?.(previous);
   globalThis.CelestialWorld?.narrate?.(previous);
-  if(mover>=0)travel(previous.p[mover].x,mover,steps);
+  if(mover>=0)travel(previous.p[mover].x,mover,steps,previous);
   // Some flights and Guide effects begin after render, including room events.
   globalThis.CelestialReactions?.sync();
 }

@@ -33,7 +33,7 @@
   color: var(--gold);
 }
 #lessonProgress span {
-  font: 1.17em Georgia, serif;
+  font: 1.17em var(--serif);
 }
 #lessonProgress div {
   margin-top: 0.42em;

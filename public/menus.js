@@ -52,11 +52,12 @@ function landingPreview(route) {
   const steps = result() === 'Dark' ? [fallSummary(effects, route)] : [
     distance + (distance === 1 ? ' step' : ' steps'), travel,
     ...effects.map(name => name === 'Light 6' ? 'Light 6 win' :
+      name === skyname(Sky.Radiance) ? 'Quiet Radiance +1' :
       (name === gname(Guide.Wanderer) ? 'The ' : '') + name + ' +1'),
   ];
   const detail = [
     ...steps,
-    x > 0 && !slot(x) && (hand().length ? 'Offer a Guide' : 'Needs the Martyr'),
+    x > 0 && !slot(x) && hand().length > 0 && 'Offer a Guide',
     catchNotice(route),
     catchAt !== null && 'The Guardian can catch you at ' + loc(catchAt),
   ].filter(Boolean).join(' · ');
@@ -155,7 +156,7 @@ function inspect(x, owner, direction = 0) {
     const dest = x + step;
     const next = !places.includes(dest) ? '' : veiledThreshold(dest) ? unseenEndLabel(dest) : loc(dest);
     const hint = (back ? 'Previous Path' : 'Next Path') + (next ? ' · ' + next : '');
-    return '<button type="button" data-step="' + step + '" title="' + hint +
+    return '<button type="button" data-step="' + step + '" aria-label="' + hint +
       '" aria-keyshortcuts="' + (back ? 'W ArrowUp A ArrowLeft' : 'S ArrowDown D ArrowRight') + '"' + (next ? '' : ' disabled') + '>' +
       (back ? 'Back' : 'Next') + '</button>';
   };
@@ -225,27 +226,48 @@ function guideInfo(k, owner) {
     '<p class="aqua">' + guideReason(k, owner) + '</p>' + guideReading(k) + travelerBack(owner));
 }
 function skyDetails(k = s.sky) {
-  const closeCard = !lesson && mayPlay() && canQuiet() && s.revealed.includes(k);
+  const closeCard = !lesson && mayPlay() && canQuiet(k) && s.revealed.includes(k);
   pop(
     skyname(k),
     (skyFlavor[k] ? pathFlavor(skyFlavor[k]) : '') + '<p>' +
       (skies[k]?.[1] || 'No Celestial is active.') +
       '</p>' +
       diceDetail(skyname(k), skyStatus(k)) +
+      (k === Sky.Benevolence && !closeCard && benevolencePrompt()
+        ? button('Benevolence', askBenevolence, 'choice', true) : '') +
       (closeCard ? button('Quiet ' + skyname(k), () => play('quiet', s.spread.indexOf(k)), 'choice', true) : ''),
   );
 }
-function chooseGuideToLeave(label, commit) {
-  const held = hand().slice();
-  pop('Which guide will you leave?',
-    '<div id="watcherChoice" class="wayChoices" role="group" aria-label="' + esc(label) + '">' +
-    join(held.map((g, i) => '<button type="button" class="choice" data-way="' + i + '">' +
-      sigil(g) + '<span>The ' + gname(g) + '</span></button>')) + '</div>');
-  for (const b of m.querySelectorAll('#watcherChoice button'))
-    b.onclick = () => commit(held[+b.dataset.way]);
-  // Wake even a reduced-motion board on both open and native Escape.
+// A Guide picker borrows the camera until its dialog closes, including
+// native Escape. Each new hand or recipient replaces the previous choices.
+function openGuideDialog(title, content) {
+  pop(title, content);
+  m.addEventListener('close', window.CelestialWorld.layout, {once: true});
+}
+function renderGuideChoices(row, choices, {guard, navigate = true} = {}) {
+  const buttons = choices.map(({label, guide, icon, spoken, onSelect}, i) => {
+    const button = window.CelestialControls.choice({
+      label, spoken: spoken || label,
+      icon: guide == null ? icon : sigil(guide),
+      onSelect() {
+        // A remote answer or a different portrait can replace a row mid-click.
+        if (m.open && m.contains(button) && (!guard || guard())) onSelect();
+      },
+    });
+    if (navigate) button.dataset.way = String(i);
+    return button;
+  });
+  row.replaceChildren(...buttons);
   window.CelestialWorld.layout();
-  m.addEventListener('close', window.CelestialWorld.layout, {once:true});
+  // The portrait picker owns A/D and moves focus to the selected traveler.
+  if (navigate) focusChoiceHeading();
+}
+function chooseGuideToLeave(label, commit) {
+  openGuideDialog('Which guide will you leave?',
+    '<div id="watcherChoice" class="wayChoices" role="group" aria-label="' + esc(label) + '"></div>');
+  renderGuideChoices($('watcherChoice'), hand().map(guide => ({
+    label: 'The ' + gname(guide), guide, onSelect: () => commit(guide),
+  })));
 }
 function watcherMenu() {
   const discovering = s.phase === 'discover' && hand().length > 0;
@@ -295,15 +317,13 @@ function collectionTable(index) {
     headers = ['Guide', 'Timing', 'Ability'];
     rows = [guideFamilies.Wisdom, guideFamilies.Will, guideFamilies.Compassion].flatMap(group =>
       group.filter(id => companions.has(id))
-        .map(id => ['The ' + gname(id), guides[id][1], guides[id][3] ?? guides[id][2]])
+        .map(id => ['The ' + gname(id), side, guides[id][1], guides[id][3] ?? guides[id][2]])
         .sort(byCardName),
     );
   } else if (index === 3) {
-    headers = ['Celestial', 'Alignment', 'Effect'];
+    headers = ['Celestial', 'Effect'];
     const complete = {
-      [Sky.Benevolence]: places.has(Path.Observatory) && places.has(Path.TempleOfReturn),
       [Sky.Isolation]: companions.has(Guide.Martyr),
-      [Sky.Duality]: companions.has(Guide.Alchemist),
     };
     rows = [alignments.Dark, alignments.Neutral, alignments.Light].flatMap(group =>
       group.filter(id => stars.has(id))
@@ -322,7 +342,7 @@ function collectionTable(index) {
     };
     rows = paths.flatMap(([name, effect, timing, , detail], id) =>
       places.has(id) && (id < 8) === (side === 'Dark')
-        ? [[name, timing, complete[id] === false ? effect : detail ?? effect]] : [],
+        ? [[name, side, timing, complete[id] === false ? effect : detail ?? effect]] : [],
     ).sort(byCardName);
   }
   return '<thead><tr>' +
@@ -330,9 +350,9 @@ function collectionTable(index) {
     '</tr></thead><tbody>' +
     join(
       rows.map(
-        ([name, ...cells]) =>
-          // Only Celestials have an individual alignment.
-          '<tr data-family="' + (side || cells[0]) + '"><th scope="row">' +
+        // Keep alignment as row metadata, outside the visible columns.
+        ([name, family, ...cells]) =>
+          '<tr data-family="' + family + '"><th scope="row">' +
           name +
           '</th>' +
           join(cells.map((c, i) => '<td data-label="' + headers[i + 1] + '">' + c + '</td>')) +
@@ -396,7 +416,7 @@ function rules() {
 <p>Work together to leave a Guide on every Light Path and reach the Summit. One traveler can win for everyone.</p>
 <p><b>At Origin</b> · ${start} to begin.</p>
 <p><b>Roll both dice</b> · A Light win lets you choose a direction. A Dark win sends you toward the Precipice. Tap a glowing die to see your options.</p>
-<p><b>Matching faces</b> · Stay where you are. Double ones turn all Celestials face down in place. For any other pair, reveal a Celestial.</p>
+<p><b>Matching faces</b> · Guides and Paths can’t change a pair. Stay where you are. Double ones turn all Celestials face down in place. For any other pair, reveal a Celestial.</p>
 <p><b>Move</b> · ${move} Landing reveals a hidden Path.</p>
 <p><b>Guides</b> · Look for Guides in Darkness. Each traveler can carry two. Select a highlighted Guide to use its ability.</p>`);
 }
@@ -553,4 +573,4 @@ m.addEventListener('click', (e) => {
   )
     closeDialog();
 });
-load();
+if (!window.CelestialShowcase?.start()) load();

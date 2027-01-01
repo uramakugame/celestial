@@ -2,7 +2,8 @@
 // which also provide keyboard, screen-reader and tabletop access to every destination.
 (() => {
   'use strict';
-  const {snapshot,frame,view,clamp,lerp,seatAt,hopMotion,hopFrame} = window.CelestialScene;
+  const {snapshot,frame,view,clamp,lerp,mix3,ease,worldPoint,project,cm,seatAt,hopMotion,hopFrame,
+    guideRoute,followGuide,blendView,glideCamera,giftDuration,landingTime,scheduleExchange,focusPoint,closeUp,closeUps}=window.CelestialScene;
   const {draw,pick}=window.CelestialArt;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const read=(key,def)=>{try{return JSON.parse(localStorage.getItem('celestial-3d-'+key))??def}catch{return def}};
@@ -14,9 +15,8 @@
   let root, area, surface, button, shown=[], raf=0, lastTime=0, drag=null, pendingPaint=true;
   let yaw=.39,pitch=.48,zoom=1,ratio=1,finaleAt=null,idleTimer=null, reveals=new Map(),movements=[];
   // A discovery can be committed several hops before the traveler gets there.
-  const mistLandings=new Map();
+  const mistLandings=new Map(),pathRiseMs=465;
   const model=window.CelestialProfile;
-  const {worldPoint,project,cm}=window.CelestialScene;
   let locked=false,editor=null,live=null,pinned=null;
   const editing=()=>!!live;
   // Endings are local playback. A guest can be a full shot behind the host
@@ -46,13 +46,20 @@
     if(!scene || editing() || reduced.matches)return;
     const change=SceneProfile.gift(before,s.p);
     if(!change)return;
-    const duration=model.data.giftTime+(shepherd?900:0);
-    scene.gift={...change,shepherd,start:performance.now(),duration};
-    // The donor was inspecting the caller. Cut to the two travelers at
-    // once so the first pulse and the departing Guide are both on screen.
-    // The requester's view is already on the donor and can pull back.
-    if(shepherd==='shepherdReceive' && (!online || controls(change.from)))cam=null;
+    const steps=Math.abs(scene.pawns[change.from].n-scene.pawns[change.to].n);
+    scene.gift={...change,shepherd,start:performance.now(),duration:giftDuration(shepherd,steps)};
+    if(shepherd)scene.gift.route=guideRoute(scene,scene.gift);
     wake();
+  }
+  // Start only on a committed Quiet. A resumed board may still have
+  // blessedAt set, but should never replay the effect or delay its controls.
+  function blessPath(n) {
+    if(!scene || editing() || reduced.matches || document.hidden || mainTable.hidden ||
+        n!==scene.here || n!==s.blessedAt || !scene.nodes.some(p=>p.n===n && p.found))return 0;
+    const duration=1150;
+    scene.blessing={n,start:performance.now(),duration};
+    wake();
+    return duration;
   }
   function pathExchange(before) {
     if(!scene || editing() || reduced.matches)return;
@@ -68,21 +75,9 @@
     const change=SceneProfile.pathExchange(before,s);
     if(!change)return;
     const move=movements[change.mover??change.i];
-    const now=performance.now();
-    // A personal offering leaves the hand on contact. Allies send their light
-    // ahead, so the flight reaches its endpoint (80%) on that same frame.
-    const landing=change.mover!=null && move?.count ? move.end-move.pause-move.recovery : move?.end;
-    let start=Math.max(now,landing||0),duration=model.data.giftTime;
-    if(change.aid && move?.count){
-      // For a short Martyr rescue, let the light leave the donor before the
-      // first hop. Keep the approved stride and the final footfall sound.
-      const lead=change.aid==='martyr'?Math.max(0,.8*duration-(landing-now)):0;
-      move.start+=lead;move.end+=lead;
-      const impact=landing+lead;
-      duration=Math.min(duration+900,(impact-now)/.8);
-      start=impact-.8*duration;
-    }
-    scene.exchange={...change,start,duration};
+    const steps=change.aid==='martyr'?Math.abs(scene.pawns[change.i].n-change.n):0;
+    scene.exchange=scheduleExchange(change,move,performance.now(),steps);
+    if(change.aid==='martyr')scene.exchange.route=guideRoute(scene,scene.exchange);
     redraw();
   }
   // Captions travel with the same motion as the piece. In particular, a
@@ -90,7 +85,7 @@
   function showMoment(id,sparrow=id==='sparrow'){
     if(!scene || editing() || lesson || scene.final)return;
     const now=performance.now(),move=movements[scene.active];
-    const contact=move?.count ? move.end-move.pause-move.recovery : now;
+    const contact=move?.count ? landingTime(move) : now;
     if(!reduced.matches){
       if(sparrow)scene.sparrow={n:scene.here,start:contact};
       if(id==='four')scene.gathering={start:contact,end:contact+3900};
@@ -130,7 +125,7 @@
       // Hold only the recovery. The jewel, mist and footstep keep their
       // shared contact time, including on the final hop of a Hard Fall.
       const hold=360*100/model.data.speed;
-      const contact=move.end-move.recovery-move.pause;
+      const contact=landingTime(move);
       move.guideCatchAt=contact-(move.stride-move.pause)*.48;
       move.end+=hold;
       move.recovery+=hold;
@@ -147,7 +142,7 @@
       return;
     }
     if(!window.CelestialMoments)return;
-    const owns=practice?.moments ? i=>i===practice.momentViewer : controls;
+    const owns=practice?.momentViewer!=null ? i=>i===practice.momentViewer : controls;
     const {id,catcher,sparrow,guideCatch}=window.CelestialMoments.select(previous,s,owns);
     const move=movements[s.a];
     if(catcher!=null && move?.fall && move.catcher==null){
@@ -164,14 +159,14 @@
     watchEnding(false);
     setTravelPending(false);
     window.Skyward?.clearCaption?.();
-    cam=scene=shot=finaleAt=null;
+    cam=scene=shot=finaleAt=guideShot=null;
     lastKey=''; shown=[]; movements=[]; routeFit=false;
     reveals.clear(); mistLandings.clear();
     pendingPaint=measureParty=true;
   }
   // Only a committed trip can delay a decision. Reseating, Undo and Studio
   // rehearsals also move pawns but are never player actions.
-  function beginTravel(player) {
+  function beginTravel(player, onContact) {
     const move=movements[player];
     // With motion off there is no contact frame. Still wait for a
     // committed trip, so loading a board never announces a discovery.
@@ -183,6 +178,7 @@
     }
     if(!move?.count)return;
     move.deciding=true;
+    if(onContact)move.onContact=onContact;
     setTravelPending(true);
     wake();
   }
@@ -196,7 +192,7 @@
   // The sparrow can settle back into the nest while travelers react.
   function scriptedAnimation(now=performance.now()) {
     return !!(scene && !editing() && !reduced.matches &&
-      (scene.arrival || scene.gift || scene.exchange || scene.shine || scene.gathering ||
+      (scene.arrival || scene.gift || scene.exchange || scene.shine || scene.blessing || scene.gathering ||
        reveals.size || mistLandings.size || movements.some(m=>m.end>now)));
   }
   function arrivingAt(n) {
@@ -218,7 +214,7 @@
     const cue=scene.fireCue;
     delete scene.fireCue;
     const m=movements[scene.fireKeeper];
-    if(cue==='ignite' && m?.count && !reduced.matches && performance.now()<m.end-m.pause-m.recovery){
+    if(cue==='ignite' && m?.count && !reduced.matches && performance.now()<landingTime(m)){
       m.ignite=true;
       wake();
     }else journeyAudio.play([cue]);
@@ -255,14 +251,14 @@
     document.body.classList.toggle('freeCamera',false);
   }
   function focus() {
-    if(shot || !scene || drag?.tile)return;
+    if(shot || !scene || scene.architectRange || drag?.tile)return;
     toggleAll(false);
     centered=true;
     highlight(null);
   }
   // The first shot must stay anchored to Origin. Later star choices and
   // Studio rehearsals retain all their usual camera controls.
-  const panLocked=()=>!editing() && (scene?.opening || scene?.arrival?.opening || scene?.epilogue);
+  const panLocked=()=>!editing() && (scene?.opening || scene?.arrival?.opening || scene?.epilogue || scene?.architectRange);
   // Never send the tutorial's thresholds to the renderer, even for one
   // frame of a camera transition. Leave the rules and movement data intact.
   function boardNodes(){
@@ -280,10 +276,11 @@
   function cameraRange(nodes){
     // Discoveries belong to the party and persist after everyone leaves.
     // Origin always anchors the explored stretch, including after a leap.
-    let dark=0,light=0,first=0,last=0;
+    let dark=0,light=0,first=0,last=0,discovered=0;
     for(const p of nodes){
       first=Math.min(first,p.n);last=Math.max(last,p.n);
       if(!p.found || arrivingAt(p.n))continue;
+      if(p.n)discovered++;
       dark=Math.min(dark,p.n);light=Math.max(light,p.n);
     }
     // A roll can reach past the usual two islands of mist. Allow the
@@ -291,7 +288,7 @@
     const left=Math.max(first,Math.min(dark,scene.leftLanding??0));
     const right=Math.min(last,Math.max(light,scene.rightLanding??0));
     const lo=Math.max(first,Math.min(dark-2,left)),hi=Math.min(last,Math.max(light+2,right));
-    return {dark,light,left,right,lo,hi,partial:lo>first || hi<last};
+    return {dark,light,left,right,lo,hi,discovered,partial:lo>first || hi<last};
   }
   const mapMargin=.55; // Half an island with a little room for its rim.
   // Project the gaps just outside the two outer islands onto the edges of
@@ -330,10 +327,10 @@
     highlight(null);
   }
   let localZoomFloor=0;
-  // Keep the regular lens at most 4½ strides wide. Each new discovery
-  // extends the pan on its side without changing the chosen magnification.
-  const localReach=2.25;
+  // Each new landing widens the available lens, not the chosen zoom.
+  // Count discoveries, not skipped mist, temporary routes or repeated visits.
   function limitCameraTravel(goal,width,height,range,film){
+    const localReach=2.36+.17*Math.min(2,range.discovered);
     let shift=goal.shift;
     // A slightly longer lens on landscape screens keeps the two sides
     // similar in size and the higher island's jewel below the sky.
@@ -397,8 +394,8 @@
     const lift=pan.offset-nudge*(slope+sin*Math.tan(goal.pitch));
     pan.y=pan.x*slope+clamp(lift,-reach,reach);
   }
-  // Only the cinematic lens feathers its sides. During play the camera
-  // limits movement, leaving all mist inside the viewport intact.
+  // Feather the solid islands and actors in cinematic view. Leave their
+  // diffuse light free to reach into the sky on either side of the shot.
   function frameEdges(v){
     let mask='';
     if(v.aperture){
@@ -408,7 +405,9 @@
       if(inner<mid)mask='linear-gradient(to right,transparent '+px(mid-outer)+',#000 '+px(mid-inner)+
         ',#000 '+px(mid+inner)+',transparent '+px(mid+outer)+')';
     }
-    if(area.style.maskImage!==mask)area.style.maskImage=mask;
+    for(const layer of surface.layers.slice(1)){
+      if(layer.style.maskImage!==mask)layer.style.maskImage=mask;
+    }
   }
   function panBy(right,up) {
     if(shot || !cam || !scene || wide || panLocked() || !(right||up))return;
@@ -454,7 +453,7 @@
     layout();
   }
   function busy() {
-    if(missingSeat!==null)return true;
+    if(missingSeat!==null || scene?.offerTarget!=null)return true;
     const sound=$('soundPanel');
     return !scene || scene.arrival?.opening || document.hidden || mainTable.hidden || m.open || $('opening')?.open || window.CelestialReactions?.isOpen() ||
       (typeof sound?.showPopover==='function' && sound.matches(':popover-open'));
@@ -486,13 +485,12 @@
   // A map visit pauses a manual pan. Returning to play must never
   // re-trigger the temporary wide shot used when a long roll first lands.
   function toggleMap(){
-    if(shot)return;
+    if(shot || scene?.architectRange)return;
     routeFit=false;
     toggleAll(!wide,true);
   }
   function toggleAll(value,keepPan=false) {
     if(scene?.shine)scene.shine.hold=false;
-    if(scene)delete scene.pickLens;
     if(keepPan){
       cancelPick();held.clear();
       document.body.classList.toggle('freeCamera',!value && !!pan);
@@ -523,7 +521,7 @@
       const pen=c.getContext('2d'),look=styles[+c.dataset.lobbyface];
       pen.clearRect(0,0,88,84);
       drawTraveler(pen,44,81,82,1,1,1,look);
-      c.title=styleName(+c.dataset.lobbyface);
+      c.setAttribute('aria-label',styleName(+c.dataset.lobbyface));
       const label=$('seatName'+c.dataset.lobbyface);
       if(label)label.textContent=label.dataset.owner;
     }
@@ -714,9 +712,9 @@
     wake();
   }
   function zoomBy(factor) {
-    if(wide && factor<=1)return;
+    if(scene?.architectRange || (wide && factor<=1))return;
     // Convert auto-framing to a fixed lens at its current apparent magnification.
-    if((wide || !locked || routeFit || scene?.pickLens) && cam && area.clientHeight){
+    if((wide || !locked || routeFit) && cam && area.clientHeight){
       zoom=cam.focal/cam.distance/(surface.layers[0].height*baseScale());
     }
     if (wide) toggleAll(false);
@@ -732,7 +730,7 @@
   }
   function cameraKeys(e) {
     if(e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.defaultPrevented)return;
-    if(shot || scene?.arrival?.opening || scene?.epilogue)return;
+    if(shot || scene?.arrival?.opening || scene?.epilogue || scene?.architectRange)return;
     const changes={
       ArrowLeft:()=>yaw-=.08,ArrowRight:()=>yaw+=.08,
       ArrowUp:()=>pitch+=.06,ArrowDown:()=>pitch-=.06,
@@ -766,11 +764,9 @@
     let aim=worldPoint(n);
     // Follow each step along the route, without bobbing with the jump.
     if(m?.count && now<m.end && !reduced.matches){
-      const {mix3,ease}=window.CelestialScene;
       const {step,walk}=hopFrame(m,now,scene);
       aim=mix3(worldPoint(step-m.direction),worldPoint(step),ease(walk));
     }
-    const [x,y,z]=aim,center=x/(model.data.stride*cm);
     const beat=reduced.matches?0:(now-shot.start)*.00026;
     // A long lens keeps the two neighbors similar in scale as we orbit.
     const focal=Math.max(width*2.75,height*2.8);
@@ -783,13 +779,11 @@
     // Keep a near-frontal sweep for the single platform so the far
     // corner of its neighbor never swings through the edge of the shot.
     const orbitYaw=(shot.close ? .015 : .15)+.22*Math.sin(beat);
-    return {center,focusX:0,focusY:y-center*model.data.rise*cm,focusZ:z,
-      aperture,yaw:orbitYaw,pitch:.435+.075*Math.sin(beat*.89),
-      focal,distance:focal/scale};
+    return focusPoint({aperture,yaw:orbitYaw,pitch:.435+.075*Math.sin(beat*.89),
+      focal,distance:focal/scale},aim);
   }
   function limitCamera() {
     if(scene?.shine)scene.shine.hold=false;
-    if(scene)delete scene.pickLens;
     cancelPick();
     yaw=clamp(yaw,-.76,.76);pitch=clamp(pitch,.22,maxTilt);
     zoom=clamp(zoom,minZoom,maxZoom);
@@ -934,10 +928,6 @@
         else highlight(crossingToName(e)?highlighted:null);
         const shiftPan=e.shiftKey && !panLocked();
         area.style.cursor=shiftPan || (node && editing())?'move':node?'pointer':'grab';
-        const hint=shiftPan?'Drag to pan · F to focus':editing()?(node?'Drag '+node.title+' to move':'Drag the sky to orbit'):
-          node?.badge || node?.pathLabel || (node && (isThreshold(node.n) || (wide && !node.found))) || (node?.found && !lesson)?'':node?(node.can?node.cue:'Inspect '+node.title):
-          panLocked()?'Touch a star in the sky to begin.':'Right-drag to pan · Double-click to focus';
-        if (area.title!==(hint||'')) area.title=hint||'';
         return;
       }
       if (drag.id!==e.pointerId) return;
@@ -951,6 +941,7 @@
         wake();return;
       }
       if(drag.tile){editor.move(drag.tile,dx,dy);return}
+      if(scene?.architectRange)return;
       yaw=drag.yaw+dx*.005; pitch=drag.pitch+dy*.004;
       limitCamera();
     });
@@ -1157,14 +1148,17 @@
     next.fireKeeper=hill?window.CelestialScene.keeperAt(next,hill.n):-1;
     if(prev && (prev.fireKeeper>=0)!==(next.fireKeeper>=0))
       next.fireCue=next.fireKeeper>=0?'ignite':'extinguish';
-    next.fromPick=!!prev?.nodes.some(node=>node.picked);
-    // Selecting Paths and returning from the swap are pans. Preserve the
-    // displayed scale even if a long roll already widened the current view.
-    if(prev && cam && !wide && !shot && prev.turn===next.turn && prev.here===next.here){
-      if(architectPick){
-        next.picking=true;
-        next.pickLens=prev.pickLens??{distance:cam.distance,focal:cam.focal,yaw:cam.yaw};
-      }else if(prev.picking)next.pickLens=prev.pickLens;
+    // Each side is a local map. The first choice stays in frame and merely
+    // changes the second-choice markers. Neither action edits the saved lens.
+    next.fromPick=prev?.architectRange;
+    if(architectPick?.side){
+      const choices=next.nodes.filter(p=>p.can).map(p=>p.n);
+      next.architectRange={lo:Math.min(...choices),hi:Math.max(...choices)};
+      if(!prev?.architectRange || prev.architectRange.lo!==next.architectRange.lo){
+        cancelDrag();
+        held.clear();
+        cam=null;
+      }
     }
     if(!prev || prev.active!==next.active || prev.here!==next.here || prev.turn!==next.turn)resetPan();
     else if(prev.phase!==next.phase)centered=false;
@@ -1183,6 +1177,10 @@
       if(prev.words && next.turn===prev.turn && next.active===prev.active &&
           next.pawns.every((p,i)=>p.h.join()===prev.pawns[i].h.join()))next.words=prev.words;
     }
+    const blessing=prev?.blessing;
+    if(blessing && stamp<blessing.start+blessing.duration && !reduced.matches &&
+       next.turn===prev.turn && next.active===prev.active && next.here===blessing.n &&
+       s.blessedAt===blessing.n)next.blessing=blessing;
     const meeting=prev?.meeting;
     if(meeting && prev.turn===next.turn && next.here===meeting.n && stamp-meeting.start<2080 &&
        next.nodes.some(p=>p.n===meeting.n && p.watcher===meeting.watcher))next.meeting=meeting;
@@ -1238,7 +1236,7 @@
       const old=prev.nodes.find(o=>o.n===p.n);
       if (!old || old.kind!==p.kind) {
         const arrival=movements.find((m,i)=>m.count>1 && next.pawns[i].n===p.n && m.end>stamp);
-        newReveals.set(p.n,arrival?Math.max(stamp,arrival.end-arrival.recovery-arrival.pause-465):stamp);
+        newReveals.set(p.n,arrival?Math.max(stamp,landingTime(arrival)-pathRiseMs):stamp);
       }
       else if (reveals.has(p.n)) newReveals.set(p.n,reveals.get(p.n));
     }
@@ -1299,7 +1297,7 @@
     const {time,arrival,progress,gap}=flight;
     const end=flight.home?ease(clamp((time-arrival+460)/2070,0,1)):0;
     const plunge=flight.abyss?ease(clamp((progress-.28)/.61,0,1)):0;
-    const takeoff=flight.abyss?ease(clamp((time-85)/790,0,1)):ease(clamp(time/1900,0,1));
+    const takeoff=flight.abyss?flight.orbit:ease(clamp(time/1900,0,1));
     const launch=scene.launch;
     const h=v.height,w=v.width;
     // Let the camera glide steadily as the light slows over each jewel.
@@ -1310,19 +1308,23 @@
     const rise=flight.home?ease(clamp(flight.lift/.62,0,1)):0;
     const summitScale=Math.min(h*.11,w*.197);
     const scale=flight.home?lerp(summitScale,Math.min(h*.079,h*.327/gap,w*.15),rise):summitScale;
-    const aim=flight.abyss?lerp(Math.min(h*.143,w*.228),Math.min(h*.119,w*.195),plunge):
+    const aim=flight.abyss?lerp(Math.min(h*.188,w*.265),Math.min(h*.119,w*.195),plunge):
       lerp(scale,Math.min(h*.122,w*.21),end);
     const centerX=w*(.5+.065*lead);
     const compact=Math.min(h,w)/v.pixel<600;
     const centerY=h*(flight.abyss?lerp(.62,.535,plunge):lerp(compact?.62:.59,lerp(.654,.555,end),rise));
-    const pitch=flight.abyss?lerp(.31,.83,plunge):lerp(.39,lerp(.35,.46,end),rise);
-    const yaw=flight.abyss?lerp(-.24,.12,plunge):lerp(.22,lerp(-.23,.17,end),rise);
+    const pitch=flight.abyss?lerp(.265,.83,plunge):lerp(.39,lerp(.35,.46,end),rise);
+    // Hold the traveler's face near center while the mountains move behind
+    // them. Cross from the side the player was viewing before the final roll.
+    const side=(launch?.yaw??.22)<-.10?1:-1;
+    const yaw=flight.abyss?lerp(side*.51,.12,plunge):lerp(.22,lerp(-.23,.17,end),rise);
     const begin=launch && takeoff<1;
     const q=begin?lerp(launch.focal/launch.distance*h/launch.height,aim,takeoff):aim;
     v.distance=v.focal/q;
     v.cx=begin?lerp(launch.cx*w/launch.width,centerX,takeoff):centerX;
     v.cy=begin?lerp(launch.cy*h/launch.height,centerY,takeoff):centerY;
-    v.yaw=begin?lerp(launch.yaw,yaw,takeoff):yaw;
+    v.yaw=begin?lerp(launch.yaw,yaw,takeoff):
+      flight.abyss && !launch?lerp(.22,yaw,takeoff):yaw;
     v.pitch=begin?lerp(launch.pitch,pitch,takeoff):pitch;
     [v.x,v.y,v.z]=begin?mix3([launch.x,launch.y,launch.z],track,takeoff):track;
     v.epilogue=flight;
@@ -1374,6 +1376,35 @@
   // without consuming the game's dice randomness or queuing hidden-tab events.
   const streakGaps=[60_000,135_000,90_000,180_000,105_000];
   let nextStreak=Infinity,streakIndex=0;
+  // The flight is already eased on the jewel's clock. Never filter its
+  // position a second time. Preserve the viewer's own lens, pin and pan.
+  let guideShot=null,velocity={};
+  function guideCamera(goal,event,now,width,height){
+    if(guideShot?.event!==event){
+      const route=event.route;
+      // When a donor was looking at the requester, cut straight to the
+      // source. If already nearby, ease into the launch during the pulse.
+      const nearby=cam && Math.abs(view(cam,width,height).x-route.from[0])*cam.focal/cam.distance<width*.30;
+      guideShot={event,entry:nearby?cam:null,end:event.start+event.duration};
+    }
+    const progress=(now-event.start)/event.duration;
+    followGuide(goal,event.route,progress,width,height);
+    if(guideShot.entry && progress<event.route.depart)
+      blendView(goal,guideShot.entry,progress/event.route.depart,width);
+    guideShot.last=goal;
+  }
+  function approachCamera(goal,dt,now,{hold,direct,searching,gathering,crossing}){
+    if(!cam || reduced.matches || direct){cam=goal;velocity={};return false}
+    if(hold){velocity={};return false}
+    const tracking=shot && movements[shot.seat??scene.active];
+    const onStep=tracking?.count && now>=tracking.start && now<tracking.end;
+    // Keep direct manipulation responsive. Automatic changes ease in as
+    // well as out, including picker navigation and ordinary turn changes.
+    const manual=drag?.moved || held.size;
+    const time=searching || (!shot && gathering)?135:
+      onStep?30:crossing?50:(manual?21:78)*100/model.data.tracking;
+    return glideCamera(cam,goal,velocity,dt,time);
+  }
   function paintFrame(now) {
     if(scene.words && (reduced.matches || now>=scene.words.at)){
       if(now-scene.words.at<1200)window.Skyward?.showMoment?.(scene.words.id);
@@ -1383,6 +1414,7 @@
       delete scene.sparrow; pendingPaint=true;
     }
     if(scene.gathering && (reduced.matches || now>=scene.gathering.end))delete scene.gathering;
+    if(scene.blessing && (reduced.matches || now>=scene.blessing.start+scene.blessing.duration))delete scene.blessing;
     const gathering=scene.gathering && now>=scene.gathering.start && !editing() && !scene.epilogue;
     if(now>=nextStreak && !reduced.matches && !scene.final && !editing()){
       root.dataset.streak=String(1+streakIndex%3);
@@ -1402,7 +1434,16 @@
       !editing()?window.Skyward?.waitingForShepherd?.():null;
     const shepherd=shepherdSeat!=null;
     const choosingGuide=shepherd || (m.open && !searching && !!$('watcherChoice'));
-    const unobstructed=editing() || film || scene.epilogue || searching || choosingGuide;
+    const offering=scene.offerTarget!=null && !searching && !editing();
+    const exchange=scene.exchange;
+    const aid=exchange?.aid && now>=exchange.start && now<exchange.start+exchange.duration && exchange;
+    if(scene.gift && (reduced.matches || now>=scene.gift.start+scene.gift.duration))delete scene.gift;
+    const gift=scene.gift;
+    const available=!searching && !editing() && !reduced.matches && !scene.epilogue && !choosingGuide && !offering;
+    const participant=gift && (controls(gift.from) || controls(gift.to));
+    const flight=available && (aid?.route ? aid : gift?.route && (!shot && !wide || participant) ? gift : null);
+    const nearbyGift=available && gift?.local && !gift.shepherd && !wide && !shot;
+    const unobstructed=editing() || film || scene.epilogue || searching || choosingGuide || offering || flight || nearbyGift;
     const landscape=h<=550 && w>=540;
     if(measureParty && !unobstructed) {
       measureParty=false;
@@ -1415,7 +1456,9 @@
       // Keep both tiers of board labels clear of the sky controls and tray.
       const stage=$('table')?.querySelector?.('.stage');
       const top=stage?.getBoundingClientRect?.().top;
-      stageTop=top>0?top/h:1;
+      // An inline confirmation replaces the tray. Keep its previous camera
+      // clearance even if Quiet and Keep take fewer rows than the actions.
+      if(!stage?.classList?.contains?.('confirmingHere'))stageTop=top>0?top/h:1;
       const rects=[...(stage?.querySelectorAll?.('#turnTools,.controls button,.dice,h2,.turnReadout,.openingWays')||[]),
         $('routeLens'),$('upperWest'),$('upperEast'),document.querySelector('#awakening.sing'),...(lesson?[$('lessonStrip')]:[]),
         ...($('table')?.querySelectorAll?.('.skyRow button, .skyRow .starName, .starPrompt')||[]),
@@ -1434,7 +1477,9 @@
     // On compact maps use both sides of the route for labels, just as in
     // the panorama. Returning to Follow restores the full traveler controls.
     const compactMap=wide && !unobstructed && (w<540 || h<480);
-    const survey=wide && (scene.survey || compactMap) && !unobstructed;
+    const hold=!shot && !choosingGuide && scene.shine?.hold && now<scene.shine.start+scene.shine.duration;
+    const plan=!unobstructed && (scene.architectRange || (hold && scene.fromPick));
+    const survey=!!plan || (wide && (scene.survey || compactMap) && !unobstructed);
     const inset=unobstructed || survey?0:partyInset*ratio;
     const shift=unobstructed || survey?0:landscape?inset*.5:partyWidth*ratio*.4;
     const frameWidth=Math.max(.5*width,width-2*(inset-shift));
@@ -1453,7 +1498,7 @@
     const overview=(wide || film) && !editing() && !searching && !scene.epilogue;
     const board=boardNodes();
     const range=cameraRange(board);
-    const nodes=overview?board.map(mapNode):board;
+    const nodes=plan?board.filter(p=>p.n>=plan.lo && p.n<=plan.hi):overview?board.map(mapNode):board;
     const chart=nodes===scene.nodes?scene:{...scene,nodes};
     const partial=!shot && wide && range?.partial;
     const focus=partial?[range.lo,range.hi]:followingOther?[scene.pawns[followSeat].n]:null;
@@ -1510,11 +1555,6 @@
       goal.focusY=aim[1]-n*model.data.rise*cm;
       goal.focusZ=aim[2];
     }
-    if(scene.pickLens && !wide && !unobstructed){
-      goal.distance=scene.pickLens.distance;
-      goal.focal=scene.pickLens.focal;
-      goal.yaw=scene.pickLens.yaw;
-    }
     // Keep the camera over the last real island while the traveler departs.
     // Opening an already completed save shows its settled state.
     if(reduced.matches)finaleAt=null;
@@ -1525,17 +1565,20 @@
     // A long roll may temporarily need a wider shot for choosing a landing.
     // Returning to the traveler or manually adjusting the lens restores the limit.
     const distant=fit && !pan && scene.focus.some(n=>Math.abs(n-scene.here)>1);
-    const local=!wide && !unobstructed && !scene.arrival?.opening && !distant && (!scene.pickLens || pan);
+    const local=!wide && !unobstructed && !scene.arrival?.opening && !distant && !plan;
     if(partial)frameMap(goal,range,width,shift);
     if(local || (film && !shot && !wide && overview && !panLocked()))
       limitCameraTravel(goal,width,height,range,film);
     // Keep short rolls centered inside the same limits as the first swipe.
-    if(!shot && !wide && (pan || centered || follow || (local && !architectPick))) {
-      const [x,y,z]=pan?[pan.x,pan.y,pan.z]:follow?seatAt(scene,followSeat):worldPoint(scene.here);
-      goal.center=x/(model.data.stride*cm);
-      goal.focusX=0;
-      goal.focusY=y-goal.center*model.data.rise*cm;
-      goal.focusZ=z;
+    if(plan){
+      // Frame the outermost swappable platforms, retaining mist in any gaps.
+      // Use a shallow angle so both rows of labels fit on longer routes.
+      const span=plan.hi-plan.lo,step=model.data.stride*cm;
+      const scale=Math.min(.94*width/(step*(span+1)),height*.56/(4.8+span*model.data.rise*cm));
+      Object.assign(goal,{center:(plan.lo+plan.hi)/2,focusX:0,focusY:0,focusZ:0,
+        yaw:.08,pitch:.55,lift:.035,distance:goal.focal/scale});
+    }else if(!shot && !wide && (pan || centered || follow || (local && !architectPick))) {
+      focusPoint(goal,pan?[pan.x,pan.y,pan.z]:follow?seatAt(scene,followSeat):worldPoint(scene.here));
     }
     // Track along the line of islands, independently of the vertical hop.
     // Ease into the destination without changing the chosen lens or manual pan.
@@ -1546,66 +1589,62 @@
       const cursor=clamp((now-start)/stride+.32,0,count);
       const i=Math.min(count-1,Math.floor(cursor)),n=origin+i*direction;
       const a=worldPoint(n),b=worldPoint(n+direction);
-      const [x,y,z]=a.map((value,j)=>lerp(value,b[j],cursor-i));
-      goal.center=x/(model.data.stride*cm);
-      goal.focusX=0;goal.focusY=y-goal.center*model.data.rise*cm;goal.focusZ=z;
+      focusPoint(goal,mix3(a,b,cursor-i));
       goal.distance=Math.max(goal.distance,goal.focal/(height*.151),
         goal.focal*model.data.stride*cm*1.65/frameWidth);
     }
-    // Frame both ends of a Shepherd handoff temporarily. Keep the player's
-    // chosen zoom, pan, and the pending roll's route fit for the return.
-    const gift=scene.gift;
-    if(gift && (reduced.matches || now>=gift.start+gift.duration))delete scene.gift;
-    const aid=scene.exchange?.aid && now>=scene.exchange.start &&
-      now<scene.exchange.start+scene.exchange.duration && scene.exchange;
-    const answer=scene.gift?.shepherd==='shepherdReceive';
-    // Either participant may have been watching from Map or Cinematic.
-    // Borrow that lens for the transfer too, then give it back unchanged.
-    const borrowed=answer && (shot || wide) && (controls(gift.from) || controls(gift.to));
-    const crossing=!reduced.matches && (borrowed || (!shot && !wide && (aid || answer || (scene.gift?.shepherd && !gift.local))));
+    // The Guardian must remain legible during a short, uninterrupted
+    // fall. Keep the rescuer, the falling traveler and the landing together.
+    const crossing=available && !shot && !wide && aid?.aid==='guardian';
     if(crossing){
-      const endpoints=aid?[scene.pawns[aid.i].n,aid.n]:[scene.pawns[gift.from].n,scene.pawns[gift.to].n];
-      if(aid && movements[aid.mover]?.count)endpoints.push(movements[aid.mover].origin);
-      const flight=frame({focus:endpoints},false,angle,tilt,.90,frameWidth,height);
-      if(!answer || !gift.local)
-        flight.distance=Math.max(flight.distance,borrowed?0:goal.distance*flight.focal/goal.focal,flight.focal/(height*.091));
-      Object.assign(goal,flight);
+      const endpoints=[scene.pawns[aid.i].n,aid.n];
+      if(movements[aid.mover]?.count)endpoints.push(movements[aid.mover].origin);
+      const rescue=frame({focus:endpoints},false,angle,tilt,.90,frameWidth,height);
+      rescue.distance=Math.max(rescue.distance,goal.distance*rescue.focal/goal.focal,rescue.focal/(height*.091));
+      Object.assign(goal,rescue);
     }
-    if(gathering && !shot && !wide){
-      const [x,y,z]=worldPoint(-scene.dark),center=x/(model.data.stride*cm);
-      Object.assign(goal,{center,focusX:0,focusY:y-center*model.data.rise*cm,focusZ:z,
-        yaw:.2,pitch:.47,lift:.025,distance:goal.focal/Math.min(height*.125,width*.21)});
+    if(nearbyGift){
+      const pair=mix3(seatAt(scene,gift.from),seatAt(scene,gift.to),.5);
+      closeUp(goal,pair,closeUps.shepherd,width,height);
+      goal.distance=Math.max(goal.distance,goal.focal/(width*.194));
+      goal.shift=0;
     }
+    if(gathering && !shot && !wide)
+      closeUp(goal,worldPoint(-scene.dark),closeUps.gathering,width,height);
     // Borrow the lens for a local decision. Keep the underlying map, pin,
     // manual pan and zoom untouched so dismissing it restores the same view.
     if(searching || choosingGuide){
       const seat=shepherd?shepherdSeat:choosingGuide?scene.active:missingSeat;
-      const [x,y,z]=seatAt(scene,seat);
-      const center=x/(model.data.stride*cm);
-      const scale=shepherd?Math.min(height*.16,width*.30):
-        choosingGuide?Math.min(height*.21,width*.36):Math.min(height*.145,width*.235);
-      Object.assign(goal,{center,focusX:0,focusY:y-center*model.data.rise*cm,focusZ:z,
-        yaw:.23,pitch:.38,lift:shepherd?-.03:choosingGuide?(s.dice?-.14:-.095):.075,
-        distance:goal.focal/scale});
+      const lens=shepherd?closeUps.shepherd:choosingGuide?closeUps.watcher:closeUps.missing;
+      closeUp(goal,seatAt(scene,seat),lens,width,height);
     }
-    if(!shot || searching || shepherd || borrowed)goal.aperture=width*1.22;
-    let moving=false;
-    const tracking=shot && movements[shot.seat??scene.active];
-    const onStep=tracking?.count && now>=tracking.start && now<tracking.end;
-    const easing=searching || (!shot && gathering)?270:onStep?55:crossing?88:
-      (drag?.moved || held.size?38:143)*100/model.data.tracking;
-    const k=1-Math.exp(-dt/easing);
+    if(offering){
+      closeUp(goal,worldPoint(scene.offerTarget),closeUps.offer,width,height);
+      goal.shift=0;
+    }
+    if(!shot || searching || choosingGuide || offering)goal.aperture=width*1.22;
+    let direct=false;
+    if(flight){
+      guideCamera(goal,flight,now,width,height);
+      direct=true;
+    }else if(guideShot){
+      // Glide home only after a completed transfer. A new choice, a
+      // rehearsal reset or manual control should immediately take priority.
+      const {last,end}=guideShot;
+      // Set this once so a moving subject cannot change the speed mid-return.
+      guideShot.returnMs??=clamp(560+Math.abs(goal.center-last.center)*55,560,1350);
+      if(available && cam && now>=end && now<end+guideShot.returnMs && !drag && !held.size && !architectPick && !m.open && !nearbyGift && !aid){
+        blendView(goal,last,(now-end)/guideShot.returnMs,width);
+        direct=true;
+      }else guideShot=null;
+    }
+    const moving=approachCamera(goal,dt,now,{hold,direct,searching,gathering,crossing});
     lastTime=now;
-    const hold=!shot && !choosingGuide && scene.shine?.hold && now<scene.shine.start+scene.shine.duration;
-    if (!cam || reduced.matches) cam=goal;
-    else if(!hold)for(const key of Object.keys(goal)) {
-      if (Math.abs(goal[key]-cam[key])<.00012) cam[key]=goal[key];
-      else {cam[key]=lerp(cam[key],goal[key],k);moving=true}
-    }
-    const v=view(cam,width,height);v.pixel=ratio;v.wide=wide && !shot;v.cy=height*(film ? .5 : lesson ? .525 : w<700&&h>550 ? .48 : s.dice ? .479 : .525);v.cinema=film;
+    const v=view(cam,width,height);v.pixel=ratio;v.wide=!!plan || (wide && !shot);v.cy=height*(film ? .5 : lesson ? .525 : w<700&&h>550 ? .48 : s.dice ? .479 : .525);v.cinema=film;
     v.editing=editing();v.finale=!!scene.final;
     v.survey=survey;
-    if(compactMap)v.cy=height*(w<h?.49:.50);
+    if(plan)v.cy=height*.50;
+    else if(compactMap)v.cy=height*(w<h?.49:.50);
     v.pathHover=highlightedPart==='guide'?null:highlighted;
     if(v.editing)v.cy=height*.5;
     else v.cy-=height*cam.lift;
@@ -1614,7 +1653,8 @@
       v.cy=height*(h<=550?.56:w<700?.54:.56);
       if(!locked)v.cx=width*.5-(landscape?shift*.45:0);
     }
-    if(searching || choosingGuide || borrowed){v.cinema=true;v.wide=false;v.survey=false}
+    if(flight)v.guideRoute=flight.route;
+    if(searching || choosingGuide || flight || offering || nearbyGift){v.cinema=true;v.wide=false;v.survey=false}
     if(scene.opening)launchView=v;
     if(scene.arrival?.opening && !reduced.matches && !unobstructed)followStar(v,scene.arrival,now);
     if(scene.epilogue || (editing() && scene.final<0)){
@@ -1633,19 +1673,23 @@
     const progress=new Map();
     let wasRising=reveals.size>0;
     for (const [n,start] of reveals) {
-      const value=reduced.matches?1:clamp((now-start)/465,0,1);
+      const value=reduced.matches?1:clamp((now-start)/pathRiseMs,0,1);
       if(value>=1) reveals.delete(n); else progress.set(n,value);
     }
     // Advance from the animation clock so undo, scene switches and speed
     // changes can't leave timers behind. Never replay a backlog after hiding.
     for(const m of movements){
+      if(m.onContact && (reduced.matches || now>=landingTime(m))){
+        m.onContact();
+        delete m.onContact;
+      }
       if(m.cues)soundFootfalls(m,reduced.matches?m.end:now);
       if(m.guideCatchAt!=null && !m.pulsed && now>=m.guideCatchAt){
         m.pulsed=true;
         if(now<m.guideCatchAt+150)journeyAudio.play(['guideCatch'],m.guideCatchAt);
       }
       if(!m.ignite)continue;
-      const contact=m.end-m.recovery-m.pause;
+      const contact=landingTime(m);
       if(now<contact && !reduced.matches)continue;
       delete m.ignite;
       if(now<contact+250 && m===movements[scene.fireKeeper])journeyAudio.play(['ignite']);
@@ -1653,7 +1697,7 @@
     const clearing=new Map();
     for(const [n,m] of mistLandings){
       // Use the live motion so the Martyr's lead-in also delays the clearing.
-      const contact=m.end-m.recovery-m.pause;
+      const contact=landingTime(m);
       const endpoint=isThreshold(n);
       const amount=reduced.matches?1:clamp((now-contact)/(endpoint?940:680),0,1);
       // The rules know both ends from the start, so their kind never changes.
@@ -1734,7 +1778,7 @@
     if(scene.meeting && (reduced.matches || now-scene.meeting.start>=2080))delete scene.meeting;
     if(scene.shine && (reduced.matches || now>=scene.shine.start+scene.shine.duration))delete scene.shine;
     if (!reduced.matches) {
-      if (scene.words || scene.sparrow || scene.gathering || fading || watching || moving || orbit || waiting || finale<1 || (v.epilogue && !v.epilogue.done) || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || mistLandings.size || movements.some(m=>m.end>now)) wake();
+      if (scene.words || scene.sparrow || scene.blessing || scene.gathering || fading || watching || moving || guideShot || orbit || waiting || finale<1 || (v.epilogue && !v.epilogue.done) || scene.gift || scene.exchange || scene.arrival || scene.shine || reveals.size || mistLandings.size || movements.some(m=>m.end>now)) wake();
       else {clearTimeout(idleTimer);idleTimer=setTimeout(wake,32)}
     }
   }
@@ -1746,7 +1790,7 @@
     return {x:p.x/ratio,y:p.y/ratio,size};
   }
   init();
-  window.CelestialWorld={sync,narrate,resetRehearsal,holdForTraveler,startDescent,replayEnding,watchingEnding:()=>watching,setView,isSkyward,cinema,cinemaShot,highlight,transfer,pathExchange,beginTravel,stepSounds,arrivingAt,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
+  window.CelestialWorld={sync,narrate,resetRehearsal,holdForTraveler,startDescent,replayEnding,watchingEnding:()=>watching,setView,isSkyward,cinema,cinemaShot,highlight,transfer,pathExchange,blessPath,beginTravel,stepSounds,arrivingAt,camera,focus,lookAt,followTraveler,layout,edit:()=>editor?.open(),
     showAllPaths(){
       // Scope the showcase to this practice position. The next turn or
       // returning to a saved game builds an ordinary scene again.

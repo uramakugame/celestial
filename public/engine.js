@@ -148,7 +148,7 @@ function upgradeWatchRules(state) {
   state.caughtBy ??= null;
   let expired = false;
   const catching = state.phase === 'catch';
-  const willow = state.map[state.origin] === Path.WeepingWillow;
+  const pathRoll = [Path.WeepingWillow, Path.HiddenValley].includes(state.map[state.origin]);
   if (catching || state.phase === 'offer') {
     // Use the incoming board so an open journey (or a room being validated)
     // cannot influence Sparrow's Rest, the Fool, Eclipse or a changed Willow roll.
@@ -165,7 +165,17 @@ function upgradeWatchRules(state) {
         s = { ...state, phase: 'after' };
         expired = !routes().some(r => !r.block && r.x === state.to &&
           r.steps === state.pending?.steps && r.w === state.pending?.w);
-      } else if (willow && result() !== (catching ? 'Dark' : 'Light')) expired = true;
+      } else if (pathRoll && result() !== (catching ? 'Dark' : 'Light')) expired = true;
+      // A free step can replace a paid one. A longer forced fall can also
+      // change which landing needs a Guardian. Recheck both against this board.
+      const uses = k => state.pending?.effects?.includes(skyname(k));
+      if (!expired && (active(Sky.Duality) || uses(Sky.Duality) || (!catching && uses(Sky.Radiance)))) {
+        s = { ...state, phase: 'after' };
+        const option = routes().find(r => !r.block && r.x === state.to &&
+          (catching ? r.catchAt === state.catchAt : r.x > 0 && !slot(r.x)));
+        if (option) state.pending = option;
+        else expired = true;
+      }
     } finally {
       s = current;
     }
@@ -187,6 +197,7 @@ function begin(test = isThreshold(here())) {
     used: null,
     usedGuides: [],
     keptWatch: false,
+    blessedAt: null,
     rerolled: [],
     rollNotes: [],
     to: null,
@@ -278,14 +289,24 @@ function protectedByFool(i = s.a, includeWatcher = i === s.a) {
   return p.h.includes(Guide.Fool) || (i === s.a && s.shieldedLegacy) ||
     (includeWatcher && s.slot[p.x] === Guide.Fool && skyReaches(Sky.Transcendence, i));
 }
-function benevolenceCovers(k, i = s.a) {
-  return k >= 8 && k !== Path.Observatory && k !== Path.TempleOfReturn &&
-    skyReaches(Sky.Benevolence, i);
+function benevolenceCovers(k, i = s.a, x = s.origin) {
+  return i === s.a && s.blessedAt != null && s.blessedAt === x && k === at(x);
+}
+function canBless() {
+  if (s.test || (s.phase !== 'before' && s.phase !== 'after') ||
+      !active(Sky.Benevolence) || s.blessedAt != null) return false;
+  const k = path();
+  return k >= 8 && k !== Path.Observatory && k !== Path.TempleOfReturn;
+}
+function bless() {
+  if (!canBless()) return;
+  s.blessedAt = s.origin;
+  spendStar(Sky.Benevolence);
 }
 function pathFor(i, x, includeWatcher = true) {
   if (protectedByFool(i, includeWatcher)) return -1;
   const k = at(x) ?? -1;
-  if (benevolenceCovers(k, i)) return -1;
+  if (benevolenceCovers(k, i, x)) return -1;
   return s.revealed.includes(Sky.Eclipse) && k < 8 && k !== Path.HallowedGrove ? -1 : k;
 }
 function path() {
@@ -299,13 +320,14 @@ function companions() {
   return active(Sky.Transcendence) && g != null ? [...hand(), g] : hand();
 }
 const testName = () => (here() > 0 ? 'Enlightenment Roll' : 'Abyss Roll');
-// Discovery has its own Take / Swap / Leave controls.
+// Before committing a fall, travelers can still change their hand and the
+// resulting score. Discovery has its own Take / Swap / Leave controls.
 const canManageGuides = () => ['before', 'after', 'done'].includes(s.phase);
 const canAct = () => canManageGuides() || s.phase === 'discover';
 function canGiveNow() {
   return canAct() && !active(Sky.Isolation);
 }
-// Abandoned Monastery and Veiled Valley only restrict travelers standing there.
+// Abandoned Monastery only restricts travelers standing there.
 function locationBlocks(k, i = s.a) {
   // A watching Fool protects everyone here under Transcendence, including
   // an off-turn recipient or someone intervening from the Monastery.
@@ -339,14 +361,10 @@ function die() {
 
 const BOTH_DICE = 2;
 const oppositeFace = (face) => 7 - face;
-// Resolve the target before displaying a choice. Duality pairs flips and
-// rerolls without changing which card is used or how often it can act.
-function diceAction(source, index) {
-  return index !== BOTH_DICE && active(Sky.Duality)
-    ? { source, index: BOTH_DICE, duality: true }
-    : { source, index };
+function matchingFaces() {
+  return !!s.dice && s.dice[0] === s.dice[1];
 }
-function applyDiceAction({ source, index, duality }, old, nextFace = die) {
+function applyDiceAction({ source, index }, old, nextFace = die) {
   const faces = old.map((face, i) => {
     if (index !== BOTH_DICE && index !== i) return face;
     return source === Guide.Alchemist ? oppositeFace(face) : nextFace();
@@ -356,7 +374,7 @@ function applyDiceAction({ source, index, duality }, old, nextFace = die) {
     show(old) === show(faces) ? (index === BOTH_DICE ? ' (same pair)' : ' (same face)') : '';
   const name = typeof source === 'number' ? gname(source) : source;
   recordRoll(
-    name + (duality ? ' + Duality' : '') + ' · ' + ['Light', 'Dark', 'Both'][index] +
+    name + ' · ' + ['Light', 'Dark', 'Both'][index] +
       ' ' + show(old) + ' → ' + show(faces) + note,
   );
   return faces;
@@ -381,7 +399,7 @@ function roll(forced = null) {
   if (s.dice[0] === 6 && path() !== Path.ShrineOfVows && active(Sky.Oppression)) {
     s.phase = 'oppression';
     // Only scripted practice rolls supply future faces. Real dice wait for the click.
-    if (forced?.length > 2) s.practiceReroll = forced.slice(2, 4);
+    if (forced?.length > 2) s.practiceReroll = forced.slice(2, 3);
   }
 }
 function keep(d) {
@@ -392,7 +410,7 @@ function keep(d) {
   log(who() + ' rolled Light ' + d[0] + ' and Dark ' + d[1] + '.');
 }
 function oppressionAction() {
-  return diceAction(skyname(Sky.Oppression), 0);
+  return { source: skyname(Sky.Oppression), index: 0 };
 }
 function rerollOppression() {
   if (s.phase !== 'oppression') return;
@@ -415,24 +433,19 @@ function alreadyRerolled(name) {
 function diceActions() {
   if (s.phase !== 'after' || !s.dice || path() === Path.ShrineOfVows) return [];
   const a = [];
-  // The Alchemist compares the visible faces before bonuses or Reversal.
-  const [light, dark] = s.dice;
-  if (permit(Guide.Alchemist)) {
-    const flip = diceAction(Guide.Alchemist, light > dark ? 0 : 1);
-    // A single flip needs a higher die. A paired flip preserves doubles.
-    if (light !== dark || flip.index === BOTH_DICE) a.push(flip);
+  // Match the visible faces before any bonuses. Recheck after every change:
+  // a new pair closes ordinary options, and breaking it opens them again.
+  const pair = matchingFaces();
+  if (!pair) {
+    if (permit(Guide.Alchemist)) a.push({ source: Guide.Alchemist, index: s.dice[0] > s.dice[1] ? 0 : 1 });
+    if (permit(Guide.Weaver)) a.push({ source: Guide.Weaver, index: 0 }, { source: Guide.Weaver, index: 1 });
+    const echo = pathName(Path.EchoCave);
+    if (path() === Path.EchoCave && !alreadyRerolled(echo)) a.push({ source: echo, index: 1 });
   }
-  if (permit(Guide.Weaver)) {
-    const weaver = diceAction(Guide.Weaver, 0);
-    a.push(weaver);
-    if (weaver.index !== BOTH_DICE) a.push({ source: Guide.Weaver, index: 1 });
-  }
-  function optional(source, index) {
-    if (!alreadyRerolled(source)) a.push(diceAction(source, index));
-  }
-  if (path() === Path.EchoCave) optional(pathName(Path.EchoCave), 1);
-  if (active(Sky.Providence) && s.dice[0] === 1) optional(skyname(Sky.Providence), 0);
-  if (permit(Guide.Seer)) a.push({ source: Guide.Seer, index: BOTH_DICE });
+  // Oppression resolves separately, before any of these optional choices.
+  const providence = skyname(Sky.Providence);
+  if (active(Sky.Providence) && !alreadyRerolled(providence)) a.push({ source: providence, index: 0 });
+  if (!pair && permit(Guide.Seer)) a.push({ source: Guide.Seer, index: BOTH_DICE });
   return a;
 }
 function change(source, index) {
@@ -443,6 +456,7 @@ function change(source, index) {
   if (typeof source === 'number') spend(source);
   else s.rerolled.push(rerollId(source));
   s.dice = applyDiceAction(action, s.dice);
+  if (source === skyname(Sky.Providence)) spendStar(Sky.Providence);
 }
 // Intervening invokes a carried Guide at the helper's own location.
 function interventionOwner(k) {
@@ -470,13 +484,17 @@ function canUse(k, owner = s.a) {
   if (k === Guide.Wanderer) return s.phase === 'after' && routes().some((r) => r.w && !r.block);
   return diceActions().some((a) => a.source === k);
 }
-// Only companions in hand set your status. A borrowed Guide never changes it.
+// Paths can change the roll without taking away the traveler's actual Guides.
+function aloneInWoods(i, x, tile) {
+  return tile === Path.HiddenValley && !s.p.some((p, j) => j !== i && p.x === x);
+}
 function scores() {
   const [l, d] = s.dice;
   if (l === d) return [l, d];
-  const guidesHeld = hand().length;
-  const willow = path() === Path.WeepingWillow;
-  const lightBonus = guidesHeld === 2 || (guidesHeld === 1 && willow);
+  const tile = path();
+  const guidesHeld = aloneInWoods(s.a, s.origin, tile) ? 0 : hand().length;
+  const willow = tile === Path.WeepingWillow;
+  const lightBonus = guidesHeld === 2 || (guidesHeld === 0 && willow);
   const lostPenalty = guidesHeld === 0 && !willow;
   return [l + Number(lightBonus), d + Number(lostPenalty)];
 }
@@ -532,8 +550,9 @@ function done(t) {
 function skyOpportunity() {
   return s.phase === 'spread' || (s.phase === 'after' && result() === 'Celestial');
 }
-function canQuiet() {
-  return s.rolled && !s.preview?.length && skyOpportunity() && active(Sky.Communion);
+function canQuiet(k) {
+  return s.rolled && !s.preview?.length && skyOpportunity() && active(Sky.Communion) &&
+    s.revealed.some(star => star !== Sky.Communion && (k === undefined || star === k));
 }
 function settleTie() {
   if (s.phase !== 'after') return;
@@ -551,11 +570,22 @@ function settleTie() {
 }
 function quiet(index) {
   const k = s.spread[index];
-  if (s.phase !== 'spread' || !canQuiet() || !s.revealed.includes(k)) return;
-  rememberSkies();
-  s.revealed.splice(s.revealed.indexOf(k), 1);
-  s.sky = s.revealed.at(-1) ?? -1;
+  if (s.phase !== 'spread' || !canQuiet(k)) return;
+  turnStarDown(k);
   done('Communion · ' + who() + ' quiets ' + skyname(k) + '.');
+}
+// Keep each star in place for a future awakening. Spending a star is
+// part of the current action and never ends the turn on its own.
+function turnStarDown(k) {
+  const index = s.revealed.indexOf(k);
+  if (index < 0) return;
+  rememberSkies();
+  s.revealed.splice(index, 1);
+  s.sky = s.revealed.at(-1) ?? -1;
+}
+function spendStar(k) {
+  turnStarDown(k);
+  log(who() + ' quiets ' + skyname(k) + '.');
 }
 function resolveTest() {
   if (!s.test || s.phase !== 'after' || !isThreshold(here())) return;
@@ -662,10 +692,12 @@ function land() {
   // Only a forced descent counts as a Fall, even when moving toward Dark.
   if (s.phase !== 'offer' && result() === 'Dark') {
     s.landingFall = hardFall() ? 'Hard Fall' : 'Fall';
-    // Meeting a traveler on the extra step is not a rescue.
+    // A helping hand after the extra step does not count as preventing it.
     if (here() - s.to === s.pending?.steps) s.caughtBy = travelerCatcher(s.to);
     if (s.caughtBy != null) s.story.catches++;
   }
+  // Do not spend a star on a preview, withdrawn offer, or declined Martyr.
+  if (s.pending?.effects?.includes(skyname(Sky.Radiance))) spendStar(Sky.Radiance);
   if (s.pending?.w) spend(Guide.Wanderer);
   if (s.pending?.fall && here() - s.to > s.pending.steps) s.stats.falls++;
   const beacon = s.pending?.travel === pathName(Path.BeaconHill);
@@ -684,7 +716,7 @@ function finishLanding(msg) {
   done(msg || who() + ' reached ' + loc(here()) + '.');
 }
 function canPickUp() {
-  return canManageGuides() && !isPendingFall() && here() < 0 && slot(here()) && recipient(s.a);
+  return canManageGuides() && here() < 0 && slot(here()) && recipient(s.a);
 }
 function pickUp() {
   if (!canPickUp()) return;
@@ -732,11 +764,8 @@ function discover(i, leaving = null) {
 
   finishLanding(t);
 }
-function allowsReceiving(i) {
-  return !locationBlocks(Path.HiddenValley, i);
-}
 function recipient(i) {
-  return s.p[i].h.length < 2 && allowsReceiving(i);
+  return s.p[i].h.length < 2;
 }
 function swaps() {
   const a = [], nums = boardNums();
@@ -812,12 +841,15 @@ function bonuses(d, outcome) {
     if (hardFall()) forced.push('Hard Fall');
     if (path() === Path.GlassRidge) forced.push(pathName(Path.GlassRidge));
     if (active(Sky.Undertow)) forced.push(skyname(Sky.Undertow));
+    if (active(Sky.Duality)) forced.push(skyname(Sky.Duality));
   } else if (outcome === 'Light') {
     if (d === 1 && path() === Path.SunrisePass) optional.push(pathName(Path.SunrisePass));
-    if (d === 1 && active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
     if (s.dice[0] === 6) optional.push('Light 6');
+    if (d === 1 && active(Sky.Duality)) optional.push(skyname(Sky.Duality));
   }
   if (canChooseDirection(outcome) && permit(Guide.Wanderer)) optional.push(gname(Guide.Wanderer));
+  // Use free steps and the per-turn Wanderer before spending a shared star.
+  if (outcome === 'Light' && d === 1 && active(Sky.Radiance)) optional.push(skyname(Sky.Radiance));
   return { forced, optional };
 }
 function routes() {
@@ -852,7 +884,7 @@ function routes() {
 function addTravel(options) {
   function add(x, travel) {
     const index = options.findIndex((r) => r.x === x);
-    if (index >= 0 && !options[index].w) return;
+    if (index >= 0 && !options[index].w && !options[index].effects.includes(skyname(Sky.Radiance))) return;
     const route = {
       x, d: Math.sign(x - here()), steps: Math.abs(x - here()), effects: [],
       w: false, fall: false, catchAt: null, block: barred(x), travel,
@@ -920,7 +952,7 @@ function stay() {
 }
 function canReplaceWatcher() {
   // A swap leaves a watcher in place and does not count as a gift.
-  return canManageGuides() && !isPendingFall() && here() !== 0 && slot(here()) && hand().length > 0;
+  return canManageGuides() && here() !== 0 && slot(here()) && hand().length > 0;
 }
 function replaceWatcher(g) {
   const x = here(),

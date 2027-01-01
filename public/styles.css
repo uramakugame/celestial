@@ -1,3 +1,11 @@
+:root {
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: system-ui, -apple-system, sans-serif;
+  --sunline: #f1d38e;
+  --starlit: #fff2cd;
+  --whisper: #ede1c9;
+  --noon: 0 2px 8px #030b1a, 0 2px 24px #03152f;
+}
 [hidden] {
   display: none !important;
 }
@@ -63,7 +71,7 @@ body:has(#opening[open]) main {
   width: min(94vw, 18em);
   padding: 0.5em;
   color: #fff0cf;
-  font: italic clamp(1.45rem, min(3vw, 6vh), 3.5rem)/1.4 Georgia, 'Times New Roman', serif;
+  font: italic clamp(1.45rem, min(3vw, 6vh), 3.5rem)/1.4 var(--serif);
   text-align: center;
   text-wrap: balance;
   opacity: 0;
@@ -101,7 +109,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: var(--serif);
   font-weight: 400;
 }
 h1 {
@@ -253,9 +261,7 @@ nav button:last-child {
   gap: 0.55em;
 }
 .side {
-  font:
-    1.22em Georgia,
-    serif;
+  font: 1.22em var(--serif);
   letter-spacing: 0.05em;
 }
 .progress {
@@ -363,9 +369,7 @@ nav button:last-child {
   border: 1px solid #ffffff60;
   background: #0c182ae6;
   border-radius: 50%;
-  font:
-    italic bold 1.08em Georgia,
-    serif;
+  font: italic bold 1.08em var(--serif);
 }
 .distance {
   position: absolute;
@@ -418,9 +422,7 @@ nav button:last-child {
   padding: 1.8em 0.15em 0.38em;
   background: linear-gradient(transparent, var(--bg) 84%);
   color: #fff4e1;
-  font:
-    clamp(11px, min(1.07vw, 1.8vh), 23px) Georgia,
-    serif;
+  font: clamp(11px, min(1.07vw, 1.8vh), 23px) var(--serif);
   letter-spacing: 0.01em;
   text-wrap: balance;
 }
@@ -446,9 +448,7 @@ nav button:last-child {
   border-radius: 50%;
   background: var(--c);
   color: #142134;
-  font:
-    bold 1em Georgia,
-    serif;
+  font: bold 1em var(--serif);
   width: 1.76em;
   height: 1.76em;
   border: 1.5px solid #fffc;
@@ -519,9 +519,7 @@ nav button:last-child {
   color: var(--tone);
 }
 .name {
-  font:
-    1.31em Georgia,
-    serif;
+  font: 1.31em var(--serif);
 }
 .sub {
   font-size: 0.88em;
@@ -1157,12 +1155,9 @@ dialog.reference {
   color: #c9d6ed;
 }
 .reference tbody th {
-  font-family: Georgia, serif;
+  font-family: var(--serif);
   font-weight: 400;
   font-size: 1.12em;
-}
-.reference tbody th,
-.reference td[data-label='Alignment'] {
   color: var(--card-ink, var(--gold));
 }
 .reference tbody tr:nth-child(odd) {
@@ -1178,7 +1173,7 @@ dialog.reference {
     overflow-wrap: anywhere;
   }
   .reference thead th:first-child { width: 26%; }
-  .reference thead th:nth-child(2) { width: 22%; }
+  .reference thead th:nth-child(2):not(:last-child) { width: 22%; }
 }
 @media (max-width: 650px) {
   .reference [role='tab'] {
@@ -1801,9 +1796,7 @@ dialog.reference {
   width: 1.65em;
   height: 1.65em;
   margin-right: 0.75em;
-  font:
-    bold 0.98em Georgia,
-    serif;
+  font: bold 0.98em var(--serif);
   color: #142134;
   background: var(--c);
   border-radius: 50%;

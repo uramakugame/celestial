@@ -48,11 +48,18 @@ test('Confirmed handoffs tell each owner their side and leave witnesses in silen
     assert.deepEqual(yes.seats,['attunedLostGive','attunedLostGet',null,null]);
     assert.equal(yes.solo,'attunedLostGive');
   }
-  const act = room(c,'guidedGuidedGet',{other:-2, hand:[c.Guide.Shepherd],otherHand:[c.Guide.Seer]});
-  assert.equal(act(0,'requestGuide',1).solo, null);
-  const answer = act(1,'respond',true,c.Guide.Seer);
-  assert.deepEqual(answer.seats,['guidedGuidedGet','guidedGuidedGive',null,null]);
-  assert.equal(answer.solo,'guidedGuidedGet');
+  const lines = new Set();
+  for (const key of ['attunedLost','attunedGuided','guidedLost','guidedGuided']) {
+    const act = room(c,key+'Answer');
+    assert.equal(act(0,'requestGuide',1).solo,null);
+    assert.deepEqual(act(1,'respond',false).seats,[null,null,null,null]);
+    assert.equal(act(0,'requestGuide',1).solo,null);
+    const answer = act(1,'respond',true,c.Guide.Seer);
+    assert.deepEqual(answer.seats,[key+'Get',key+'Answer',null,null]);
+    assert.equal(answer.solo,key+'Get');
+    lines.add(c.lines[key+'Answer'][1]);
+  }
+  assert.equal(lines.size,4);
 });
 test('Guardian, Martyr and a catching traveler have distinct giver and receiver perspectives', () => {
   const c = client();
@@ -134,7 +141,7 @@ test('First Dark landings share the discovery line instead of describing the fal
 });
 test('Only a Guide already watching the required Dark landing catches the traveler', () => {
   const c=client();
-  // A companion helps first. A bystander at the extra step only sees company.
+  // A companion helps before the jewel even on the extra step.
   const shared=room(c,'fall',{other:-1})(0,'move',-1);
   assert.deepEqual(shared.seats,['catchGet','catchGive',null,null]);
   assert.deepEqual(shared.catchers,Array(4).fill(1));
@@ -142,9 +149,15 @@ test('Only a Guide already watching the required Dark landing catches the travel
   assert.equal(shared.game.phase,'discover');
   assert.equal(shared.game.story.catches,0);
   const extraCompany=room(c,'company')(0,'move',-2);
-  assert.equal(extraCompany.seats[1],'company');
-  assert.deepEqual(extraCompany.catchers,Array(4).fill(null));
+  assert.deepEqual(extraCompany.seats,['catchGet','catchGive','company','company']);
+  assert.deepEqual(extraCompany.catchers,Array(4).fill(1));
+  assert.deepEqual(extraCompany.guideCatches,Array(4).fill(false));
+  assert.equal(extraCompany.solo,'catchGet');
+  assert.equal(extraCompany.game.caughtBy,null);
+  assert.equal(extraCompany.game.story.catches,0);
+  assert.equal(extraCompany.game.stats.falls,1);
   const extra=room(c,'empty')(0,'move',-2);
+  assert.equal(extra.solo,'empty');
   assert.ok(extra.game.slot[-2]!=null, 'the extra step ends at a Guide but is not a catch');
   for (const result of [
     extra, room(c,'guardianGet')(1,'catchFall'), room(c,'catchGet')(0,'move',-1),
@@ -264,7 +277,15 @@ test('Overlapping fall moments choose a single line before any caption is schedu
   const first={...cliff,discovery:true}; // Dark III is Dawn’s Passage in this layout.
   assert.equal(play(-2,{}).solo,'hardFall');
   assert.equal(play(-3,{empty:-2}).solo,'empty');
-  assert.equal(play(-4,{...tide,empty:-3}).solo,'undertow');
+  assert.equal(play(-4,{...tide,empty:-3,other:-5}).solo,'undertow');
+  const assisted=play(-4,{...tide,empty:-3});
+  assert.deepEqual(assisted.catchers,Array(4).fill(1));
+  assert.deepEqual(assisted.seats,['catchGet','catchGive',null,null]);
+  assert.equal(assisted.game.stats.falls,1);
+  assert.equal(assisted.game.caughtBy,null);
+  const brink=play(-5,{from:-3,other:-5});
+  assert.deepEqual(brink.catchers,Array(4).fill(1));
+  assert.equal(brink.solo,'precipice');
   assert.equal(play(-3,cliff).solo,'cloud');
   assert.equal(play(-3,first).solo,'path'+c.Path.SunrisePass);
   assert.equal(play(-3,{...first,other:0}).solo,'midDark');

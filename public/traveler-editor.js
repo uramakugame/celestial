@@ -19,9 +19,8 @@ window.TravelerEditor=(initial,onChange)=>{
   function palette(key){
     return '<div class="outfitPalette" data-palette="'+key+'"><div class="outfitCaption">'+names[key]+'<span></span></div>'+
       '<div class="outfitSwatches">'+palettes[key].map((p,i)=>
-      '<button type="button" data-swatch="'+i+'" aria-label="'+names[key]+' · '+p.name+'" title="'+p.name+
-      '" style="--paint:'+p.colors[2]+';--light:'+p.colors.at(-1)+';--dark:'+p.colors[0]+'"></button>').join('')+
-      '<label class="pickColor" title="Custom color"><input type="color" aria-label="Custom '+names[key].toLowerCase()+'"></label></div></div>';
+      '<button type="button" data-swatch="'+i+'" aria-label="'+names[key]+' · '+p.name+'" style="--paint:'+p.colors[2]+';--light:'+p.colors.at(-1)+';--dark:'+p.colors[0]+'"></button>').join('')+
+      '<label class="pickColor"><input type="color" aria-label="Custom '+names[key].toLowerCase()+'"></label></div></div>';
   }
   function setupPalette(row){
     const key=row.dataset.palette,swatches=row.querySelectorAll('[data-swatch]'),picker=row.querySelector('input');
@@ -62,7 +61,7 @@ window.TravelerEditor=(initial,onChange)=>{
   function hairPanel(){
     panel.innerHTML='<div class="outfitCaption">Hairstyle<span id="outfitHairName"></span></div>'+
       '<div id="outfitHair">'+hairstyles.map(s=>'<button type="button" data-hair="'+s+'" aria-label="'+
-        label(s)+'" title="'+label(s)+'"><canvas width="86" height="62" aria-hidden="true"></canvas></button>').join('')+
+        label(s)+'"><canvas width="86" height="62" aria-hidden="true"></canvas></button>').join('')+
       '</div>'+palette('hair')+palette('skin');
     for(const b of panel.querySelectorAll('[data-hair]'))b.onclick=()=>{
       change({hairStyle:b.dataset.hair});
@@ -89,8 +88,8 @@ window.TravelerEditor=(initial,onChange)=>{
   function accessoryPanel(){
     const a=d.accessory;
     panel.innerHTML='<div class="outfitCaption">Design<span id="outfitOrnamentName"></span></div>'+
-      '<div class="outfitOrnaments"><button data-ornament="-1" title="None" aria-label="No accessory">∅</button>'+
-      ornaments.map((o,i)=>'<button data-ornament="'+i+'" title="'+o.name+'" aria-label="'+o.name+
+      '<div class="outfitOrnaments"><button data-ornament="-1" aria-label="No accessory">∅</button>'+
+      ornaments.map((o,i)=>'<button data-ornament="'+i+'" aria-label="'+o.name+
         '"><canvas width="36" height="36" aria-hidden="true"></canvas></button>').join('')+'</div>'+
       (a?palette('accent')+'<div class="outfitCaption">Position</div><div class="outfitAnchors">'+
       Object.keys(anchors).map(s=>'<button data-anchor="'+s+'" aria-pressed="'+(a.anchor===s)+'">'+label(s)+'</button>').join('')+'</div>':'')+

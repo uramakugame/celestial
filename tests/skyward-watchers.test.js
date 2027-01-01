@@ -75,7 +75,7 @@ test('Celestial impact rings follow Origin or the original traveler on a shared 
 
 // Capture the endpoints of the long strokes on the real drawing surface.
 // The glow and the core use the same path, so count it only once.
-function checkTrails(scene,expected,wide=false) {
+function checkTrails(scene,expected,persistent,wide=false) {
   const {ctx,paint,get}=render(scene,{wide,zoom:wide?1:.28,width:1826,height:900,pitch:.48});
   const start=get(scene.here).pt, ends=[];
   let from,to;
@@ -97,26 +97,43 @@ function checkTrails(scene,expected,wide=false) {
     for(const p of scene.nodes)p.hover=p.n===hover;
     ends.length=0;
     const nodes=paint(hover===null?0:1.2);
-    assert.deepEqual(ends,expected.includes(hover)?[hover]:[],'trail preview, hover='+hover);
+    // Every route keeps its arrow. A hovered route draws last, without
+    // duplicating or removing any of the always-visible strokes.
+    const trails=persistent.filter(n=>n!==hover);
+    if(expected.includes(hover))trails.push(hover);
+    assert.deepEqual(ends,trails,'trail preview, hover='+hover);
     assert.deepEqual([...nodes].filter(p=>p.moveArrow).map(p=>p.n).sort((a,b)=>a-b),expected);
     for(const p of nodes)if(p.moveArrow){
       const {px,py,h}=p.moveArrow;
       assert.ok(py<p.bounds.top,p.title);
-      if(p.lamp)assert.ok(py+h/2<p.lamp.top,p.title);
+      if(p.lamp && !p.found){
+        // An anonymous jewel floats above the arrow, which points at the mist.
+        assert.equal(px,p.pt.x);
+        assert.ok(py>p.lamp.bottom && py<p.pt.y,p.title);
+      }else if(p.lamp)assert.ok(py+h/2<p.lamp.top,p.title);
       assert.equal(pick(nodes,px,py),p);
     }
   }
 }
-test('Dawn’s Passage, Radiance and the Wanderer mark every landing and preview one route on a modified or natural six',()=>{
+test('Dawn’s Passage, Radiance and the Wanderer light every forward route on a modified or natural six',()=>{
   sceneAt(-2,{1:8,'-2':5},true);
   vm.runInContext(`
     s.log=[]; s.map[-2]=Path.SunrisePass; s.seen={0:true,1:true,'-2':true};
     me().h=[Guide.Wanderer,Guide.Shepherd]; resetSpread(Sky.Radiance); begin();
   `,world);
   world.roll([5,2]); // Attuned gives a total of six, without the natural-six step.
-  checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-4,-3,-1,0,1,2]);
+  checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-4,-3,-1,0,1,2],[-1,0,1,2]);
   world.roll([6,2]);
-  checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-5,-4,-3,-1,0,1,2,3]);
+  checkTrails(snapshot(world.routes().filter(r=>!r.block)),[-5,-4,-3,-1,0,1,2,3],[-1,0,1,2,3]);
+});
+test('Fall and Hard Fall show the forced landing before hover in follow and map views',()=>{
+  sceneAt(0,{'-1':8,'-2':5});
+  vm.runInContext('s.log=[]; me().h=[Guide.Shepherd]; resetSpread(); begin()',world);
+  for(const [dark,landing] of [[5,-1],[6,-2]]){
+    world.roll([2,dark]);
+    const scene=snapshot(world.routes().filter(r=>!r.block));
+    for(const wide of [false,true])checkTrails(scene,[landing],[landing],wide);
+  }
 });
 test('Eight-step Waystone trail crosses the viewport with either or both islands offscreen',()=>{
   sceneAt(0,{8:1},true);
@@ -170,6 +187,32 @@ function meterWatch({ctx,get,v,paint},n,local){
   };
   return (time,redraw=false)=>{lights=0;paint(time,redraw);return lights};
 }
+test('Radiance keeps only the selected mist glowing through Quiet and the Guide offering',()=>{
+  sceneAt(0,{});
+  world.sample.seen={0:true};
+  function lights(scene){
+    const {ctx,paint,get}=render(scene,{cinema:true,zoom:.62});
+    const selected=get(1),other=get(2);
+    assert.equal(selected.found,false);
+    assert.equal(selected.kind,'unknown');
+    assert.ok(!selected.can && !selected.caption && !selected.moveArrow);
+    const lit=[];
+    ctx.createRadialGradient=(x,y)=>{
+      for(const p of [selected,other]){
+        if(x===p.pt.x && y===p.pt.y-p.pt.q*.25)lit.push(p.n);
+      }
+      return {addColorStop(){}};
+    };
+    paint(.5);
+    return lit;
+  }
+  const confirmation=snapshot([]);
+  confirmation.offerTarget=1;
+  assert.deepEqual(lights(confirmation),[1]);
+  assert.deepEqual(lights(snapshot([])),[],'unselected mist stays unlit without a legal route');
+  Object.assign(world.sample,{phase:'offer',to:1});
+  assert.deepEqual(lights(snapshot([])),[1]);
+});
 test('Ambient light stays fixed on either side of Origin as particles move',()=>{
   const scene=sceneAt(0,{},true);
   const {ctx,v,get}=render(scene);
@@ -320,7 +363,10 @@ test('Stay, Guardian and Martyr decisions retain action cues without standalone 
         assert.ok(destination.rect.px+destination.rect.w/2<=v.width);
       }
     }
-    if(catchAt)assert.equal(get(catchAt).caption.subtitle,'Catch');
+    if(catchAt){
+      assert.equal(get(catchAt).cue,'Catch','the island still glows');
+      assert.ok(!get(catchAt).caption?.subtitle,'the Guardian prompt replaces the Catch label');
+    }
     assert.ok(!get(0).rect);
   }
 });
@@ -371,7 +417,7 @@ test('Only discovered map names appear and clear the movement ring during its pu
     }
   }
 });
-test('Retrace marks each destination on the map, drawing a trail only to the hovered stop',()=>{
+test('Retrace adds only the hovered trail alongside the forward route on the map',()=>{
   sceneAt(1,{1:8},true);
   vm.runInContext(`
     s.log=[]; me().h=[Guide.Shepherd]; resetSpread();
@@ -380,7 +426,7 @@ test('Retrace marks each destination on the map, drawing a trail only to the hov
   `,world);
   const choices=world.routes().filter(r=>!r.block);
   assert.equal(choices.filter(r=>r.travel==='Retrace').length,5);
-  checkTrails(snapshot(choices),[-5,-4,-3,-2,-1,0,2],true);
+  checkTrails(snapshot(choices),[-5,-4,-3,-2,-1,0,2],[2],true);
 });
 function guidePoint(v,p,amount=1) {
   const g=guideItem(p,item(p,amount));
@@ -698,6 +744,38 @@ test('At maximum tilt even a full island keeps its long Guide name and clickable
       assert.equal(pick(nodes,p.lamp.x,p.lamp.y),p);
     }
   }
+});
+
+test('Benevolence opens on the occupied compass and dissolves into rising light',()=>{
+  const scene=sceneAt(1,{},true);
+  const path=scene.nodes.find(p=>p.n===1);
+  path.kind=vm.runInContext('Path.GlassRidge',world);
+  const {ctx,paint,v,terrain}=render(scene,{width:680,height:460,yaw:-.42,pitch:.56});
+  const samples=[];
+  ctx.createRadialGradient=(x,y)=>({addColorStop(at,color){
+    if(!at)samples.push({x,y,color});
+  }});
+  const blooms=(t,color='#ffd369')=>{
+    samples.length=0;
+    paint(t);
+    return samples.filter(p=>p.color===color);
+  };
+  assert.equal(blooms(1.62).length,0,'a snapshot cannot start an animation');
+  scene.blessing={n:1,start:1000,duration:1150};
+  assert.equal(blooms(.96).length,0);
+  assert.ok(blooms(1.62).length>=5,'most of the compass remains visible behind the rocks');
+  terrain.occluded=()=>false;
+  const buds=blooms(1.62);
+  assert.equal(buds.length,8,'only the eight large points of one compass light up');
+  const stone=item(path);
+  const east=project(v,[stone.x+1.2*stone.scale,stone.y+.14*stone.scale,stone.z]);
+  assert.ok(Math.hypot(east.x-buds[0].x,east.y-buds[0].y)<.2,'buds follow the projected rim');
+  assert.ok(blooms(1.78,'#ffc451').length>=12,'motes follow the bud pulse');
+  assert.equal(blooms(2.16).length,0);
+  assert.equal(blooms(2.16,'#ffc451').length,0);
+  terrain.occluded=()=>true;
+  assert.equal(blooms(1.62).length,0);
+  assert.equal(blooms(1.78,'#ffc451').length,0);
 });
 
 test('Path accents follow the scenery and fade behind solid terrain',()=>{

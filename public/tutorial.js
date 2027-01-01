@@ -100,7 +100,7 @@ const returnTurns = [
     target: '.tile[data-x="-1"]',
   } : {
     title: 'Three steps toward Light',
-    text: 'One step for the Light win, one for Dawn’s Passage and one for Radiance. Select ' + lessonPlace(1) + '.',
+    text: 'One step for the Light win, one for Dawn’s Passage and one for quieting Radiance. Select ' + lessonPlace(1) + '.',
     target: '.tile[data-x="1"]',
   },
   () => here() === -1 ? {
@@ -185,7 +185,7 @@ const lessonPlan = [
     }),
     () => ({
       title: who(3) + ' rolls next',
-      text: 'Matching faces are special. Check the numbers on the dice before adding any bonuses. Roll for ' + who(3) + '.',
+      text: 'Matching faces ignore bonuses. Guides and Paths can’t change the pair. Roll for ' + who(3) + '.',
       target: lessonPrimary, dice: [3, 3],
     }),
     {
@@ -195,7 +195,7 @@ const lessonPlan = [
     },
     {
       title: 'Radiance lights the way', star: Sky.Radiance,
-      text: 'Radiance lets travelers take an extra step toward Light on a Light win. End the turn.',
+      text: 'On a Light win, you can quiet Radiance to take one extra step toward Light. End the turn.',
       target: lessonPrimary,
     },
   ],

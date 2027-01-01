@@ -100,16 +100,16 @@ test('Borrow the Architect, swap Paths, take back the Weaver and roll without wa
   assert.deepEqual(notices, []);
 });
 
-test('All legal Alchemist flips match the room, including doubles under Duality', () => {
+test('All legal Alchemist flips match the room, even while Duality is lit', () => {
   for (const paired of [false, true]) for (let l = 1; l <= 6; l++) for (let d = 1; d <= 6; d++) {
-    if (l === d && !paired) continue;
+    if (l === d) continue;
     const {ui, heard, confirm} = table(game => {
       game.p[0].h = [1];
       game.slot[-3] = 2;
       Object.assign(game, {phase: 'after', rolled: true, dice: [l, d], revealed: paired ? [8] : []});
     });
-    ui.play('change', ui.Guide.Alchemist, paired ? 2 : l > d ? 0 : 1);
-    assert.deepEqual(ui.game.dice, [paired || l > d ? 7 - l : l, paired || d > l ? 7 - d : d]);
+    ui.play('change', ui.Guide.Alchemist, l > d ? 0 : 1);
+    assert.deepEqual(ui.game.dice, [l > d ? 7 - l : l, d > l ? 7 - d : d]);
     assert.deepEqual(ui.confirmed.dice, [l, d]);
     assert.equal(confirm(), 'change');
     assert.deepEqual(ui.game, ui.confirmed);
@@ -142,7 +142,7 @@ test('Leaving the Fool during a Hard Fall opens Light actions. Taking it back cl
   assert.deepEqual(busy, []);
 });
 
-test('An Architect swap restores Benevolence and immediately enables the watching Alchemist online', () => {
+test('After an Architect swap, spending Benevolence enables the watching Alchemist online', () => {
   const {ui, sent, confirm, heard} = table(game => {
     game.origin = game.p[0].x = 1;
     game.p[0].h = [0, 8]; // Seer and Architect.
@@ -152,7 +152,7 @@ test('An Architect swap restores Benevolence and immediately enables the watchin
     delete game.slot[-2];
     delete game.slot[-3];
     game.map[1] = 14; // Twilight Terrace blocks Benevolence and Transcendence.
-    game.map[2] = 13; // Benevolence suppresses the Shrine after the swap.
+    game.map[2] = 13; // The Oathstone blocks dice changes until Benevolence is spent.
     game.seen[1] = game.seen[2] = true;
     Object.assign(game, {phase: 'after', rolled: true, dice: [4, 5], revealed: [2, 10], sky: 10});
   });
@@ -161,17 +161,24 @@ test('An Architect swap restores Benevolence and immediately enables the watchin
   ui.play('swap', 1, 2);
   assert.equal(ui.game.map[1], ui.Path.ShrineOfVows);
   assert.equal(ui.confirmed.map[1], ui.Path.SunlessCourt);
+  assert.equal(ui.canUse(ui.Guide.Alchemist), false);
+  ui.play('bless');
+  assert.equal(sent.length, 1);
+  assert.equal(confirm(), 'swap');
+  assert.ok(ui.confirmed.revealed.includes(ui.Sky.Benevolence));
+  assert.equal(confirm(), 'bless');
+  assert.deepEqual(ui.confirmed.revealed, [ui.Sky.Transcendence]);
+  assert.equal(ui.confirmed.blessedAt, 1);
   assert.equal(ui.canUse(ui.Guide.Alchemist), true);
   assert.deepEqual(ui.game.dice, [4, 5]);
   ui.play('change', ui.Guide.Alchemist, 1);
   assert.deepEqual(ui.game.dice, [4, 2]);
   assert.equal(ui.result, 'Light');
   assert.equal(sent.length, 1);
-  assert.equal(confirm(), 'swap');
   assert.deepEqual(ui.confirmed.dice, [4, 5]);
   assert.equal(confirm(), 'change');
   assert.deepEqual(ui.game, ui.confirmed);
-  assert.deepEqual(heard, ['architect', 'flip']);
+  assert.deepEqual(heard, ['architect', 'quiet', 'flip']);
 });
 
 test('Back from a local offering retains the pending flip', () => {

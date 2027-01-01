@@ -90,7 +90,7 @@
   font-variant-numeric: tabular-nums;
 }
 .is-world .stage .dice button.mdReady:not(.blockedOnly) > small {
-  color: #aeffe6;
+  color: var(--die-action-ink, #aeffe6);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -114,12 +114,30 @@
 .is-world .stage .dice button.mdReady:not(.blockedOnly) .mdJewel::before {
   inset: 0 -3px;
   border-radius: 13px;
-  box-shadow: 0 0 0 1px #a5ffe6, 0 0 15px #76ffd788, inset 0 0 8px #9fffe742;
+  box-shadow: 0 0 0 1px var(--die-action-ink, #a5ffe6), 0 0 15px var(--die-aura, #76ffd788),
+    inset 0 0 8px var(--die-rim, #9fffe742);
 }
 .is-world .stage .dice button.mdReady:is(:hover,:focus-visible) .mdJewel::before {
-  box-shadow: 0 0 0 1px #fff, 0 0 20px #76ffe3cc, inset 0 0 15px #9fffe750;
+  box-shadow: 0 0 0 1px #fff, 0 0 20px var(--die-aura, #76ffe3cc), inset 0 0 15px var(--die-rim, #9fffe750);
 }
-/* A locked die opens its reasons. Only playable dice get a green glow. */
+/* Oppression borrows Dark's light, but the die and its pips stay Light.
+   The contracting halo marks a required reroll. Only the roller can act. */
+.stage .dice .die.oppressed {
+  --die-action-ink: var(--lilac);
+  --die-aura: #ac78ffb8;
+  --die-rim: #aa69ff99;
+  --action: var(--die-action-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-world .stage button.oppressed .mdJewel::before {
+    animation: mdOppression 2.3s ease-in-out infinite;
+  }
+  @keyframes mdOppression {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(.94); filter: brightness(1.28); }
+  }
+}
+/* A locked die opens its reasons. Only playable dice get a solid outline. */
 .is-world .stage .dice button.blockedOnly.mdReady > small {
   text-decoration: underline dotted;
   text-underline-offset: 2px;
@@ -136,68 +154,56 @@
   box-shadow: 0 0 0 1px #f5deb069;
   pointer-events: none;
 }
-.is-world #modal button.choice.blockedEffect:disabled {
-  opacity: 1;
-  color: #d1d8e5;
-  background: #0a152480;
-  border-color: #99b7dc36;
-}
-.is-world #modal .blockedEffect span {
-  display: block;
-  color: #becbe1;
-  font-size: .92em;
-}
-/* A single dialog keeps both dice in one focus order and one dismissal. */
-#modal[open]:has(.diePanels, .pairedFaces) {
-  width: min(94vw, 46em);
+/* One dismissal and focus order, whether one or both dice have choices. */
+#modal[open]:has(.diePane) {
+  --dieGap: 9px;
+  --dieInset: 16px;
+  width: min(92vw, 360px);
   max-width: none;
-  padding: 12px;
+  max-height: 92dvh;
+  margin: auto;
   scrollbar-width: thin;
-}
-/* Duality joins the two faces in a single Neutral pane. */
-#modal[open]:has(.pairedFaces) {
-  --faceInk: #aff8e6;
-  --faceTint: 102 233 213;
-  width: min(94vw, 34em);
-  display: grid;
-  gap: .52em;
-  padding: .85em;
-  border-color: rgb(var(--faceTint) / .5);
-  background: linear-gradient(150deg, rgb(var(--faceTint) / .16), rgb(var(--faceTint) / .04)), #0b182af7;
-  box-shadow: inset 0 0 0 5px #07132460, inset 0 0 0 6px rgb(var(--faceTint) / .13), 0 35px 145px #010615ac;
-}
-#modal:has(.pairedFaces) > .between:has(#modalHeading) {
-  position: relative;
-  justify-content: center;
-  min-height: 34px;
-  margin: 0;
-  padding: 0 38px;
-  border: 0;
-}
-#modal:has(.pairedFaces) #modalHeading {
-  color: var(--faceInk);
-  font: normal 1.65em/1.2 var(--serif);
-  margin: 0;
-  text-align: center;
-}
-#modal:has(.pairedFaces) .x {
-  position: absolute;
-  right: 0;
-  color: var(--faceInk);
-  border-color: rgb(var(--faceTint) / .28);
-  background: #0d192d99;
-}
-/* The face headings identify each pane. Keep the dialog name and Tab entry
-   point accessible without spending a row on a second title. */
-#modal[open]:has(.diePanels) > .between:has(#modalHeading) {
-  position: absolute;
-  top: 20px;
-  right: 20px;
   padding: 0;
-  margin: 0;
-  border: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
 }
-#modal:has(.diePanels) #modalHeading {
+#modal[open]:has(.diePanels) { width: min(94vw, 654px); }
+#modal .darkFace {
+  --faceInk: #dcc4ff;
+  --faceTint: 175 139 255;
+  --powerInk: #f3eaff;
+}
+#modal .lightFace {
+  --faceInk: #ffe1a4;
+  --faceTint: 255 199 104;
+  --powerInk: #fff3d9;
+}
+#modal .diePanels {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+#modal[open] .diePane {
+  display: grid;
+  align-content: start;
+  gap: var(--dieGap);
+  padding: var(--dieInset);
+  border: 1px solid rgb(var(--faceTint) / .45);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 50% -25%,rgb(var(--faceTint) / .2),transparent 77%),#0b192df7;
+}
+#modal[open]:has(.diePane) > .between:first-child {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  top: 10px;
+}
+#modal[open]:has(.diePane) #modalHeading {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -205,76 +211,74 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-#modal:has(.diePanels, .pairedFaces) .x {
+#modal[open]:has(.diePane) .x {
   width: 34px;
   height: 34px;
   padding: 0;
   border-radius: 50%;
+  color: #f9f4e6;
+  background: #09162a66;
+  border: 1px solid #dfecff33;
+  font: 21px/1 var(--sans);
 }
-#modal[open] .diePanels h3 {
-  min-height: 34px;
-  padding: 0 30px;
-}
-#modal .diePanels, #modal .pairedFaces {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .85em;
-}
-#modal .darkFace, #modal .diePane:first-child { --faceInk: #dcc4ff; --faceTint: 171 130 255; }
-#modal .lightFace, #modal .diePane:last-child { --faceInk: #ffe1a4; --faceTint: 255 198 103; }
-#modal .diePane, #modal .pairedFaces h3 {
-  background: linear-gradient(150deg, rgb(var(--faceTint) / .13), rgb(var(--faceTint) / .025));
-  border: 1px solid rgb(var(--faceTint) / .32);
-  border-radius: .8em;
-}
-#modal .diePane {
-  display: grid;
-  align-content: start;
-  gap: .52em;
-  padding: .85em;
-}
-#modal :is(.diePanels, .pairedFaces) h3 {
+#modal[open] .diePane h3 {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: .38em;
-  font: normal 1.36em/1.2 var(--serif);
+  gap: 11px;
   color: var(--faceInk);
+  font: normal 23px/1.2 var(--serif);
   margin: 0;
-  padding-bottom: .22em;
+  padding: 0 26px 6px;
 }
-#modal .pairedFaces h3 { font-size: 1.18em; padding: .56em .15em; }
-#modal[open] .pairedFaces ~ button.choice { text-wrap: balance; }
-#modal :is(.diePanels, .pairedFaces) h3 span { font-size: 1.06em; }
-#modal[open] .pairedFaces ~ button.choice,
+#modal[open] h3 .die small { display: none; }
+#modal[open] h3 .die svg {
+  width: 29px;
+  box-shadow: 0 2px 0 rgb(var(--faceTint) / .5),0 0 15px rgb(var(--faceTint) / .21);
+}
 #modal[open] .diePane button.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
   margin: 0;
-  min-height: 44px;
-  padding: .54em .73em;
-  line-height: 1.32;
-  background: #0d192ddb;
-  border-color: rgb(var(--faceTint) / .28);
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 20px;
+  line-height: 1.15;
 }
-#modal[open] .pairedFaces ~ button.choice:enabled,
-#modal[open] .diePane button.choice:enabled { color: #faf5eb; }
-#modal[open] .pairedFaces ~ button.choice:is(:hover,:focus-visible):enabled,
-#modal[open] .diePane button.choice:is(:hover,:focus-visible):enabled {
-  background: rgb(var(--faceTint) / .14);
-  border-color: var(--faceInk) !important;
+#modal[open] .diePane .choice :is(.orb,.firmamentSeal,.echoSeal) {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  color: var(--faceInk);
+  filter: drop-shadow(0 0 7px rgb(var(--faceTint) / .28));
 }
-@media (max-width: 609px) {
-  #modal .diePanels { grid-template-columns: minmax(0, 1fr); }
-  #modal .diePane { padding: .72em; }
-  #modal .pairedFaces { gap: .46em; }
-  #modal .pairedFaces h3 { font-size: 1.08em; }
+#modal[open] .diePower small, #modal[open] .blockedEffect > span {
+  display: block;
+  margin-top: 3px;
+  color: var(--faceInk);
+  font: normal 14px/1.32 var(--sans);
+  letter-spacing: .01em;
+  text-wrap: balance;
 }
-@media (max-height: 500px) {
-  #modal[open]:has(.diePanels, .pairedFaces) { max-height: 96dvh; }
-  #modal[open]:has(.pairedFaces) { gap: .38em; padding: 10px 12px; }
-  #modal .diePane { padding: .55em; gap: .38em; }
-  #modal[open] :is(.diePane,.pairedFaces) h3 { font-size: 1.12em; }
-  #modal[open] .diePane button.choice,
-  #modal[open] .pairedFaces ~ button.choice { min-height: 38px; padding: .4em .58em; }
+.is-world #modal[open] button.choice.blockedEffect:disabled {
+  display: block;
+  padding-left: 14px;
+  font-size: 17px;
+}
+#modal[open] .blockedEffect > span { color: var(--powerInk); opacity: .8; }
+@media (max-width: 600px) {
+  #modal[open]:has(.diePanels) { width: min(92vw, 360px); }
+  #modal .diePanels { grid-template-columns: minmax(0,1fr); gap: 9px; }
+}
+@media (max-width: 600px), (max-height: 500px) {
+  #modal[open]:has(.diePane) { --dieGap: 7px; --dieInset: 12px; max-height: 94dvh; }
+  #modal[open] .diePane h3 { font-size: 21px; padding-bottom: 4px; }
+  #modal[open] .diePane button.choice { min-height: 48px; padding: 7px 11px; gap: 10px; font-size: 18px; }
+  #modal[open] .diePane .choice :is(.orb,.firmamentSeal,.echoSeal) { width: 34px; height: 34px; }
+  #modal[open] .diePower small, #modal[open] .blockedEffect > span { margin-top: 2px; font-size: 13px; }
 }
 .is-world .stage .dice .mdPivot,
 .is-world .stage .dice .mdBody,

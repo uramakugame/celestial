@@ -45,9 +45,9 @@ const Sky = Object.freeze({
 // The optional final field on a card is its full collection wording.
 // Gameplay uses the short effect, so other cards can be discovered in play.
 const guides = [
-  ['Seer', 'After rolling', 'Reroll both dice once. Keep the new pair.'],
-  ['Alchemist', 'After rolling', 'You may flip the higher die to its opposite face.'],
-  ['Weaver', 'After rolling', 'Reroll either die once.'],
+  ['Seer', 'If the faces differ', 'Reroll both dice once. Keep the new roll.'],
+  ['Alchemist', 'If the faces differ', 'You may flip the higher die to its opposite face.'],
+  ['Weaver', 'If the faces differ', 'Reroll either die once.'],
   [
     'Guardian',
     'During another player’s fall',
@@ -79,7 +79,7 @@ const paths = [
   ],
   [
     'Echoing Depths',
-    'You may reroll the Dark die once.',
+    'If the faces differ, you may reroll the Dark die once.',
     'After rolling',
     'You call into the darkness. Something answers.',
   ],
@@ -115,8 +115,8 @@ const paths = [
   ],
   [
     'The Weeping Willow',
-    'If Lost, ignore the +1 to Dark. If Guided, add +1 to Light.',
-    'While Lost or Guided',
+    'While Lost, ignore the +1 to Dark and add +1 to Light.',
+    'While Lost',
     'For a little while, you let it weep for you.',
   ],
   [
@@ -145,10 +145,10 @@ const paths = [
     'There’s barely enough room for one.',
   ],
   [
-    'Veiled Valley',
-    'You cannot receive Guides here. You may swap with the watching Guide.',
-    'While here',
-    'The mist has already closed behind you.',
+    'The Lost Woods',
+    'While alone here, roll as though you were Lost.',
+    'While alone',
+    'You’re certain you’ve passed this tree before.',
   ],
   [
     'The Oathstone',
@@ -179,26 +179,26 @@ const landmarkFlavor = {
 };
 const pathName = (k) => paths[k][0];
 const skies = [
-  ['Radiance', 'On a Light win, you may add 1 step toward Light.'],
+  ['Radiance', 'On a Light win, you may quiet Radiance to take one extra step toward Light.'],
   [
     'Harmony',
     'On Balance, you may stay or move one step either way. At a threshold, step toward Light.',
     'On Balance, you may stay or move one step in either direction. At a threshold, take one step toward Light. Neither die wins.',
   ],
-  ['Benevolence', 'Most Light Path effects are dormant.', 'Light Path effects are dormant except at Stargazer’s Point and the Waystone.'],
-  ['Providence', 'You may reroll a Light 1 once.'],
+  ['Benevolence', 'When a Light Path hinders you, you may quiet Benevolence to ignore it for this turn.'],
+  ['Providence', 'You may quiet Providence to reroll the Light die, even on matching faces.'],
   ['Undertow', 'Add 1 required step to a Fall or Hard Fall.'],
   ['Eclipse', 'Dark Path effects are dormant.', 'Dark Path effects are dormant. Waiting Guides still catch you.'],
   ['Isolation', 'Travelers cannot share Guides.', 'Players cannot give or request Guides or offer the Martyr.'],
   ['Oppression', 'If your initial Light die shows 6, you must reroll it once.'],
-  ['Duality', 'Rerolls and flips affect both dice.', 'Rerolls and flips affect both dice. The Alchemist can flip doubles.'],
+  ['Duality', 'On a Light win, you may take one extra step toward Light. On a Fall or Hard Fall, you must fall one extra step.'],
   ['Reversal', 'The lower total wins.', 'The lower total wins. Pairs and Balance resolve as usual.'],
   [
     'Transcendence',
     'The Guide watching your location accompanies you without counting toward your Guide total.',
     'The Guide watching your location accompanies you, even at a threshold. They do not count toward your Guide total.',
   ],
-  ['Communion', 'Instead of revealing a Celestial, you may turn one revealed Celestial face down.'],
+  ['Communion', 'Instead of awakening a Celestial, you may quiet another active Celestial.'],
 ];
 // The sky and individual readings share these lines. Keep the rules in the collection.
 const skyFlavor = {

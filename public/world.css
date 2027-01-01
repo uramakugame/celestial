@@ -1,11 +1,8 @@
 /* Skyward • the board fills the window. Only the decisions and the sky float over it. */
-:root {--sunline:#f1d38e;--starlit:#fff2cd;--edge:clamp(16px,3vw,64px);--gutter:max(env(safe-area-inset-bottom),3.9svh);--noon:0 2px 8px #030b1a,0 2px 24px #03152f;--serif:Georgia,'Times New Roman',serif;--sans:system-ui,-apple-system,sans-serif}
+:root {--edge:clamp(16px,3vw,64px);--gutter:max(env(safe-area-inset-bottom),3.9svh)}
 body.is-world {margin:0;background:#091125;overscroll-behavior:none;overflow:hidden;--gold:var(--sunline);--action:#a7f5e7;--lilac:#e0c8ff}
 body.is-world:has(main[hidden]) {overflow:auto}
 #skySound,#starHUD,#vista {display:none}
-#skywardFailure {width:min(90vw,24rem);text-align:center}
-#skywardFailure::backdrop {background:#040914ec}
-#retrySkyward {min-width:8em}
 body.is-world main,body.is-world #table {display:block;position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;min-height:0;min-width:0;max-width:unset;overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent}
 body.is-world #table {z-index:1;position:absolute}
 .is-world main header,.is-world #table>.board,.is-world #table>.band,.is-world #table>.route,.is-world #table>footer,.is-world #table .table>.seat,#worldTitle,.orbitHint {display:none!important}
@@ -30,7 +27,7 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #starHUD {display:block;position:absolute;inset:0;z-index:2;pointer-events:none;color:var(--starlit);font-family:var(--serif)}
 #starHUD button {color:inherit;pointer-events:auto;background:none;border:0;padding:0;line-height:1.1;min-height:0;box-shadow:none;border-radius:0;text-shadow:var(--noon)}
 .is-world button:focus-visible {outline:2px solid #ffefbb;outline-offset:4px}
-#starHUD button:hover:enabled,.is-world .stage button:hover:enabled {filter:brightness(1.18);color:#fff9ee}
+#starHUD button:hover:enabled,.is-world .stage button:where(:not(.actionButton)):hover:enabled {filter:brightness(1.18);color:#fff9ee}
 #starHUD svg,.is-world .stage .controls svg {height:1.4em;width:1.4em;flex:none}
 #upperWest,#upperEast,#skySound {position:absolute;top:max(env(safe-area-inset-top),3.3svh)}
 #upperWest {left:var(--edge);display:grid;justify-items:start;gap:10px}
@@ -62,7 +59,7 @@ body.is-world #table {z-index:1;position:absolute}
 #awakening.sing {animation:sky-speak 5.1s var(--delay) ease both}
 #starHUD:has(.sing) #placeLabel {opacity:0;animation:none}
 #awakening span {font-size:clamp(25px,4svh,50px);color:var(--gold)}
-#awakening .starPrelude,#lessonCopy .starPrelude {font:italic clamp(13px,1.95svh,20px)/1.2 var(--serif);color:#ede1c9}
+#awakening .starPrelude,#lessonCopy .starPrelude {font:italic clamp(13px,1.95svh,20px)/1.2 var(--serif);color:var(--whisper)}
 #awakening span.Dark,#lessonCopy h3.Dark {color:var(--lilac)}
 #awakening span.Neutral,#lessonCopy h3.Neutral {color:#a7f4e6}
 #awakening p {font:italic clamp(14px,1.95svh,20px)/1.24 var(--serif);text-wrap:balance;margin:.2em 0}
@@ -125,42 +122,32 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #table .stage .starPrompt h2 {font-size:clamp(24px,3.6svh,44px)}
 .is-world #table .stage .sub,.is-world #table .stage .hint {font:400 clamp(13px,1.78svh,18px)/1.34 var(--sans);text-wrap:balance;overflow:visible;white-space:normal;max-height:none;color:#e5e8f2;letter-spacing:0;text-transform:none;opacity:1;margin:0}
 .is-world #table .stage .hint {color:#ecd8b4;font-size:clamp(11px,1.5svh,14px)}
-.is-world #table.debut .stage .starPrompt h2,#lessonCopy h3.starInvitation {font:italic clamp(15px,2.3svh,23px)/1.3 var(--serif);color:#ede1c9;letter-spacing:0}
+.is-world #table.debut .stage .starPrompt h2,#lessonCopy h3.starInvitation {font:italic clamp(15px,2.3svh,23px)/1.3 var(--serif);color:var(--whisper);letter-spacing:0}
 .is-world #table .stage .dice {order:-1}
 /* During travel only the faces remain visible. The surrounding controls and
    the dice themselves stay inert until the last step and any recovery. */
 .is-world:not(.cleanSky) #table .stage[aria-busy=true] .dice:not(.unrolled) {visibility:visible;pointer-events:none}
 .is-world #table:is([data-state=before],[data-state=done],[data-state=end]) .stage h2,
 .is-world #table[data-state=end] .stage .dice,.is-world #table .stage.paired h2,
-.is-world #table.hasRoute .stage h2,.is-world #table[data-state=done] .stage .hint,
+.is-world #table.hasRoute .stage h2,.is-world #table[data-state=done] .stage .hint:not(.pathRestriction),
 .is-world #table.debut .stage .hint {display:none!important}
 .is-world #table .stage .controls,.openingWays {display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:0}
 .is-world #table .stage .controls button,#starHUD #exitLens,.is-world #table #lessonControls button {
-  border-radius:7px;color:#ffe8af;font:normal clamp(15px,2.22svh,21px)/1.2 var(--serif);letter-spacing:.02em;
+  font-size:clamp(15px,2.22svh,21px);line-height:1.2;letter-spacing:.02em;
   display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:clamp(41px,5.9svh,59px);padding:.58em 1.36em;
+}
+#starHUD #exitLens,.is-world #table #lessonControls button {
+  border-radius:7px;color:#ffe8af;font-family:var(--serif);font-weight:400;
   border:1px solid #f0dba081;background:linear-gradient(#172d45ec,#0b172cd9);box-shadow:inset 0 0 0 3px #06132871,inset 0 0 0 4px #ffe09335,0 8px 30px #010a1f52;
 }
 .is-world #table .stage .controls .primary,.is-world #table .stage .controls:not(.extra) button:only-child:not(:disabled),.is-world #table #lessonControls button.primary {
   font-size:clamp(18px,2.45svh,25px);min-height:clamp(46px,6.8svh,67px);min-width:clamp(162px,15vw,244px);
 }
-.is-world #table .stage .controls:not(.extra) button:is(.primary,:only-child:enabled):not(.turnAction,.thresholdConfirm),
 .is-world #table #lessonControls button.primary {
   color:#2c2018;
   background:linear-gradient(162deg,#fff3cc 0,#f8d691 57%,#eeb86c);border:1px solid #fff3c2;
   box-shadow:inset 0 0 0 3px #ffe5a8,inset 0 0 0 4px #95642e80,0 0 38px #f8cb702d,0 8px 23px #010b26a1}
-.is-world #table .stage .controls .primary:not(.turnAction):hover {filter:brightness(1.12);transform:translateY(-2px)}
 .is-world #table .stage h2:empty {display:none}
-/* Match the action tray's tinted glass and use the resolved side's ink. */
-#table .stage .thresholdConfirm.Light {--ink:var(--gold)}
-#table .stage .thresholdConfirm.Dark {--ink:var(--lilac)}
-#table .stage .thresholdConfirm.Harmony {--ink:var(--neutral-ink)}
-#table .table .stage .controls button.thresholdConfirm {
-  color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 72%,transparent);
-  background:linear-gradient(116deg,color-mix(in srgb,var(--ink) 19%,#0b1930),#07152cf5);
-  box-shadow:inset 0 0 0 2px #06132777,inset 0 0 0 3px color-mix(in srgb,var(--ink) 18%,transparent),0 3px 12px #030c2080;
-  border-radius:8px;text-shadow:0 1px 4px #061327;white-space:nowrap;
-}
-#table .table .stage .controls button.thresholdConfirm:is(:hover,:focus-visible) {border-color:var(--ink)}
 .openingWays {margin-top:1.35svh;gap:16px}
 .openingWays i {color:#efcd8e91;font-style:normal}
 .openingWays button {background:transparent;border:none;font:normal clamp(13px,1.18vw,18px) var(--serif);padding:7px 2px;color:#f6d9a4;letter-spacing:.025em}
@@ -176,10 +163,10 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #modal.reference {width:min(92vw,1050px)}
 .is-world #modal::backdrop {background:radial-gradient(ellipse,#07102048,#0208199e);backdrop-filter:blur(3px)}
 .is-world #modal .between h2 {font:400 clamp(24px,3.3svh,34px)/1.22 var(--serif);color:#ffe4aa;overflow-wrap:anywhere}
-.is-world #modal button:not(.faceKey,.primary,.x,.guideLeaf) {border-color:#efd59b44;background:#102039;color:#fff0ce}
-.is-world #modal .primary {color:#23180d;background:linear-gradient(145deg,#fff1ca,#f0c073);font-weight:550;padding:.7em 1.2em}
+.is-world #modal button:not(.faceKey,.primary,.x,.guideLeaf,.actionButton) {border-color:#efd59b44;background:#102039;color:#fff0ce}
+.is-world #modal .primary:where(:not(.actionButton)) {color:#23180d;background:linear-gradient(145deg,#fff1ca,#f0c073);font-weight:550;padding:.7em 1.2em}
 .is-world #modal .x {border-radius:50%;min-width:34px;width:34px;height:34px;padding:0;color:#eed19b;line-height:1}
-.is-world #modal button:not(.guideLeaf):enabled:hover {border-color:var(--sunline)!important;filter:brightness(1.22)}
+.is-world #modal button:not(.guideLeaf,.actionButton):enabled:hover {border-color:var(--sunline)!important;filter:brightness(1.22)}
 .is-world #modal .muted,.is-world #modal .menuLine {color:#c6cfe4;font-size:.92em}
 .wayChoices,.bookHand {display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin:1em 0 .2em}
 .wayChoices button {font:normal clamp(15px,1.3vw,19px) var(--serif);min-height:45px;padding:.55em}
@@ -188,7 +175,7 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #modal .wayChoices button[aria-pressed=true] {
   background:#123538;color:#abffe9;border-color:#a7ffeba0;
 }
-.is-world #modal .wayChoices button:focus-visible {
+.is-world #modal .wayChoices button:where(:not(.actionButton,[data-entry-focus])):focus-visible {
   outline:2px solid var(--sunline);outline-offset:2px;background:#29364a;color:#fff5dc;
   box-shadow:inset 0 0 18px #ffd07716;scroll-margin-block:12px
 }
@@ -242,15 +229,10 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #modal #watcherChoice button.choice {
   display:flex;flex-direction:column;align-items:center;justify-content:center;
   min-height:48px;margin:0;text-align:center;gap:.28em;padding:.62em .15em;
-  border:1px solid #a8ebdf73;border-radius:12px;color:var(--starlit);
-  background:linear-gradient(#152f46ed,#0c192eee);box-shadow:0 6px 24px #04112880;
-  font:normal clamp(15px,min(4.4vw,2.6dvh),21px)/1.15 var(--serif)
+  font-size:clamp(15px,min(4.4vw,2.6dvh),21px);line-height:1.15
 }
 #modal #watcherChoice .orb {
-  width:clamp(32px,5dvh,48px);height:auto;color:var(--neutral-ink);filter:drop-shadow(0 0 8px #64efda59)
-}
-.is-world #modal #watcherChoice button.choice:is(:focus-visible,:hover) {
-  border-color:var(--sunline);background:linear-gradient(#204a58,#10243b)
+  width:clamp(32px,5dvh,48px);height:auto;color:var(--ink);filter:drop-shadow(0 0 8px #64efda59)
 }
 @media(max-height:520px) {
   .is-world #modal[open]:has(#watcherChoice) {height:84dvh}
@@ -263,21 +245,11 @@ body.is-world #table {z-index:1;position:absolute}
   height:84dvh;max-height:94dvh;justify-content:flex-start;align-items:center;
   text-align:center;color:var(--starlit)
 }
-.is-world #modal:has(#shepherdChoice) .between h2 {
-  display:flex;align-items:center;gap:.8em;color:var(--gold);
-  font:normal clamp(15px,2.5dvh,24px)/1.2 var(--serif);font-variant:small-caps;letter-spacing:.12em
-}
-#modal:has(#shepherdChoice) h2::before,#modal:has(#shepherdChoice) h2::after {
-  content:'';width:clamp(28px,8vw,76px);height:1px;background:linear-gradient(90deg,transparent,#f8d799bb)
-}
-#modal:has(#shepherdChoice) h2::after {transform:rotate(180deg)}
+.is-world #modal:has(#shepherdChoice) .between h2 {font-size:clamp(15px,2.5dvh,24px)}
 #shepherdChoice[inert] #shepherdActions {opacity:.56}
 #shepherdTarget {margin-top:1.1dvh;display:grid;gap:.5dvh;text-shadow:var(--noon);max-width:100%}
-#shepherdTarget strong {font:normal clamp(23px,4.5dvh,43px)/1.1 var(--serif);overflow-wrap:anywhere}
-#shepherdChoice .shepherdPrompt {
-  font:italic clamp(16px,2.5dvh,22px)/1.25 var(--serif);color:var(--starlit);
-  max-width:100%;overflow-wrap:anywhere;text-wrap:balance;text-shadow:var(--noon)
-}
+#shepherdTarget strong {font-size:clamp(23px,4.5dvh,43px)}
+#shepherdChoice .shepherdPrompt {font-size:clamp(16px,2.5dvh,22px);line-height:1.25}
 #shepherdChoice #shepherdHand {
   display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px clamp(12px,3.8vw,30px);
   font-style:normal;font-size:clamp(15px,min(4.1vw,2.55dvh),22px)
@@ -309,11 +281,10 @@ body.is-world #table {z-index:1;position:absolute}
 .is-world #modal #shepherdActions button.choice {
   display:flex;align-items:center;justify-content:center;gap:.44em;margin:0;min-width:0;
   width:min(49%,230px);min-height:46px;padding:.55em .38em;line-height:1.15;text-align:center;
-  font:normal clamp(16px,min(4.3vw,2.8dvh),22px)/1.15 var(--serif);text-wrap:balance;
-  color:var(--starlit);background:#0c2034f5;border:1px solid #9ee7dba6;border-radius:10px;box-shadow:0 6px 24px #04112880
+  font-size:clamp(16px,min(4.3vw,2.8dvh),22px);text-wrap:balance
 }
 .is-world #modal #shepherdActions button.choice:only-child {width:min(82%,264px)}
-#shepherdActions svg {width:1.45em;height:auto;color:var(--neutral-ink);flex:none}
+#shepherdActions svg {width:1.45em;height:auto;color:var(--ink);flex:none}
 @media(pointer:coarse),(max-width:390px) {.reachFaces kbd {display:none}}
 @media(max-height:550px) {
   .is-world #modal[open]:has(#shepherdChoice) {height:92dvh}

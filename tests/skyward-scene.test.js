@@ -8,7 +8,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const root=existsSync(join(__dirname,'../match.js'))?join(__dirname,'..'):join(__dirname,'../full');
 const {createMatch}=require(join(root,'match.js'));
-const names=['cards','engine','actions','cues','moments','table','storage','tutorial','scene-profile','islands','software','scene','travelers','world-art'];
+const names=['cards','engine','actions','cues','moments','controls','table','storage','tutorial','scene-profile','islands','software','scene','travelers','world-art'];
 const worldScript=readFileSync(join(root,'public/world.js'),'utf8');
 const scripts=names.map(name=>readFileSync(join(root,'public',name+'.js'),'utf8'));
 // table.js initializes its starfield immediately. Its DOM paint, audio and
@@ -214,6 +214,7 @@ function suite(){
         eq(s.test,true);
         const retry=before();
         roll(side===1?[2,5]:[5,2]);
+        if(side===1)assert(inspectNode(read(),prior).trail,'Descend draws its required route');
         commands.resolveTest();
         eq(here(),prior);
         eq(read().final,0);
@@ -312,6 +313,11 @@ function suite(){
     same(pending.focus,[0,-2,-1]);
     eq(inspectNode(pending,-1).cue,'Catch');
     eq(inspectNode(pending,-2).cue,'Landing');
+    for(const wide of [false,true]){
+      const painted=paintScene(pending,1024,540,.3,.48,1,wide);
+      const rescue=painted.find(spot=>spot.n===-1);
+      assert(rescue && !rescue.caption?.subtitle,'the catch target has no redundant label');
+    }
     assert(pending.nodes.every(t=>!t.can));
     eq(pending.pawns[0].n,0);
     const draft=before();
@@ -1240,7 +1246,9 @@ function suite(){
       a.area.clientWidth=w;a.area.clientHeight=h;
       a.ui.routeLens={getBoundingClientRect:()=>({left:w/2-106,top:h-64,width:212,height:64})};
       chooseArchitectPaths();a.sync();
-      eq(a.area.labels.size,0);
+      eq(a.area.labels.size,2);
+      assert(a.views.at(-1).wide);
+      same(visible(a.scene()),[-2,-1]);
       const label=n=>{
         const first=architectPick.first;
         a.tap(n,type,'rect');a.advance(500);
@@ -2014,7 +2022,10 @@ function suite(){
       a.flush(320);
       if(i<15)continue;
       const v=a.views.at(-1),center=project(v,worldPoint(0));
-      assert(v.aperture<v.width && a.area.style.maskImage);
+      const [sky,mesh,front]=a.area.querySelectorAll('canvas');
+      assert(v.aperture<v.width && mesh.style.maskImage && front.style.maskImage);
+      assert(!sky.style.maskImage && !a.area.style.maskImage,'the glow is outside the cinematic crop');
+      eq(a.shown().find(p=>p.n===0).skyLight,1);
       assert(v.aperture>center.q*3.6,'the camera fits a whole island');
       for(const side of [-1,1]){
         const p=worldPoint(side);
@@ -2023,6 +2034,7 @@ function suite(){
       }
     }
     world.cinema(false);a.flags.delete('cleanSky');a.flush();
+    assert(a.area.querySelectorAll('canvas').every(layer=>!layer.style.maskImage),'leaving the cinema removes its masks');
   });
   test('Cinematic keeps tilting after a wheel gesture and a change of shot or traveler',t=>{
     const savedSeed=seed;
@@ -2420,9 +2432,25 @@ function suite(){
       assert(p.depth>0 && p.x>0 && p.x<fitted.width && p.y>0 && p.y<fitted.height,
         'island '+n+' outside the movement view');
     }
-    a.tap(3);eq(s.phase,'offer');
+    // Selecting the fifth step asks before spending Radiance. Capture
+    // the confirmation in this DOM-free scene harness and accept it.
+    const previous=render;
+    let target;
+    try {
+      render=(_cast,selection)=>{
+        eq(selection?.quietChoice?.star,Sky.Radiance);
+        target=selection.quietChoice.x;
+      };
+      a.tap(3);
+    } finally {render=previous}
+    eq(s.phase,'after');
+    eq(target,3);
+    assert(active(Sky.Radiance));
+    play('move',target);
+    eq(s.phase,'offer');
     play('offer',0,Wanderer);a.sync();
     eq(here(),3);
+    assert(!active(Sky.Radiance));
     same(window.CelestialWorld.camera(),lens);
     eq(a.views.at(-1).distance,close.distance);
   });
@@ -2534,24 +2562,24 @@ function suite(){
       a.advance(500);same(a.taps,[1]);
     }
   });
-  // Allow a quarter stride beyond the second center and some tolerance
-  // for perspective and the small pan allowance at the widest zoom.
+  // Even at maximum discovery the third center should stay out of view.
+  // Allow some tolerance for perspective and the small pan allowance.
   function checkPanBounds(v,lo,hi){
     for(const side of [-1,1]){
       const n=side<0?lo:hi;
       const inner=project(v,worldPoint(n+side)),outer=project(v,worldPoint(n+2*side));
       const inset=side<0?outer.x:v.width-outer.x;
-      assert(inset<=Math.abs(outer.x-inner.x)*.40,
+      assert(inset<=Math.abs(outer.x-inner.x)*.88,
         'second neighbor '+(n+2*side)+' too far inside the view from '+n+' at '+v.width+'×'+v.height);
     }
   }
-  // At the widest pan stop the first unknown fits, the second is mostly
+  // At the widest pan stop the first unknown fits, the second is at least mostly
   // visible, and the third is outside. Measure relative to the last discovery.
   function checkOuterNeighbor(v,n,side){
     const inner=project(v,worldPoint(n+side)),outer=project(v,worldPoint(n+2*side));
     const inset=side<0?outer.x:v.width-outer.x;
     const fraction=inset/Math.abs(outer.x-inner.x);
-    assert(fraction>.1 && fraction<.4,
+    assert(fraction>.25 && fraction<.88,
       'expected most of path '+(n+2*side)+' at the edge, got inset '+fraction+' at '+v.width+'×'+v.height);
     assert(inner.x>0 && inner.x<v.width && inner.y>0 && inner.y<v.height);
     assert(outer.y>0 && outer.y<v.height);
@@ -2610,22 +2638,25 @@ function suite(){
       eq(before(),state);
     }
   });
-  test('Widest follow zoom gives both second neighbors three quarters of a platform, even with a roster',()=>{
-    for(const [width,height] of [[1280,740],[390,844]]){
+  test('Widest follow zoom grows with two actual discoveries on either side and then stops',()=>{
+    for(const [width,height] of [[1280,740],[390,844]])for(const order of [[-2,1,2],[1,2,-1]]){
       controlled();
       const a=worldHarness(),{view,zoom}=cameraInput(a);
       a.area.clientWidth=width;a.area.clientHeight=height;
       if(width>700)a.ui.company={getBoundingClientRect:()=>({left:1025,width:224})};
       a.sync();zoom(2000);
-      for(const side of [-1,1]){
-        const v=view(),p=project(v,worldPoint(side*2.25));
-        const edge=side<0?0:width*v.pixel;
-        assert(Math.abs(p.x-edge)<1,'regular edge at '+p.x+' instead of '+edge);
+      for(const [i,reach] of [2.36,2.53,2.70,2.70].entries()){
+        if(i){s.seen[order[i-1]]=true;a.sync()}
+        for(const side of [-1,1]){
+          const v=view(),p=project(v,worldPoint(side*reach));
+          const edge=side<0?0:v.width;
+          assert(Math.abs(p.x-edge)<1,'regular edge at '+p.x+' instead of '+edge+' for '+reach);
+        }
       }
     }
   });
   test('Reaching Dark II extends the regular pan to Dark IV and keeps Light II reachable',t=>{
-    const savedSeed=seed;
+    const savedSeed=seed,previews=inspectionLog(t);
     t.after(()=>{seed=savedSeed});
     for(const [width,height] of [[1280,740],[390,844]]){
       controlled();
@@ -2645,7 +2676,9 @@ function suite(){
         // A stale fade mask must not make the edge of the board unselectable.
         const n=side<0?-4:2;
         a.hover(n);
-        eq(a.area.title,'Inspect '+loc(n));
+        assert(!a.area.title && !a.pathHint.visible);
+        a.tap(n);
+        same(previews.splice(0),[['path',n]]);
       }
       eq(before(),state);
       arrive(me(),0);begin();a.sync();
@@ -2878,6 +2911,56 @@ function suite(){
       }
     } finally {journeyAudio.play=saved;window.CelestialProfile.data.speed=original}
   });
+  test('Camera glide follows elapsed time and never overshoots a quick change of subject',()=>{
+    const {glideCamera}=window.CelestialScene;
+    function follow(step){
+      const camera={center:-3},velocity={};
+      for(let t=0;t<160;t+=step)glideCamera(camera,{center:4},velocity,step,90);
+      const mid=camera.center;
+      assert(mid>-3 && mid<4);
+      for(let t=0;t<1500;t+=step){
+        const previous=camera.center;
+        glideCamera(camera,{center:-2},velocity,step,90);
+        assert(camera.center<=previous && camera.center>=-2);
+      }
+      eq(camera.center,-2);
+      return mid;
+    }
+    assert(Math.abs(follow(8)-follow(32))<1e-9);
+  });
+  // Sample both ends and the live arc. A static wide shot would keep the
+  // Guide visible but fail the direction and distance checks.
+  function followGuide(a,flight,from,to) {
+    const direction=Math.sign(to-from);
+    let first,previous;
+    for(const fraction of [.21,.36,.5,.64,.80]){
+      const at=flight.start+fraction*flight.duration;
+      const contact=fraction===.80 && flight.aid==='martyr';
+      const target=contact?at-1:at;
+      for(let t=performance.now()+64;t<target;t+=64)a.flush(64);
+      a.flush(target-performance.now());
+      if(contact){
+        assert(a.motion().walk<1,'the traveler does not arrive before the Martyr');
+        a.flush(1);
+      }
+      const v=a.views.at(-1);
+      const u=window.CelestialScene.guideFlightProgress(fraction);
+      assert.ok(v.guideRoute,'a live Guide flight has a route');
+      const point=window.CelestialScene.guidePoint(v.guideRoute,u);
+      const visible=xyz=>{
+        const p=project(v,xyz);
+        return p.depth>.5 && p.x>0 && p.x<v.width && p.y>0 && p.y<v.height;
+      };
+      assert.ok(visible(point),'the Guide stays in frame through the arc at '+fraction);
+      if(previous==null){
+        first=v.x;
+        assert.ok(visible(worldPoint(from)),'sender framed at launch');
+      }else assert.ok(direction*(v.x-previous)>0,'camera travels with the Guide at '+fraction);
+      previous=v.x;
+      if(fraction===.80)assert.ok(visible(worldPoint(to)),'destination framed at arrival');
+    }
+    assert.ok(Math.abs(previous-first)>.5*Math.abs(worldPoint(to)[0]-worldPoint(from)[0]));
+  }
   test('A distant Martyr and the active traveler reach the destination together',()=>{
     controlled();s.p[1].h=[Guide.Martyr];s.slot[-3]=Guardian;arrive(s.p[1],-4);
     roll([6,2]);commands.move(2);
@@ -2890,13 +2973,15 @@ function suite(){
     eq(SceneProfile.pathExchange(s,s),null);
     const world=window.CelestialWorld;
     world.sync(pathChoices());world.pathExchange(prior);
-    a.flush(950);
+    a.flush(16);
     const e=a.scene().exchange;
-    eq(e.aid,'martyr');eq(e.start+.8*e.duration,600+1040);
-    assert(a.motion().walk<1);
-    a.flush(90);eq(a.motion().walk,1);
+    eq(e.aid,'martyr');
+    assert.ok(e.start+.8*e.duration>=600+1040,'the lead-in never rushes a distant rescue');
+    followGuide(a,e,-4,2);
+    eq(a.motion().walk,1);
     assert(!a.shown().find(p=>p.n===2)?.lamp);
     a.flush(1500);assert(!a.scene().exchange);
+    assert.ok(!a.views.at(-1).guideRoute);
   });
   test('A waiting jewel stays aloft while its Dark Path is hidden or rising',()=>{
     controlled();
@@ -2982,18 +3067,19 @@ function suite(){
   test('The bird flutters on impact alongside one traveler or jewel, including a guide discovery',t=>{
     const savedSeed=seed,playSound=journeyAudio.play;
     t.after(()=>{seed=savedSeed;journeyAudio.play=playSound});
-    for(const mode of ['traveler','guide','empty','extra','ordinary']){
+    for(const mode of ['traveler','guide','empty','extra','extraWithHelp','ordinary']){
       controlled();
-      const n=mode==='extra'?-2:-1;
+      const extra=mode==='extra' || mode==='extraWithHelp';
+      const n=extra?-2:-1;
       s.map[n]=mode==='ordinary'?Path.EchoCave:Path.Ledge;
-      if(mode==='extra'){
+      if(extra){
         s.map[-1]=Path.EchoCave;
         s.p[2].h.push(s.slot[-1]);delete s.slot[-1];s.seen[-1]=true;
       }
-      if(mode==='empty' || mode==='extra'){
+      if(mode==='empty' || extra){
         s.p[3].h.push(s.slot[n]);delete s.slot[n];s.seen[n]=true;
       }
-      const helper=mode==='traveler' || mode==='ordinary';
+      const helper=mode==='traveler' || mode==='ordinary' || mode==='extraWithHelp';
       if(helper)arrive(s.p[2],n);
       begin();roll([2,5]);
       const a=worldHarness(false),world=window.CelestialWorld;
@@ -3002,7 +3088,7 @@ function suite(){
       const prior=structuredClone(s),pulses=[];
       journeyAudio.play=keys=>{if(keys.includes('guideCatch'))pulses.push(keys)};
       commands.move(n);
-      if(mode==='extra'){eq(s.phase,'catch');commands.fall()}
+      if(extra){eq(s.phase,'catch');commands.fall()}
       eq(here(),n);eq(s.caughtBy,null);
       world.sync(pathChoices());world.narrate(prior);world.beginTravel(s.a);
       const base=window.CelestialScene.hopMotion([0,0,0],0,n,0,'Fall');
@@ -3021,7 +3107,7 @@ function suite(){
       eq(!!a.motion().pose?.cradle,mode==='guide');
       world.sync(pathChoices());a.flush(130);
       eq(a.scene().sparrow?.start,start);
-      eq(s.phase,mode==='extra'||mode==='empty'?'done':'discover');
+      eq(s.phase,extra||mode==='empty'?'done':'discover');
       a.flush(1450);
       assert(!a.scene().sparrow && !a.motion().assist && !a.motion().pose?.cradle);
       eq(pulses.length,mode==='guide'?1:0,'only the guide that catches makes a ripple sound');
@@ -3128,6 +3214,31 @@ function suite(){
     a.flush(trip.pause+trip.recovery);
     assert(!travelPending() && !a.shown().people.some(p=>p.pose?.assistance));
   });
+  test('The Hard Fall from Cloud’s Edge leaves space for a helping hand on a full Origin',t=>{
+    const savedSeed=seed;t.after(()=>{seed=savedSeed});
+    controlled();
+    for(let n=1;n<=4;n++)guarded(n);
+    s.map[4]=Path.GlassRidge;arrive(me(),4);resetSpread(Sky.Undertow);begin();
+    roll([2,6]);
+    const a=worldHarness(false),world=window.CelestialWorld;
+    a.ui.table={querySelector:()=>({before(){},style:{},setAttribute(){}}),querySelectorAll:()=>[]};
+    a.sync();
+    const prior=structuredClone(s);
+    commands.move(0);eq(here(),0);eq(s.landingFall,'Hard Fall');
+    world.sync(pathChoices());world.narrate(prior);world.beginTravel(s.a);
+    const trip=window.CelestialScene.hopMotion(worldPoint(4),4,0,0,'Hard Fall',1,1);
+    const ms=window.CelestialScene.landingTime(trip)+300;
+    for(let n=0;n<ms;n+=60)a.flush(Math.min(60,ms-n));
+    const [arrival,helper,...others]=[...a.shown().people].sort((a,b)=>a.i-b.i);
+    eq(arrival.pose.assistance.kind,'rise');eq(helper.pose.assistance.kind,'steady');
+    assert(helper.x>arrival.x && helper.x-arrival.x<arrival.size*.8);
+    for(const p of others){
+      assert(p.depth>Math.max(helper.depth,arrival.depth),'onlookers stand behind the clasp');
+      assert(p.x<arrival.x || p.x>helper.x,'the reaching hands remain visible');
+    }
+    a.flush(trip.end-ms+5);
+    assert(!travelPending() && a.shown().people.every(p=>!p.opening && !p.pose?.assistance));
+  });
   test('The Guardian reaches the catch at impact and is not sent for a declined rescue',()=>{
     for(const accept of [true,false]){
       controlled();hand().push(s.slot[-1]);delete s.slot[-1];
@@ -3176,15 +3287,20 @@ function suite(){
     a.sync();
     const origin=a.views.at(-1).x, lens=world.camera();
     const initialDistance=a.views.at(-1).distance;
-    architectPick={first:null,targets:new Set([-4,-2,-1,1,3])};
-    a.sync();a.flush(64);
-    eq(a.views.at(-1).distance,initialDistance);
-    architectPick={first:-1,targets:new Set([-2])};
-    a.sync();
-    for(let i=0;i<15;i++)a.flush(64);
+    s.seen[1]=s.seen[2]=true;
+    chooseArchitectPaths();a.sync();
+    assert(a.views.at(-1).wide);
+    same(visible(a.scene()),[-2,-1]);
+    chooseArchitectPaths(1,1);a.sync();
+    same(visible(a.scene()),[1,2]);eq(architectPick.first,1);
+    chooseArchitectPaths(null,-1);a.sync();
+    eq(architectPick.first,null);
+    assert(!usedGuide(Architect));
+    selectPath(-1);a.sync();
     const pick=a.views.at(-1);
     assert(pick.x<origin-1);
-    eq(pick.distance,initialDistance);
+    eq(pick.x,(worldPoint(-2)[0]+worldPoint(-1)[0])/2);
+    same(visible(a.scene()),[-2,-1]);
     const prior=structuredClone(s);
     commands.swap(-2,-1);architectPick=null;
     world.sync(pathChoices());world.pathExchange(prior);
@@ -3193,10 +3309,33 @@ function suite(){
       const current=a.views.at(-1);
       for(const key of ['x','y','z','distance','yaw','pitch','cy'])eq(current[key],pick[key]);
     }
-    for(let i=0;i<25;i++)a.flush(64);
+    for(let i=0;i<32;i++)a.flush(64);
     assert(Math.abs(a.views.at(-1).x-origin)<.005);
     eq(a.views.at(-1).distance,initialDistance);
     same(world.camera(),lens);
+  });
+  test('The Architect frames each entire discovered side and leaves gaps in mist',()=>{
+    for(const [w,h] of [[1920,1080],[390,844],[844,390]]){
+      start('9/9');me().h=[Architect];begin();
+      for(const n of boardNums())if(n!==-3 && n!==4)s.seen[n]=true;
+      const a=worldHarness();
+      a.area.clientWidth=w;a.area.clientHeight=h;a.sync();
+      for(const side of [-1,1]){
+        chooseArchitectPaths(null,side);a.sync();
+        const v=a.views.at(-1);
+        eq(a.shown().length,8);
+        for(const p of a.shown()){
+          eq(Math.sign(p.n),side);
+          assert(!isThreshold(p.n));
+          assert(p.pt.x>0 && p.pt.x<v.width && p.pt.y>0 && p.pt.y<v.height);
+          eq(p.can,p.found);
+          if(p.found)assert(p.rect,'Missing label on '+p.n+' at '+w+'x'+h);
+          else assert(!p.rect);
+        }
+      }
+      cancelArchitect();a.sync();
+      assert(!a.views.at(-1).wide && !usedGuide(Architect));
+    }
   });
   test('The Architect preserves a player zoom, including a roll already widened for movement',()=>{
     for(const after of [false,true]){
@@ -3205,8 +3344,10 @@ function suite(){
       a.sync();a.key('+');a.key('+');a.key('+');
       if(after){roll([6,2]);a.sync()}
       const distance=a.views.at(-1).distance,lens=world.camera();
-      architectPick={first:-1,targets:new Set([-2])};a.sync();
-      eq(a.views.at(-1).distance,distance);
+      chooseArchitectPaths(-1);a.sync();
+      assert(a.views.at(-1).wide);
+      same(visible(a.scene()),[-2,-1]);
+      same(world.camera(),lens);
       commands.swap(-2,-1);architectPick=null;a.sync();
       eq(a.views.at(-1).distance,distance);
       same(world.camera(),lens);
@@ -3254,6 +3395,7 @@ function suite(){
       arrive(me(),-3);arrive(s.p[1],3);
       resetSpread(Sky.Duality);begin();
       const a=worldHarness(false),world=window.CelestialWorld;
+      if(viewer==='guest'){a.area.clientWidth=390;a.area.clientHeight=844}
       a.sync();a.key('+');a.key('+');
       const advanceFrames=n=>{for(let i=0;i<n;i++)a.flush(64)};
       advanceFrames(30);
@@ -3263,23 +3405,38 @@ function suite(){
       eq(s.used,Shepherd);
       const state=before();
       a.sync();world.transfer(prior.p,shepherdDirection(prior,s));
-      advanceFrames(17);
-      const gift=a.scene().gift,mid=a.views.at(-1);
+      const gift=a.scene().gift;
       eq(gift.shepherd,send?'shepherdSend':'shepherdReceive');
       same([gift.from,gift.to,gift.id],send?[0,1,Seer]:[1,0,Guardian]);
-      for(const i of [0,1]){
-        assert(a.people().includes(i));
-        const p=project(mid,worldPoint(s.p[i].x));
-        assert(p.x>0 && p.x<mid.width && p.y>0 && p.y<mid.height);
-      }
+      followGuide(a,gift,s.p[gift.from].x,s.p[gift.to].x);
       same(world.camera(),lens);
       advanceFrames(50);
       assert(!a.scene().gift);
       const restored=a.views.at(-1);
+      assert(!restored.guideRoute);
       assert(Math.abs(restored.x-close.x)<.01 && Math.abs(restored.distance-close.distance)<.01);
       same(world.camera(),lens);
       eq(before(),state);
     }
+  });
+  test('A Shepherd can be followed across Transcendence in portrait', t=>{
+    const savedSeed=seed;
+    t.after(()=>{seed=savedSeed});
+    complete('9/9');
+    const watchers=Object.values(s.slot).filter(g=>g!==Shepherd && g!==Seer);
+    s.slot=Object.fromEntries(watchers.map((g,i)=>[i+1,g]));
+    me().h=[Shepherd,Seer];
+    s.map[7]=Path.FaultLine;
+    arrive(me(),7);arrive(s.p[1],-9);
+    resetSpread(Sky.Duality);begin();
+    const a=worldHarness(false),world=window.CelestialWorld;
+    a.area.clientWidth=390;a.area.clientHeight=844;
+    a.sync();
+    const prior=structuredClone(s);
+    commands.give(1,Seer,true);
+    eq(s.used,Shepherd);
+    a.sync();world.transfer(prior.p,shepherdDirection(prior,s));
+    followGuide(a,a.scene().gift,7,-9);
   });
   test('Reduced motion skips the Shepherd flight and camera change',()=>{
     controlled();
@@ -3289,7 +3446,7 @@ function suite(){
     commands.requestGuide(1,Guardian);
     eq(s.used,Shepherd);
     a.sync();window.CelestialWorld.transfer(prior.p,shepherdDirection(prior,s));a.flush();
-    assert(!a.scene().gift);
+    assert(!a.scene().gift && !a.views.at(-1).guideRoute);
     same(window.CelestialWorld.camera(),lens);
     same(a.scene().pawns[0].h,[Shepherd,Guardian]);
   });
@@ -3319,10 +3476,12 @@ function suite(){
       roll([1,6]);a.sync();const startView=viewNow();
       commands.resolveTest();
       const saved=before();a.sync();
-      const step=viewNow();
-      assert(step.epilogue.abyss && step.epilogue.step>0);
-      assert(step.focal/step.distance>startView.focal/startView.distance);
-      a.flush(735);const ledge=viewNow();
+      const pause=viewNow();
+      assert(pause.epilogue.abyss && pause.epilogue.step===0);
+      same(pause.epilogue.point,seatAt(a.scene(),s.a));
+      assert(Math.abs(pause.yaw-startView.yaw)>.18,'the camera arcs before the traveler leaps');
+      assert(pause.focal/pause.distance>startView.focal/startView.distance);
+      a.flush(905);const ledge=viewNow();
       assert(ledge.x<rim[0]-1 && ledge.epilogue.point[0]<rim[0]-1.7);
       a.flush(400);const falling=viewNow();
       assert(falling.y<ledge.y && falling.pitch>ledge.pitch);

@@ -189,7 +189,7 @@ function suite() {
       if (visited.includes(-3)) expected.push(Guide.Alchemist);
       const watchers=boardNums().filter(x=>slot(x) && (x>0 || s.known[x]));
       same(s.p.flatMap(p=>p.h).concat(watchers.map(x=>s.slot[x])).sort(),expected.sort());
-      same([...collectedSkies()],stars);
+      same([...collectedSkies()].sort((a,b)=>a-b),[...stars].sort((a,b)=>a-b));
     }
     function openingDeal() {
       check();
@@ -714,44 +714,70 @@ function suite() {
     eq(here(),3);
     eq(s.to,null);
   });
-  test('Oppression plus Duality requires both dice to be rerolled before moving',()=>{
-    fixture(undefined,[Sky.Oppression,Sky.Duality]);
-    roll([6,6,1,4]);
+  test('Oppression changes only the opening Light six, even on matching faces with Duality',()=>{
+    fixture(undefined,[Sky.Oppression,Sky.Duality,Sky.Providence]);
+    roll([6,6,1]);
     phase('oppression');
-    eq(routes().length,0);
+    same(diceActions(),[]);
     s=snapshot();
-    eq(oppressionAction().index,BOTH_DICE);
+    eq(oppressionAction().index,0);
     commands.rerollOppression();
     phase('after');
-    same(s.dice,[1,4]);
+    same(s.dice,[1,6]);
     eq(result(),'Dark');
-    same(routes().map(r=>r.x),[-1]);
+    eq(canUse(Seer),true);
+    assert(diceActions().some(a=>a.source==='Providence' && a.index===0));
     snapshot();
   });
-  test('Shrine blocks dice changes until Benevolence automatically suppresses it',()=>{
-    fixture(undefined,[Sky.Oppression]);
+  test('The Oathstone blocks both stars until the traveler spends Benevolence',()=>{
+    fixture(undefined,[Sky.Oppression,Sky.Providence,Sky.Benevolence]);
     position(0,1,Path.ShrineOfVows);
-    roll([6,5]);
+    roll([6,6]);
     phase('after');
     same(diceActions(),[]);
     begin();
-    s.revealed.push(Sky.Benevolence);
+    commands.bless();
     eq(path(),-1);
-    roll([6,5,3]);
+    roll([6,6,3]);
     phase('oppression');
     commands.rerollOppression();
     eq(canUse(Seer),true);
   });
-  test('Alchemist and Weaver under Duality can each handle a pair only once',()=>{
-    fixture([[Alchemist,Weaver],[],[Seer],[Guardian]],[Sky.Duality]);
+  test('Pair protection does not override the Fool, Twilight Terrace or Hollowed Grove',()=>{
+    fixture([[Fool],[Guardian],[Architect],[Shepherd]],[Sky.Oppression,Sky.Providence]);
+    roll([6,6]);
+    phase('after');
+    same(diceActions(),[]);
+    fixture(undefined,[Sky.Oppression,Sky.Providence]);
+    position(0,1,Path.SunlessCourt);
+    roll([1,1]);
+    same(diceActions(),[]);
+    position(0,-1,Path.HallowedGrove);
+    roll([6,6]);
+    phase('after');
+    same(diceActions(),[{source:'Providence',index:0}]);
+  });
+  test('Untouched pairs reject every ordinary die action, and Providence can break them',()=>{
+    fixture([[Alchemist,Weaver],[],[Seer],[Guardian]],[Sky.Duality,Sky.Providence]);
+    position(0,-1,Path.EchoCave);
     roll([2,2]);
     commands.change(Alchemist,BOTH_DICE);
-    same(s.dice,[5,5]);
-    eq(canUse(Alchemist),false);
-    eq(canUse(Weaver),true);
-    commands.change(Weaver,BOTH_DICE);
-    eq(canUse(Weaver),false);
-    same(s.usedGuides,[Alchemist,Weaver]);
+    commands.change(Weaver,1);
+    commands.change(pathName(Path.EchoCave),1);
+    same(s.dice,[2,2]);
+    same(diceActions(),[{source:'Providence',index:0}]);
+    const originalDie=die;
+    try {
+      die=()=>4;
+      commands.change('Providence',0);
+      same(s.dice,[4,2]);
+      eq(active(Sky.Providence),false);
+      eq(canUse(Alchemist),true);
+      eq(canUse(Weaver),true);
+      commands.change(Weaver,1);
+      same(s.dice,[4,4]);
+      same(diceActions(),[]);
+    } finally { die=originalDie; }
     snapshot();
   });
   test('Path rules take priority over Harmony and unequal faces never open the sky',()=>{
@@ -814,7 +840,7 @@ function suite() {
       practiceAction=fn=>fn();
       for (let n=2;n<=4;n++) {
         const ids = practiceTopics().flatMap(([,items])=>items.map(([id])=>id)).filter(Number.isInteger);
-        same([...ids].sort((a,b)=>a-b),arr(63,i=>i));
+        same([...ids].sort((a,b)=>a-b),arr(72,i=>i));
         for (const i of ids) {
           fresh(people.slice(0,n));
           preset(i);
@@ -989,18 +1015,25 @@ function suite() {
     const order=s.spread.slice();
     roll([5,5]);
     commands.quiet(s.spread.indexOf(Sky.Communion));
+    phase('after');
+    same(s.revealed,[Sky.Radiance,Sky.Communion]);
+    commands.quiet(s.spread.indexOf(Sky.Radiance));
     phase('done');
-    same(s.revealed,[Sky.Radiance]);
-    eq(s.sky,Sky.Radiance);
+    same(s.revealed,[Sky.Communion]);
+    eq(s.sky,Sky.Communion);
     same(s.spread,order);
     snapshot();
   });
   test('Providence and Echoing Depths reroll their respective dice once',()=>{
     fixture(undefined,[Sky.Providence]);
     position(0,-1,Path.EchoCave);
-    roll([1,5]);
-    commands.change(skyname(Sky.Providence),0);
-    eq(s.dice[1],5);
+    roll([4,5]);
+    const originalDie=die;
+    try {
+      die=()=>2;
+      commands.change(skyname(Sky.Providence),0);
+    } finally { die=originalDie; }
+    same(s.dice,[2,5]);
     const light=s.dice[0];
     commands.change(pathName(Path.EchoCave),1);
     eq(s.dice[0],light);
@@ -1096,11 +1129,11 @@ function suite() {
     eq(s.stats.falls,0);
     snapshot();
   });
-  test('A Lost traveler wins by one at the Willow and loses by Balance at Narrow Crossing',()=>{
+  test('A Lost traveler wins by two at the Willow and loses by Balance at Narrow Crossing',()=>{
     fixture([[],[Alchemist,Weaver],[Seer],[Guardian]]);
     position(0,-1,Path.WeepingWillow);
     roll([3,2]);
-    same(scores(),[3,2]);
+    same(scores(),[4,2]);
     eq(result(),'Light');
     position(0,1,Path.FaultLine);
     roll([3,2]);
@@ -1137,23 +1170,27 @@ function suite() {
     roll([6,1]);
     const climb=routes().filter(r=>r.d===1);
     same(climb.map(r=>r.x),[0,1,2,3,4]);
-    same(climb.filter(r=>r.w).map(r=>r.x),[4]);
+    same(climb.filter(r=>r.w).map(r=>r.x),[3,4]);
+    same(climb.filter(r=>r.effects.includes('Radiance')).map(r=>r.x),[4]);
     commands.move(4);
     commands.offer(0,Wanderer);
     phase('done');
     eq(here(),4);
+    eq(active(Sky.Radiance),false);
     eq(s.seen[3],undefined);
     snapshot();
   });
-  test('Veiled Valley blocks gifts, but still allows replacing its watcher',()=>{
+  test('The Lost Woods allows replacing its watcher and giving a Guide',()=>{
     fixture();
     position(0,1,Path.HiddenValley);
     position(1,1);
-    eq(recipient(1),false);
-    commands.give(1,Seer);
-    same(hand(),[Seer]);
+    eq(recipient(1),true);
+    const watcher=s.slot[1];
     commands.replaceWatcher(Seer);
     eq(s.slot[1],Seer);
+    commands.give(1,watcher);
+    same(hand(),[]);
+    same(s.p[1].h,[Guardian,watcher]);
     snapshot();
   });
   test('Abandoned Monastery prevents invoking a Guide even from Transcendence',()=>{

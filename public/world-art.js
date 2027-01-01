@@ -29,7 +29,7 @@
   function aura(g,view,node,t) {
     const {x,y,q}=node.pt;
     const {haze,contrast}=profile();
-    const a=clamp(abs(node.n)/(node.extent||5),0,1)*contrast*.01;
+    const a=clamp(abs(node.n)/(node.extent||5),0,1)*contrast*.01*(node.skyLight??1);
     if(!a || q<4*view.pixel)return;
     // Anchor the light field to the island. Only the particles drift.
     const tone=hue(node.n), dawn=node.n>0, offset=node.n*.71;
@@ -69,13 +69,15 @@
   function islandLight(g,view,node,t) {
     const {x,y,q}=node.pt;
     aura(g,view,node,t);
-    light(g,x,y-q*.25,3.2*q,hue(node.n),node.can?.34:.18);
+    light(g,x,y-q*.25,3.2*q,hue(node.n),(node.can?.34:.18)*(node.skyLight??1));
   }
-  function skies(g,view,nodes,t) {
+  function skies(g,view,nodes,t,offerTarget) {
     const w=view.width,h=view.height;
     g.clearRect(0,0,w,h);
     for (const node of nodes) {
-      if (node.faceDown && !threshold(node)) continue;
+      // Radiance pauses before the move is committed. Light the selected
+      // mist just like a Guide offering, without revealing or enabling it.
+      if (node.faceDown && !threshold(node) && node.n!==offerTarget) continue;
       const {x,q}=node.pt;
       if (x < -q*4 || x > w+q*4) continue;
       islandLight(g,view,node,t);
@@ -105,7 +107,7 @@
     const pt=project(v,point);
     return a<1?{from:{...from,pt},to}:{from,to:{...to,pt}};
   }
-  function ribbon(g,v,from,p,t) {
+  function ribbon(g,v,from,p,t,quiet) {
     const a=from.pt, b=p.pt, r=v.pixel, tone=accent(p.n), glow=hue(p.n);
     const dx=b.x-a.x, sign=Math.sign(dx);
     const opacity=profile().trails*.01;
@@ -114,14 +116,14 @@
     const w=b.x-x0, h=b.y-b.q*.18-y0;
     const arch=min(abs(w)*.31,v.height*.145);
     const y=k=>y0+k*h-4*arch*k*(1-k);
-    const weight=clamp(b.q*.04,1.7*r,3*r)*1.45;
+    const weight=clamp(b.q*.04,1.7*r,3*r)*(quiet?1:1.45);
     g.save();g.globalAlpha*=min(1,opacity*1.85);
     g.beginPath();g.moveTo(x0,y0);
     for(let i=1;i<=32;i++) g.lineTo(x0+w*i/32,y(i/32));
     stroke(g,glow+'26',weight*5);
     stroke(g,glow+'64',weight*2.4);
     stroke(g,'#fffef4',weight);
-    const count=clamp(Math.floor(abs(w)/(96*r)),1,4);
+    const count=quiet?1:clamp(Math.floor(abs(w)/(96*r)),1,4);
     // Keep arrows visible even when animation is disabled (t=0).
     for (let i=0;i<count;i++) {
       const k=.23+.54*(i+.5+.14*sin(t*3-i))/count;
@@ -132,6 +134,7 @@
       g.lineTo(x-u+d,yy-d-u);
       stroke(g,'#13132be6',6*r);stroke(g,tone,3.5*r);
     }
+    if(quiet){g.restore();return}
     const progress=(.14+t*.64)%1;
     const x=x0+progress*w, yy=y(progress);
     light(g,x,yy,weight*6,glow,.86);
@@ -186,6 +189,62 @@
       g.beginPath();g.moveTo(base.x,base.y);g.lineTo(tip.x,tip.y);
       stroke(g,'#48fbdc30',weight*(.6+amplitude));
       star(g,tip.x,tip.y,weight*(.35+amplitude*.65),i%3?ink:'#ffffff');
+    }
+    g.restore();
+  }
+  // Echo Benevolence's two leaves and diamond bud on the eight long
+  // needles of the compass. The buds break into light as the star folds.
+  function pathBloom(surface,v,stone,t,{start,duration}) {
+    const u=(t*1000-start)/duration;
+    if(!t || u<=0 || u>=1)return;
+    const g=surface.front, {x,y,z,scale:k}=stone;
+    const center=project(v,[x,y+.05*k,z]),unit=center.q*k;
+    const visible=p=>p.depth>.5 && !surface.terrain.occluded?.(p.x,p.y,p.depth-.025*k);
+    const width=clamp(unit*.015,.8*v.pixel,2.2*v.pixel);
+    const open=ease(clamp((u-.08)/.46,0,1)),fade=1-ease(clamp((u-.54)/.36,0,1));
+    const pulse=sin(PI*u)**2;
+    g.save();
+    if(visible(center)){
+      g.save();
+      g.translate(center.x,center.y);
+      g.scale(1,max(.26,sin(v.pitch)));
+      light(g,0,0,unit*(.6+1.48*open),'#ffcf67',pulse*.60);
+      g.restore();
+    }
+    for(let i=0;i<8;i++){
+      const a=i*tau/8,c=cos(a),s=sin(a);
+      const at=(r,w=0,h=.06)=>project(v,[x+k*(c*r-s*w),y+k*h,z+k*(s*r+c*w)]);
+      const tip=at(.22+open*.98,0,.06+.08*open);
+      if(open && fade && visible(tip)){
+        const root=at(.15+.45*(1-fade)),bud=at(.22+open*.60);
+        g.globalAlpha=fade*open;
+        g.beginPath();g.moveTo(root.x,root.y);g.lineTo(tip.x,tip.y);
+        stroke(g,'#ffbd4966',width*4);
+        stroke(g,'#fff9d7',width);
+        for(const side of [-1,1]){
+          g.beginPath();g.moveTo(bud.x,bud.y);
+          for(const [r,w] of [[.17,.015],[.29,.21],[.09,.16]]){
+            const q=at(.22+open*(.60+r),side*w*open,.06+open*w*.48);
+            g.lineTo(q.x,q.y);
+          }
+          g.closePath();g.fillStyle='#ffe59da6';g.fill();
+          stroke(g,'#fff8ce',width*.72);
+        }
+        light(g,tip.x,tip.y,unit*.30,'#ffd369',.77);
+        star(g,tip.x,tip.y,width*(1+2.7*pulse),'#fffde9');
+      }
+      // The last motes lift clear of the rim. Depth-test them individually
+      // so branches of the Woods or an arch can hide some of the drifting light.
+      for(let j=0;j<3;j++){
+        const [offset,delay,size]=bits[3*i+j];
+        const rise=(u-.49-delay*.12)/.39;
+        if(rise<=0 || rise>=1)continue;
+        const q=at(1.18+.46*rise,(offset-.5)*rise,.12+rise*(.52+size));
+        if(!visible(q))continue;
+        g.globalAlpha=sin(PI*rise)**2;
+        light(g,q.x,q.y,width*6,'#ffc451',.74);
+        star(g,q.x,q.y,width*(.6+size),'#fffce7');
+      }
     }
     g.restore();
   }
@@ -261,7 +320,7 @@
     for (const party of groups.values()) {
       if(party.length<2)continue;
       party.sort((a,b)=>a.seatX-b.seatX);
-      const spread=(1-aerial)*ease(min(...party.map(p=>p.walk)));
+      const spread=(1-aerial)*(1-party[0].opening)*ease(min(...party.map(p=>p.walk)));
       const spots=party.map(p=>p.x);
       for(let pass=0;pass<5;pass++)for(let i=1;i<party.length;i++) {
         const a=party[i-1],b=party[i];
@@ -387,19 +446,47 @@
     if(take>=0)flight(true,take);
     if(leave>=0 && !trade.aid)flight(false,leave);
   }
+  // The light passes from one traveler's own color to the other's.
+  // Use the real boot position and keep the soft rim beneath the sprite.
+  function handoffLight(g,v,p,shadow,tilt,phase) {
+    if(phase<=0 || phase>=1)return;
+    const {size,ground:{x,y},person:{color}}=p;
+    const k=sin(PI*phase)**2;
+    g.save();
+    g.globalAlpha*=k;
+    light(g,p.x,p.y-.47*size,size*.72,color,.54);
+    // An arriving traveler may still be in the air when the Guide arrives.
+    g.globalAlpha*=1-ease(clamp(p.jump/.5,0,1));
+    const radius=shadow*(1.12+.21*ease(phase));
+    oval(g,x,y,radius,radius*tilt,color+'24',color,1.5*v.pixel);
+    const shine=clamp(size*.028,1.5*v.pixel,4*v.pixel);
+    for(const side of [-1,1])star(g,x+side*radius,y,shine,'#fff9dc');
+    g.restore();
+  }
   // The Shepherd calls once. Carry the existing light between the moving
   // crowns, with twin streams of stardust following the same arc.
   function guideFlight(g,v,source,destination,progress,profile,direction) {
     const pixel=v.pixel, gold=profile.guide, mint=direction==='guardian'?darkGuide:'#8affeb';
-    const receiving=direction==='shepherdReceive', caller=receiving?destination:source;
+    const route=v.guideRoute;
+    const from=route && project(v,route.from), to=route && project(v,route.to);
+    // A participant behind the near plane has no drawable sprite this frame.
+    source ??= {...from,r:4*pixel};
+    destination ??= {...to,r:4*pixel};
+    // In a tracking shot the launch pulse belongs with the moving light.
+    const caller=!route && direction==='shepherdReceive'?destination:source;
     const dx=destination.x-source.x, dy=destination.y-source.y;
     const span=Math.hypot(dx,dy), high=min(source.y,destination.y);
     const rise=max(0,min(high-v.height*.095,clamp(.28*span,36*pixel,.19*v.height)));
-    const u=clamp((progress-.21)/.59,0,1);
+    const u=window.CelestialScene.guideFlightProgress(progress);
     function arc(f){
-      const w=ease(f), height=sin(PI*f);
-      return {x:source.x+w*dx,y:source.y+w*dy-rise*height,
-        r:source.r+(destination.r-source.r)*w+height*3.8*pixel};
+      const w=ease(f), height=sin(PI*f), r=lerp(source.r,destination.r,w)+height*3.8*pixel;
+      if(!route)return {x:source.x+w*dx,y:source.y+w*dy-rise*height,r};
+      // Reproject the same world arc the camera follows, including the trail.
+      // Ease out the sprite's head bob and hand spacing by mid-flight.
+      const point=project(v,window.CelestialScene.guidePoint(route,f));
+      const anchor=f<.5?from:to, tip=f<.5?source:destination;
+      const k=ease(abs(2*f-1));
+      return {x:point.x+k*(tip.x-anchor.x),y:point.y+k*(tip.y-anchor.y),r};
     }
     const head=arc(u);
     g.save();
@@ -429,10 +516,11 @@
       const curl=min(12*pixel,span*.13);
       g.save();
       g.lineCap='round';
+      let q=head;
       for(let i=1;i<=32;i++){
         const f=u-i*.007;
         if(f<0)break;
-        const p=arc(f), q=arc(f+.007), weight=(1-i/33)*min(1,(1-u)*8);
+        const p=arc(f), weight=(1-i/33)*min(1,(1-u)*8);
         const sway=z=>sin(PI*z)*sin(z*5*PI-progress*7)*curl;
         g.globalAlpha=weight;
         g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);
@@ -443,6 +531,7 @@
           stroke(g,ink,pixel*(.7+weight));
           if(i%5===1)star(g,p.x,p.y+sign*(sway(f)+bits[i][1]*curl),pixel*weight*2.4,ink);
         }
+        q=p;
       }
       g.restore();
       light(g,head.x,head.y,head.r*8,mint,.62*flight);
@@ -454,6 +543,7 @@
     const color=profile.guide, strength=profile.lights*.01;
     const donor=gift && list.find(p=>p.i===gift.from);
     const receiver=gift && list.find(p=>p.i===gift.to);
+    const routed=gift?.shepherd && v.guideRoute;
     const right=donor && receiver && donor.x<receiver.x;
     // Use the inner light of a pair so the handoff never crosses the other one.
     // The matching Guide ID was checked before this exchange was drawn.
@@ -463,8 +553,8 @@
         continue;
       }
       // Keep the light over the sender while a close camera finds the recipient.
-      const waiting=p===donor && !receiver && progress<.21;
-      const sending=p===donor && !!receiver, taking=p===receiver;
+      const waiting=p===donor && !receiver && !routed && progress<.21;
+      const sending=p===donor && !!(receiver || routed), taking=p===receiver;
       const count=(p.person.h?.length||0)+(waiting?1:0)-(taking?1:0);
       for (let i=0;i<count;i++) {
         const spot=wisp(p,i,count,t,v);
@@ -477,9 +567,9 @@
         guideLight(g,spot,color,strength);
       }
     }
-    if (!donor || !receiver) return;
-    const source=wisp(donor,right?donor.person.h.length:0,donor.person.h.length+1,t,v);
-    const destination=wisp(receiver,right?0:receiver.person.h.length-1,receiver.person.h.length,t,v);
+    if ((!donor || !receiver) && !routed) return;
+    const source=donor && wisp(donor,right?donor.person.h.length:0,donor.person.h.length+1,t,v);
+    const destination=receiver && wisp(receiver,right?0:receiver.person.h.length-1,receiver.person.h.length,t,v);
     // The Guide may cross several nameplates. Paint it over them in the final pass.
     if(gift.shepherd)return ()=>guideFlight(g,v,source,destination,progress,profile,gift.shepherd);
     // Exactly one light leaves the donor's crown. Its route passes through the
@@ -689,9 +779,19 @@
     }
     g.restore();
   }
+  // Open a space at the front of a crowded landing. The two companions
+  // step back to the sides, leaving the hands visible between the pair.
+  // Work in the deck plane so depth sorting, shadows and lanterns follow.
+  function catchSeat(v,scene,i,helper,radius,others) {
+    const active=scene.active, n=scene.here;
+    const pair=i===active || i===helper;
+    const side=pair ? (i===Math.min(active,helper)?-1:1) : i===others[0].i?-1:1;
+    const dx=side*radius*(pair?.38:.98), dz=radius*(pair?.69:-.60);
+    const [x,y,z]=worldPoint(n,n<0?scene.dark:scene.light);
+    return [x+dx*cos(v.yaw)-dz*sin(v.yaw),y+.025,z+dx*sin(v.yaw)+dz*cos(v.yaw)];
+  }
   // A waiting traveler takes a small step into the landing and steadies
-  // the other by the hand. Use the projected spacing so a third companion
-  // stays in place and both shadows follow their owners' boots.
+  // the other by the hand. Both shadows follow their owners' boots.
   function helpingHand(list,scene,motions) {
     const assist=motions[scene.active]?.assist;
     if(!assist || scene.final)return;
@@ -787,7 +887,17 @@
     // there is a jewel to clear. Let groups open out gradually as the deck
     // comes into view, with their feet and shadows inside the compass.
     const aerial=ease(clamp((v.pitch-.48)/.59,0,1));
+    const gift=scene.gift;
+    const progress=t && gift?(t*1000-gift.start)/gift.duration:1;
+    const exchanging=progress>=0 && progress<1 && scene.pawns[gift.to].h.includes(gift.id);
+    const assist=motions[scene.active]?.assist;
+    const opening=assist?ease(clamp(assist.u/.2,0,1))*(1-ease(clamp((assist.u-.64)/.36,0,1))):0;
+    const others=assist && scene.pawns.filter(p=>p.n===scene.here && p.i!==assist.i && p.i!==scene.active);
+    const handoff=exchanging?gift:trade?.aid?trade:null;
+    const giver=exchanging?gift.from:trade?.i, recipient=exchanging?gift.to:trade?.mover;
     const list = scene.pawns.map((person,i)=>{
+      // A side map can exclude the island this traveler stands on.
+      if(v.survey && !scene.nodes.some(p=>p.n===person.n))return null;
       const {from,walk,facing,to,step,contact,pose}=motions[i];
       const group=scene.pawns.filter(a=>a.n===person.n), j=group.indexOf(person);
       const crowded=group.length>2, radius=window.CelestialScene.tileScale(person.n);
@@ -807,6 +917,8 @@
         const [x,y,z]=worldPoint(person.n,person.n<0?scene.dark:scene.light);
         seat=mix3(seat,[x+dx*cos(v.yaw)-dz*sin(v.yaw),y+.025,z+dx*sin(v.yaw)+dz*cos(v.yaw)],spread);
       }
+      const room=crowded && person.n===scene.here?opening:0;
+      if(room)seat=mix3(seat,catchSeat(v,scene,i,assist.i,radius,others),room);
       const landing=to||seat;
       const pos=mix3(from,landing,ease(walk));
       if(step!=null)pos[1]=from[1]+(landing[1]-from[1])*walk;
@@ -821,9 +933,12 @@
       const fit=min(standing,(crowded?.90:1.43)*radius);
       const settle=contact?sin(PI*contact):0;
       const size=pt.q*(standing+(fit-standing)*spread)*(1-.052*settle);
-      return {...pt,size,ground,person,walk,facing,jump,i,seatX,seat,radius,
+      return {...pt,size,ground,person,walk,facing,jump,i,seatX,seat,radius,opening:room,
         inTransit:!!to,step,contact,pose};
-    }).filter(p=>p.depth>.5 && ((ending?.abyss && p.i===scene.active) ||
+    // Keep both anchors while following a Guide, even when neither end
+    // of a long journey is inside the camera frame.
+    }).filter(p=>p && p.depth>.5 && ((ending?.abyss && p.i===scene.active) ||
+      (handoff && (p.i===giver || p.i===recipient)) ||
       (p.x>-2*p.q && p.x<v.width+2*p.q))).sort((a,b)=>b.depth-a.depth);
     spaceParty(list,aerial,v);
     const clasp=helpingHand(list,scene,motions);
@@ -834,10 +949,7 @@
       const actor=list.find(p=>p.i===trade.i);
       if(actor)actor.y+=sin(PI*trade.progress)*.041*actor.size;
     }
-    const gift=scene.gift;
-    const progress=t && gift?(t*1000-gift.start)/gift.duration:1;
     const donor=list.find(p=>p.i===gift?.from),receiver=list.find(p=>p.i===gift?.to);
-    const exchanging=progress>=0 && progress<1 && scene.pawns[gift.to].h.includes(gift.id);
     if (exchanging && donor && receiver && (gift.local || gift.shepherd)) {
       // The sprite rig's lantern is on its right. Face inward, offer, then acknowledge.
       const sign=receiver.x>=donor.x?1:-1;
@@ -864,7 +976,12 @@
         }
         g.restore();
       }
-      if (p.jump<.55) oval(g,x,y,shadow,shadow*(.32+.15*aerial),'#07112591',turn?p.person.color:null,v.pixel*1.6);
+      const tilt=.32+.15*aerial;
+      if (p.jump<.55) oval(g,x,y,shadow,shadow*tilt,'#07112591',turn?p.person.color:null,v.pixel*1.6);
+      if (handoff && t && (p.i===giver || p.i===recipient)) {
+        const k=exchanging?progress:trade.progress;
+        handoffLight(g,v,p,shadow,tilt,(p.i===giver?k:k-.55)/.45);
+      }
       if(turn && catchLamp && p.pose?.cradle)cradleLight(g,v,catchLamp,p);
       if(turn && sun)sunlight(g,v,p,ending?ending.time/sunlightMs:finale,t);
       else if(turn && home)halo(g,v,p,t,ending);
@@ -884,7 +1001,7 @@
     let flight=drawGuides(g,v,list,t,exchanging?gift:null,progress,profile,trade);
     if(trade?.aid && trade.progress>0){
       const donor=list.find(p=>p.i===trade.i);
-      const src=donor?wisp(donor,trade.leave,trade.oldCount,t,v):{
+      const src=donor?wisp(donor,trade.leave,trade.oldCount,t,v):v.guideRoute?null:{
         x:scene.pawns[trade.i].n<trade.n?-10*v.pixel:v.width+10*v.pixel,
         y:v.height*.40,r:4*v.pixel
       };
@@ -913,7 +1030,7 @@
       // Let the familiar sunlight fade into the column of rising sparks.
       if(ending?.home && ending.lift<.22)
         sunlight(g,v,departing,ending.time/sunlightMs,t,1-ease(ending.lift/.22));
-      departure(g,v,scene,departing,ending?.lift??finale,t,styles[departing.i],profile);
+      departure(g,v,scene,departing,ending?.abyss?ending.progress:ending?.lift??finale,t,styles[departing.i],profile);
     }
     if(ending?.home)returnLight(g,v,t);
     return {people:list.reverse(),flight};
@@ -1000,7 +1117,7 @@
   ];
   function islandCrystals(g,v,stone,p,t,framed=false,tracks=crystalTracks(v,stone)){
     const k=stone.scale;
-    const opacity=stone.alpha*(framed?1:clamp((p.pt.q*k/v.pixel-11)/16,0,1));
+    const opacity=stone.alpha*(p.skyLight??1)*(framed?1:clamp((p.pt.q*k/v.pixel-11)/16,0,1));
     if(!tracks.length || opacity<=0)return;
     const ink=crystalTones[1+Math.sign(p.n)],glow=accent(p.n);
     g.save();
@@ -1035,7 +1152,7 @@
   // Low, spread-out light from the island itself. This layer is behind
   // the rock. The lamp above the deck has an independent intensity.
   function islandGlow(g,v,stone,p,t=0) {
-    const strength=profile().ambience*.01*stone.alpha;
+    const strength=profile().ambience*.01*stone.alpha*(p.skyLight??1);
     if(!stone.ambient || !strength)return;
     const unit=stone.scale;
     const point=project(v,[stone.x,stone.y-(p.kind==='precipice'?1.85:1.05)*stone.scale,stone.z]);
@@ -1336,11 +1453,11 @@
       g.restore();
     }
   }
-  function valleyAndOath(surface,v,p,stone,t,strength,at,clear){
+  function woodsAndOath(surface,v,p,stone,t,strength,at,clear){
     const g=surface.front,k=stone.scale;
     g.save();
     if(p.kind===Path.HiddenValley && g.drawImage){
-      // Keep the compass open. Wisps cross the foothills and slip over
+      // Keep the compass open. Wisps drift between the roots and slip over
       // the sides, drifting independently inside their projected banks.
       const vapor=mistBank(false);
       for(const side of [-1,1]){
@@ -1360,6 +1477,12 @@
         wisp(1.29,.26,-.45,1.92,.82,.68,2);
         wisp(1.48,.085,.36,1.51,.72,.69,4);
         wisp(.98,.035,1.33,1.96,.56,.46,6);
+      }
+      for(const [x,y,z] of window.CelestialIsland.scenery.woodsLights){
+        const lamp=at(x,y,z+.067);
+        if(!clear(lamp,.04))continue;
+        g.globalAlpha=strength;
+        light(g,lamp.x,lamp.y,.387*k*lamp.q,'#ffad43',.48+.055*sin(t*2.4+x*4));
       }
     }else if(p.kind===Path.ShrineOfVows){
       for(const [x,y,z] of window.CelestialIsland.scenery.oathCandles){
@@ -1407,7 +1530,7 @@
       return;
     }
     if(kind===Path.HiddenValley || kind===Path.ShrineOfVows)
-      return valleyAndOath(surface,v,p,stone,t,strength,at,clear);
+      return woodsAndOath(surface,v,p,stone,t,strength,at,clear);
     if(kind===Path.HallowedGrove || kind===Path.TempleOfReturn || kind===Path.SunrisePass || kind===Path.EchoCave)
       return glimmers(surface,v,p,stone,t,strength,at,clear);
     if(kind===Path.GlassRidge){
@@ -1667,7 +1790,7 @@
     // Only the map prints Path names. In follow view reserve an anchor
     // for the hovered card and keep pending action cues readable.
     const offering=p.cue==='Offer a guide';
-    const instruction=offering || p.cue==='Catch' || p.cue==='Landing';
+    const instruction=offering || p.cue==='Landing';
     // A legal landing in the mist gets an arrow, never a name or an
     // invisible name hit area. Pending movement prompts are independent.
     if(!instruction && (!p.found || (!v.wide && v.pathHover!==p.n)))return;
@@ -1962,20 +2085,27 @@
   }
   function draw(surface,v,scene,anim,t,styles,redraw) {
     const nodes=[];
-    let source=null,target=null;
+    let source=null;
+    const targets=[];
+    // Ease this in as the lens narrows, avoiding a flash at the viewport edge.
+    const feather=v.aperture?ease(clamp((1-.89*v.aperture/v.width)/.11,0,1)):0;
     for (const node of scene.nodes) {
       const pt=project(v,worldPoint(node.n,node.extent));
       // World-space movement survives culling of either island. Offscreen
       // stones still stay out of the terrain cache, labels and hit targets.
       if(!v.cinema){
         if(node.primary)source={...node,pt};
-        else if(node.hover && moving(node))target={...node,pt};
+        else if((node.trail || node.hover) && moving(node))targets.push({...node,pt});
       }
       if (pt.depth<1 || pt.x<-pt.q*3 || pt.x>v.width+pt.q*3) continue;
       const mist=node.found?(anim.clearing?.get(node.n)??1):0;
       // A committed move can still be several hops away. Keep the waiting
       // jewel anonymous and the stone invisible right up to the final step.
       const p={...node,pt,mist};
+      // Fade each neighboring light at its source instead of cropping the
+      // central island's halo with the terrain mask on a Close shot.
+      if(feather)
+        p.skyLight=1-feather*ease(clamp((abs(pt.x-v.cx)/v.aperture-.40)/.21,0,1));
       if(mist===0 && p.n<0 && p.watcher)p.watcher='?';
       if(node.found && mist===0){
         p.faceDown=true;
@@ -1986,7 +2116,7 @@
       }
       nodes.push(p);
     }
-    skies(surface.sky,v,nodes,t);
+    skies(surface.sky,v,nodes,t,scene.offerTarget);
     window.CelestialAir?.paint(surface.sky,v,scene,nodes,t);
     const elapsed=t*1000-scene.sparrow?.start;
     const airborne=surface.terrain.detail && elapsed>=0 && elapsed<1400 &&
@@ -2091,6 +2221,7 @@
           watchLight(surface,v,stone,p.kind===Path.BeaconHill,t);
       }
       if(p.found && !window.CelestialIsland.classic)pathWeather(surface,v,p,stone,t);
+      if(p.found && p.mist===1 && p.n===scene.blessing?.n)pathBloom(surface,v,stone,t,scene.blessing);
       pathGuide(surface,v,p,guide,t);
       if(p.lamp && p.n===scene.meeting?.n && !v.cinema){
         // The name still fades in after discovery. A rescue ripple already
@@ -2111,10 +2242,20 @@
         if(u>0 && u<1)guideShine(g,v,p.lamp,u,profile().guide);
       }
     }
-    // Pointer hover and keyboard focus share one preview, even for Retrace.
-    if(source && target){
-      const pair=trailPair(v,source,target);
-      if(pair)ribbon(g,v,pair.from,pair.to,t);
+    // Keep a single fall bright. In a fan of routes, accent the inspected
+    // one and use a quieter, thinner stroke for the other destinations.
+    if(source && targets.length){
+      const preview=targets.find(node=>node.hover);
+      if(preview)targets.push(...targets.splice(targets.indexOf(preview),1));
+      for(const target of targets){
+        const pair=trailPair(v,source,target);
+        if(!pair)continue;
+        const quiet=targets.length>1 && !target.hover;
+        g.save();
+        if(quiet)g.globalAlpha*=preview ? .36 : .72;
+        ribbon(g,v,pair.from,pair.to,t,quiet);
+        g.restore();
+      }
     }
     for (const p of nodes) {
       const {x,y,q}=p.pt;

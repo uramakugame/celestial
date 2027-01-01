@@ -155,7 +155,7 @@
   gap:.65em; padding:.45em .95em; background-color:#0a122280;
 }
 #copyCode:enabled:hover { background-color:#222f47; }
-#inviteCode { font:bold 1.45em/1.15 Georgia,serif; letter-spacing:.14em; color:#ffdfaa; }
+#inviteCode { font:bold 1.45em/1.15 var(--serif); letter-spacing:.14em; color:#ffdfaa; }
 #copyCode svg { flex:none; width:1.2em; height:1.2em; color:#bbcade; }
 #copyCode:is(:hover,:focus-visible) svg { color:var(--action); }
 #copyInvite { font-size:.9em; padding-inline:1em; }
@@ -403,3 +403,8 @@ main > .decisionNotice {
       .allocation [data-traveler] [data-owner] {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     }
     
+
+/* Hosted renderer recovery dialog */
+#skywardFailure {width:min(90vw,24rem);text-align:center}
+#skywardFailure::backdrop {background:#040914ec}
+#retrySkyward {min-width:8em}

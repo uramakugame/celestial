@@ -1,6 +1,10 @@
 // Audio belongs to this browser. Never delay a roll for a download, or attach
 // playback state to a saved journey or a room message.
 const journeyAudio = (() => {
+  if (globalThis.window?.CelestialShowcase?.isStage) {
+    const silent = () => {};
+    return {input:silent, play:silent, setJourney:silent, beginOpening:silent, cueAscent:silent, prepareEffects:silent};
+  }
   // Audible start and duration in effects.mp3, then optional rate and level.
   // The original clips have 55 ms of lead-in trimmed here. Guide transfers
   // start in a separate section so their soft attacks play in full.

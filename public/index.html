@@ -14,11 +14,15 @@
     <link rel="stylesheet" href="constellations.css" />
     <link rel="stylesheet" href="navigation.css" />
     <link rel="stylesheet" href="reactions.css" />
+    <link rel="stylesheet" href="controls.css" />
+    <!-- local only -->
+    <link rel="stylesheet" href="showcase.css" />
+    <!-- /local only -->
   </head>
   <body>
     <canvas aria-hidden="true"></canvas>
     <section id="foyer" hidden>
-      <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
+      <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings"></button>
       <div class="front">
         <div class="frontTitle">
           <div class="shootingStars" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -74,7 +78,7 @@
           <button id="changeView" type="button">Skyward</button>
           <!-- /local only -->
           <button id="tableReact" type="button" hidden></button>
-          <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
+          <button class="soundControl" popovertarget="soundPanel" aria-label="Sound settings"></button>
         </div>
         <nav>
           <button id="roomButton" hidden onclick="roomDetails()">Room</button>
@@ -93,7 +97,7 @@
       <div id="starHUD"></div>
       <div id="reactionLayer" aria-live="polite" aria-relevant="additions"></div>
       <section id="reactionMenu" role="dialog" aria-label="Reactions" popover="auto" hidden></section>
-      <button class="soundControl" id="skySound" popovertarget="soundPanel" aria-label="Sound settings" title="Sound settings"></button>
+      <button class="soundControl" id="skySound" popovertarget="soundPanel" aria-label="Sound settings"></button>
     </main>
     <section id="wayHome" hidden aria-label="Waiting for a traveler">
       <div id="wayMarker" hidden aria-hidden="true">
@@ -158,12 +162,19 @@
     <script src="actions.js"></script>
     <script src="cues.js"></script>
     <script src="moments.js"></script>
+    <!-- local only -->
+    <script src="showcase.js"></script>
+    <!-- /local only -->
     <script src="sound.js"></script>
     <script src="seats.js"></script>
+    <script src="controls.js"></script>
     <script src="table.js"></script>
     <script src="storage.js"></script>
     <!-- local only -->
     <script src="practice.js"></script>
+    <script src="showcase-room.js"></script>
+    <script src="showcase-dice.js"></script>
+    <script src="showcase-cases.js"></script>
     <!-- /local only -->
     <!-- room transport -->
     <script src="lobby.js"></script>

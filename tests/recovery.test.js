@@ -127,11 +127,13 @@ test('A connected idle host keeps their seat until warned, given a minute and ex
 
 test('Only the host can recover an idle guest Guardian. The successor makes the catch decision.',async t=>{
   const {players:[host,guardian,other,next], initial, tick, request, act, claim} = await group(t, g=>{
-    Object.assign(g, {phase:'after',dice:[2,4],rolled:true,revealed:[4,8]});
+    // Undertow alone puts the required landing on the empty Dark II.
+    Object.assign(g, {phase:'after',dice:[2,4],rolled:true,revealed:[4]});
     g.slot[1]=g.slot[-2];
     delete g.slot[-2];
   });
   const pending=await act(host,initial,'move',-3);
+  assert.equal(pending.match.game.catchAt,-2);
   assert.equal(pending.match.decision, 1);
   tick(180000);
   const status=await request(host,'state');

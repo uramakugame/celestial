@@ -18,7 +18,123 @@
     const p=settings(), tile=p.tiles[n];
     return [(n*p.stride+(tile?.across||0))*cm,(n*p.rise+lift(n,p,extent))*cm,(tile?.depth||0)*cm];
   };
+  // Convert a world position to the camera's coordinates along the board.
+  function focusPoint(goal,[x,y,z]){
+    goal.center=x/(settings().stride*cm);
+    goal.focusX=0;
+    goal.focusY=y-goal.center*settings().rise*cm;
+    goal.focusZ=z;
+    return goal;
+  }
+  // Each close-up fits the tighter screen dimension. Keep different amounts
+  // of room for a single traveler, a guide picker, or a moving jewel.
+  const travelerLens={yaw:.23,pitch:.38};
+  const closeUps={
+    missing:{...travelerLens,lift:.075,height:.145,width:.235},
+    shepherd:{...travelerLens,lift:-.03,height:.16,width:.30},
+    watcher:{...travelerLens,lift:-.095,diceLift:-.14,height:.21,width:.36},
+    gathering:{yaw:.20,pitch:.47,lift:.025,height:.125,width:.21},
+    offer:{yaw:.23,pitch:.54,lift:-.005,height:.165,width:.245},
+  };
+  function closeUp(goal,point,lens,width,height){
+    focusPoint(goal,point);
+    goal.yaw=lens.yaw;
+    goal.pitch=lens.pitch;
+    goal.lift=s.dice && lens.diceLift!=null?lens.diceLift:lens.lift;
+    goal.distance=goal.focal/Math.min(height*lens.height,width*lens.width);
+  }
   const ease = n => n*n*(3-2*n);
+  // The jewel and camera follow the same flight between the two pulses.
+  const flight={depart:.21,arrive:.80,extraMs:900};
+  const guideFlightProgress=t=>clamp((t-flight.depart)/(flight.arrive-flight.depart),0,1);
+  // Give longer handoffs time to cross the board, without delaying a local gift.
+  const giftDuration=(extended,steps=0)=>settings().giftTime+
+    (extended?flight.extraMs+clamp(steps-4,0,12)*85:0);
+  function guideRoute(scene,event){
+    // The sprite adds small hand-spacing and breathing offsets only at the
+    // endpoints. Everything else, including the trail, uses this world arc.
+    function crown(i){
+      const p=seatAt(scene,i);
+      const group=scene.pawns.filter(a=>a.n===scene.pawns[i].n).length;
+      p[1]+=(group>2?1.48:1.78)*settings().size*.01;
+      return p;
+    }
+    const from=crown(event.from??event.i);
+    const to=event.aid?worldPoint(event.n,scene.light):crown(event.to);
+    if(event.aid)to[1]+=guideHeight(tileScale(event.n));
+    const span=abs(to[0]-from[0]);
+    return {from,to,span,depart:flight.depart,rise:clamp(.30+.14*span,.5,2.4)};
+  }
+  function guidePoint(route,u){
+    const k=ease(u), point=mix3(route.from,route.to,k);
+    point[1]+=route.rise*sin(PI*k);
+    return point;
+  }
+  // Pull back through the middle of long passes, then settle close enough
+  // to see the receiving traveler's reaction. Leave some rise in the frame.
+  function followGuide(goal,route,progress,width,height){
+    const u=guideFlightProgress(progress), k=ease(u), arch=sin(PI*k);
+    const point=guidePoint(route,u);
+    point[1]-=.48*arch*route.rise;
+    point[0]+=clamp((route.to[0]-route.from[0])*.06,-.5,.5)*sin(2*PI*k);
+    focusPoint(goal,point);
+    const pitch=.42+.045*arch;
+    // Aim nearly across the slope so the distant endpoint stays in front
+    // of the camera even on the longest Transcendence handoff.
+    goal.pitch=pitch;
+    goal.yaw=Math.asin(settings().rise/settings().stride*Math.tan(pitch))+.05*(1-arch);
+    goal.lift=.12;
+    goal.shift=0;
+    goal.focal=max(width*1.2,height*1.8);
+    const scale=min(width*.21,height*.14);
+    const pullback=clamp(route.span*scale/width*.32,.07,3.6);
+    goal.distance=goal.focal/scale*(1+pullback*arch);
+    goal.aperture=width*1.22;
+  }
+  // Interpolate the apparent size of the board independently of the focal
+  // length. On a long return, widen in the middle before settling back in.
+  function blendView(goal,source,t,width){
+    const k=ease(clamp(t,0,1));
+    const travel=abs(goal.center-source.center)*settings().stride*cm;
+    const scale=lerp(source.distance/source.focal,goal.distance/goal.focal,k);
+    for(const key of Object.keys(goal))goal[key]=lerp(source[key],goal[key],k);
+    goal.distance=goal.focal*(scale+sin(PI*k)*travel*.42/width);
+  }
+  // Analytic critically damped motion. Ignore momentum away from a new
+  // target, e.g. when quickly changing direction in the traveler picker.
+  function glideCamera(cam,goal,velocity,dt,time){
+    const decay=Math.exp(-dt/time);
+    let moving=false;
+    for(const key of Object.keys(goal)){
+      const gap=goal[key]-cam[key];
+      if(abs(gap)<.00012){cam[key]=goal[key];velocity[key]=0;continue}
+      const speed=clamp((velocity[key]||0)/gap,0,1/time)*gap;
+      const slope=speed-gap/time;
+      cam[key]=goal[key]-(gap-slope*dt)*decay;
+      velocity[key]=(speed-slope*dt/time)*decay;
+      moving=true;
+    }
+    return moving;
+  }
+  const landingTime=move=>move.end-move.recovery-move.pause;
+  function scheduleExchange(change,move,now,steps=0){
+    // A personal offering starts at contact. An ally's gift arrives at contact.
+    const landing=change.mover!=null && move?.count ? landingTime(move) : move?.end;
+    if(!change.aid || !move?.count)
+      return {...change,start:Math.max(now,landing||0),duration:giftDuration()};
+    // Give the Martyr time to fly. Delay only the start of the walk, never
+    // the stride, so the last footfall and the Guide still arrive together.
+    // Read landingTime from the live motion everywhere that follows the traveler.
+    const allotted=giftDuration(true,steps);
+    if(change.aid==='martyr'){
+      const lead=max(0,flight.arrive*allotted-(landing-now));
+      move.start+=lead;
+      move.end+=lead;
+    }
+    const impact=landingTime(move);
+    const duration=min(allotted,(impact-now)/flight.arrive);
+    return {...change,start:impact-flight.arrive*duration,duration};
+  }
   const lerp = (a,b,k) => a+(b-a)*k;
   const mix3 = (a,b,k) => a.map((v,i)=>lerp(v,b[i],k));
   const meshes = new Map();
@@ -36,9 +152,13 @@
       n:p.x, i, h:p.h.slice(), name:who(i), color:colors[i], canWatch:canWatch(i)
     }));
     const nodes = [], hereNow = here();
+    // Draw the way down on a fall. Light points forward even from Darkness.
+    // The other voluntary routes remain available by arrow and hover.
+    const outcome = s.phase==='after' && s.dice ? result() : null;
     const pending = s.phase==='offer' || s.phase==='catch';
     const finishing = s.phase==='end';
     const focus = [hereNow];
+    if(practice?.pathStudy==='four' && !hereNow && s.phase==='before' && s.turn===1)focus.push(-2,2);
     const final = finishing ? Math.sign(hereNow) : 0;
     for (const n of boardNums()) {
       const route = options.find(r=>r.x===n);
@@ -61,9 +181,10 @@
         chosen ? (s.phase==='offer' ? 'Offer a guide' : n===s.catchAt ? 'Catch' : 'Landing') :
         !route ? '' : route.stay==='Keep watch' ? route.stay : route.stay ? 'Stay' :
         route.thresholdReturn ? route.thresholdReturn :
-        n>0 && !slot(n) ? hand().length ? 'Offer Guide' : 'Martyr' :
+        n>0 && !slot(n) && hand().length ? 'Offer Guide' :
         route.travel==='Retrace' || route.travel===pathName(Path.BeaconHill) ? route.travel : route.travel ? 'Return' : 'Move';
-      nodes.push({n,extent:n<0?darkLimit():lightLimit(),kind,title,place,found,faceDown,status,watcher,cue,picked,can:!!(route||arch),primary:n===hereNow});
+      nodes.push({n,extent:n<0?darkLimit():lightLimit(),kind,title,place,found,faceDown,status,watcher,cue,picked,can:!!(route||arch),primary:n===hereNow,
+        trail:!!route && !route.stay && (route.thresholdReturn==='Descend' || (!s.test && outcome==='Dark') || (outcome==='Light' && n>hereNow))});
       if (chosen || arch || route) focus.push(n);
     }
     return {nodes,pawns,focus,dark:darkLimit(),light:lightLimit(),active:s.a,final,turn:s.turn,phase:s.phase,here:hereNow,
@@ -134,7 +255,10 @@
   // during the plunge cannot rotate the traveler back through the island.
   function abyssFrame(scene,elapsed){
     const duration=endingDuration(scene.journey,'the Abyss'),time=clamp(elapsed,0,duration);
-    const progress=time/duration;
+    // Borrow the first beat of the existing ending. The lean, plunge,
+    // particles and fade share a delayed clock, including in replays.
+    const hold=700, progress=clamp((time-hold)/(duration-hold),0,1);
+    const orbit=ease(clamp(time/(hold+.08*(duration-hold)),0,1));
     const step=ease(clamp((progress-.08)/.41,0,1));
     const drop=clamp((progress-.38)/.51,0,1);
     const rim=worldPoint(scene.here,scene.dark),scale=tileScale(scene.here);
@@ -145,9 +269,9 @@
     // Let the traveler lead the camera. Ease to a stop just below the
     // last glimmer, leaving the Precipice above the frame.
     const slide=ease(clamp((progress-.14)/.47,0,1));
-    const anchor=mix3(rim,lip,slide);
+    const anchor=mix3(start,lip,slide);
     anchor[1]-=4.62*ease(clamp((progress-.5)/.48,0,1));
-    return {abyss:true,time,duration,progress,anchor,point,step,drop,
+    return {abyss:true,time,duration,progress,orbit,anchor,point,step,drop,
       landed:progress>=.89,done:time>=duration};
   }
   // One clock drives the camera, the light and the list of Guides. An
@@ -251,7 +375,7 @@
         const approach=clamp((walk-.08)/.92,0,1);
         if(approach>0){
           const dip=ease(clamp(approach/.66,0,1))*(1-ease(clamp((recover-.08)/.70,0,1)));
-          const impact=m.end-m.recovery-m.pause;
+          const impact=landingTime(m);
           const wave=landed?1+recover*2.35:(now-m.guideCatchAt)/(impact-m.guideCatchAt);
           const brace=ease(clamp(wave,0,1));
           pose.cradle={dip,wave,recover};
@@ -281,7 +405,7 @@
       progress:elapsed/(m.end-m.start)};
   }
   function geometry(node) {
-    const key = node.kind+'/'+Math.sign(node.n);
+    const key = node.kind+'/'+Math.sign(node.n)+(window.CelestialIsland.classic?'/original':'');
     if (!meshes.has(key)) meshes.set(key,window.CelestialIsland(node.kind, Math.sign(node.n)));
     return meshes.get(key);
   }
@@ -312,5 +436,10 @@
     const alpha=node.watcher==='?' ? hiddenAlpha : dark ? 1 : stone.alpha;
     return {mesh,x,z,y:y+guideHeight(scale),scale,alpha};
   }
-  window.CelestialScene = {snapshot,pathSummary,keeperAt,frame,view,project,worldPoint,seatAt,abyssFrame,victoryFrame,hopMotion,assistFall,hopFrame,item,guideItem,guideHeight,clamp,ease,lerp,mix3,tileScale,cm};
+  window.CelestialScene = {
+    snapshot, pathSummary, keeperAt, frame, view, project, worldPoint, seatAt,
+    focusPoint, closeUp, closeUps, abyssFrame, victoryFrame, hopMotion, assistFall, hopFrame,
+    item, guideItem, guideHeight, guideRoute, guidePoint, followGuide, blendView, glideCamera, guideFlightProgress, giftDuration, landingTime, scheduleExchange,
+    clamp, ease, lerp, mix3, tileScale, cm,
+  };
 })();

@@ -40,7 +40,6 @@ window.CelestialReactions=(()=>{
   function wire(button){
     if(!button || button.onclick)return;
     button.innerHTML=face;
-    button.title='Reactions (R)';
     button.setAttribute('aria-label','Reactions');
     button.setAttribute('aria-keyshortcuts','R');
     button.setAttribute('aria-controls','reactionMenu');
@@ -56,13 +55,13 @@ window.CelestialReactions=(()=>{
     menu.hidden=true;
     highlighted=null;
     trigger.setAttribute('aria-expanded','false');
-    if(refocus)trigger.focus({preventScroll:true});
+    if(refocus)window.CelestialControls.focusEntry(trigger,{preventScroll:true});
   }
   function select(i){
     owner=i;
     const name=$('reactionWho');
     const label=who(i),base=s.p[i].name;
-    name.title=label;name.style.color=colors[i];
+    name.setAttribute('aria-label',label);name.style.color=colors[i];
     if(label===base)name.textContent=label;
     else name.innerHTML='<bdi>'+esc(base)+'</bdi><bdi>'+esc(label.slice(base.length))+'</bdi>';
     for(const el of menu.querySelectorAll('[data-speaker]'))el.setAttribute('aria-pressed',String(+el.dataset.speaker===i));
@@ -98,7 +97,7 @@ window.CelestialReactions=(()=>{
     trigger=button;
     menu.innerHTML='<div class="reactionHeading"><div><span>React as</span><b id="reactionWho" aria-live="polite"></b></div>'+
       (seats.length>1?'<div class="reactionSpeakers" role="group" aria-label="Choose a traveler">'+seats.map(i=>
-        '<button type="button" data-speaker="'+i+'" aria-label="React as '+esc(who(i))+'" aria-keyshortcuts="'+(i+1)+'" title="'+esc(who(i))+'" style="--tint:'+colors[i]+'">'+
+        '<button type="button" data-speaker="'+i+'" aria-label="React as '+esc(who(i))+'" aria-keyshortcuts="'+(i+1)+'" style="--tint:'+colors[i]+'">'+
         '<canvas width="74" height="67" aria-hidden="true"></canvas></button>').join('')+'</div>':'')+
       '<button type="button" id="reactionClose" aria-label="Close reactions">×</button></div>'+
       '<div class="reactionChoices" role="group" aria-label="Choose a reaction with W A S D and send with F">'+choices.map(c=>
@@ -174,7 +173,7 @@ window.CelestialReactions=(()=>{
     const enabled=!lesson && s.phase!=='end' && s.p.some((_,i)=>controls(i));
     for(const b of [$('tableReact'),$('hud-react')])if(b){
       wire(b);b.hidden=!enabled;b.disabled=locked;
-      b.title=locked?'Reactions available after the animation':'Reactions (R)';
+      b.setAttribute('aria-label',locked?'Reactions available after the animation':'Reactions');
     }
     if(isOpen() && (!enabled || !controls(owner) || trigger!==(sky()?$('hud-react'):$('tableReact'))))close();
     if(!enabled || locked)clear();
@@ -269,7 +268,7 @@ window.CelestialReactions=(()=>{
         e.preventDefault();
         if(!e.repeat)highlighted?.click();
       }else if(key==='escape'){e.preventDefault();close(true)}
-      else if((key==='enter'||key===' ') && !menu.contains(e.target))e.preventDefault();
+      else if(key===' ' || (key==='enter' && !menu.contains(e.target)))e.preventDefault();
       e.stopPropagation();
     }
   },true);

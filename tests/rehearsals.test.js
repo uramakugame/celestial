@@ -56,15 +56,43 @@ test('Stargazer’s Point keeps the Celestial reveal free of extra captions, eve
   `, {assert});
 });
 
-test('One Shepherd moment shows both sides without changing the cue for an answered request', () => {
+test('Shepherd requests show each donor handoff and keep the original receiving cue', () => {
   vm.runInNewContext(game + `
-    const gifts = momentScenes().filter(row=>row.title.startsWith('Shepherd'));
-    assert.equal(gifts.length,1);
-    assert.deepEqual(gifts[0].views.map(([,seat,role])=>[seat,role]),[[0,'Sending'],[1,'Receiving']]);
-    stageMoment({other:-2,otherHand:[Guide.Seer],hand:[Guide.Shepherd]}, ['A','B','C','D']);
-    const previous = JSON.parse(JSON.stringify(s));
-    commands.requestGuide(1,Guide.Seer);
-    assert.deepEqual(journeyCues(previous,s), ['shepherdReceive']);
+    const scenes = momentScenes();
+    const send = scenes.find(row=>row.title.startsWith('Shepherd · send'));
+    assert.deepEqual(send.views.map(([,seat,role])=>[seat,role]),[[0,'Sending'],[1,'Receiving']]);
+    for (const {id,giving,receiving} of guideHandoffs) {
+      const {views,setup} = scenes.find(row=>row.views[0][0]===id+'Answer');
+      assert.deepEqual(views,[[id+'Answer',1,'Donor'],[id+'Get',0,'Requester']]);
+      const act = stageMoment(setup, ['A','B','C','D']);
+      assert.deepEqual([s.p[1].h.length,s.p[0].h.length],[giving,receiving]);
+      const previous = JSON.parse(JSON.stringify(s));
+      act();
+      assert.deepEqual(journeyCues(previous,s), ['shepherdReceive']);
+    }
+  `, {assert});
+});
+
+test('Showcase gifts and Shepherd requests keep their selected hands and all nine Guides', () => {
+  vm.runInNewContext(game + `
+    function localGame() { return true; }
+    function changeState(act) { act(); }
+    practice = {showcase:true};
+    fresh(['Jade','Pearl','Iris','Ember']);
+    for (const hands of guideHandoffs) {
+      for (const request of [false,true]) {
+        preset(request ? 40 : 62, hands);
+        const before = decodeSave(JSON.stringify(s));
+        const donor = request ? 1 : 0, recipient = 1-donor;
+        assert.equal(s.p[donor].h.length, hands.giving);
+        assert.equal(s.p[recipient].h.length, hands.receiving);
+        assert.equal(new Set([...Object.values(s.slot),...s.p.flatMap(p=>p.h)]).size, 9);
+        if (request) commands.requestGuide(1, Guide.Guardian);
+        else commands.give(1, Guide.Seer);
+        assert.equal(CelestialMoments.select(before,s,i=>i===donor).id, hands.id+(request?'Answer':'Give'));
+        assert.equal(CelestialMoments.select(before,s,i=>i===recipient).id, hands.id+'Get');
+      }
+    }
   `, {assert});
 });
 

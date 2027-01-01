@@ -13,12 +13,12 @@ Select a revealed name on the board to see its flavor line above the effect. The
 | Hallowed Grove | Hallowed Grove | Dark Celestials have no effect here. |
 | The Rampart | The Old Fortress | A Dark win with either die showing 6 lets you stay. |
 | The Ledge | Sparrow’s Rest | Catches you if your last required step lands here, even without a Guide. |
-| The Weeping Willow | The Weeping Willow | Lost ignores +1 Dark. Guided gets +1 Light. Attuned keeps its usual +1 Light. |
+| The Weeping Willow | The Weeping Willow | Lost ignores +1 Dark and gets +1 Light. |
 | Temple of Return | The Waystone | A Guide watching the revealed Path enables travel on a Light win from Origin or Light. |
 | The Observatory | Stargazer’s Point | While an eligible traveler is here, look at two and awaken one if at least two remain. On a Light win, choose Stargaze to stay or choose a destination. |
 | Glass Ridge | Cloud’s Edge | Add one required step to a Fall or Hard Fall. |
 | The Fault Line | Narrow Crossing | Balance favors Dark. |
-| The Hidden Valley | Veiled Valley | Swapping with the watcher works even though you cannot receive a Guide. |
+| The Hidden Valley | The Lost Woods | Compare rolling alone and with a companion. |
 | Shrine of Vows | The Oathstone | Rerolls and flips are blocked, including Oppression. |
 | Sunless Court | Twilight Terrace | Only Light Celestials are blocked. |
 | Temple of Silence | Abandoned Monastery | You cannot invoke Guides, including those borrowed through Transcendence. |
@@ -26,7 +26,7 @@ Select a revealed name on the board to see its flavor line above the effect. The
 ## Rules to play through
 
 - **Hard Fall + Undertow** crosses a guided Dark I and an empty Dark II to land on guided Dark III. Check only the required landing. A traveler or Guide there catches you. An empty Dark landing normally adds a single step, even if the next space is empty. Check the Guardian at the required landing. The Precipice remains the limit.
-- **The Old Fortress · Shepherd** offers the choice to stay. Resolve the Fall before asking for a Guide. Before a Fall, available dice actions, leaving a Guide and giving one to someone here still work. After resolving it, normal actions return.
+- **The Old Fortress · Shepherd** offers the choice to stay. Resolve the Fall before asking for a Guide. While a Fall is pending, you may use available dice abilities, take, swap or leave a Guide, or give one to a traveler here. The roll updates as your hand changes. The Shepherd and Architect must wait until the result changes or the Fall resolves. After resolving it, normal actions return.
 - **The Beacon · Shepherd rescue** lets the keeper share a Guide remotely and spend a Light win staying put. In **Follow the Beacon · Abyss Roll**, the traveler at the Precipice has already won Light and chooses between a single step and the shortcut.
 - **Fool + Reversal** starts with the Fool in hand. Leave the Fool, check the changed roll and choose Keep watch. In **Stargazer’s Point · the Fool**, Transcendence lets the watching Fool affect both occupants. Swap for the Fool. Your companion now enables the sky bonus while you cannot. A Guide alone cannot activate either Path.
 - **Willow + Reversal** gives Attuned Light 5 and Dark 6. The totals are 6–6 and resolve as Balance. Matching faces bypass bonuses. Test the Willow when Lost and Guided, and with Eclipse active.
@@ -39,7 +39,7 @@ Select a revealed name on the board to see its flavor line above the effect. The
 - In Skyward, check the first Tab on a fresh decision, one-tap travel on touchscreens, two-finger panning while zooming and the travelers standing on Origin at the title. Check the tutorial controls and all three journey descriptions.
 - Follow the [Railway checklist](README.md#persistent-rooms) before relying on recovery across deployments. With a writable volume, verify the private room checkpoint and anonymous totals per difficulty. Without a volume, restarts clear rooms.
 
-- Each traveler follows the restrictions of the Path they occupy, even during someone else’s turn. A traveler at Abandoned Monastery cannot invoke the Guardian or Martyr to intervene elsewhere. A traveler in Veiled Valley cannot receive a Guide through the Shepherd. Carrying the Fool or standing with a watching Fool under Transcendence bypasses these restrictions. Ordinary hand limits and consent still apply.
+- Each traveler follows the restrictions of the Path they occupy, even during someone else’s turn. A traveler at Abandoned Monastery cannot invoke the Guardian or Martyr to intervene elsewhere. Carrying the Fool or standing with a watching Fool under Transcendence bypasses these restrictions. Ordinary hand limits and consent still apply.
 - Verify that the Beacon sounds on ignition and extinction, and stays quiet when one eligible keeper replaces another.
 
 ## Historical playtest notes

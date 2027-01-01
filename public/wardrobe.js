@@ -168,7 +168,7 @@ ${JSON.stringify(sample,null,2)}`;
       }
       list.innerHTML=saved.map((d,i)=>tile(d,'outfit',i)).join('')+
         Array.from({length:Math.max(0,limit-saved.length)},(_,i)=>
-          '<button type="button" class="outfitEmpty" data-empty="'+i+'" aria-label="Create a traveler" title="Create a traveler">＋</button>').join('');
+          '<button type="button" class="outfitEmpty" data-empty="'+i+'" aria-label="Create a traveler">＋</button>').join('');
       const repaint=animate($('outfitPortrait'),()=>selection);
       const tiles=m.querySelectorAll('.outfitTile');
       function select(d){
@@ -228,7 +228,7 @@ ${JSON.stringify(sample,null,2)}`;
         button('outfitCancel'+verb,'Cancel')+button('outfitConfirm'+verb,verb,true)+'</div></div>');
       $('outfitCancel'+verb).onclick=cancel;
       $('outfitConfirm'+verb).onclick=confirm;
-      $('outfitCancel'+verb).focus();
+      window.CelestialControls.focusEntry($('outfitCancel'+verb));
     }
     function savedTraveler(record,message){
       unsaved=null;
@@ -293,7 +293,7 @@ ${JSON.stringify(sample,null,2)}`;
       const copy=shareable(design);
       text.value=identity(copy);
       if(copy.name!==design.name)status('The exported name is '+copy.name+'. Your saved traveler is unchanged.');
-      $('outfitBack').onclick=()=>{gallery();$('outfitExportJSON').focus()};
+      $('outfitBack').onclick=()=>{gallery();window.CelestialControls.focusEntry($('outfitExportJSON'))};
       $('outfitCopy').onclick=async()=>{
         try{
           await navigator.clipboard.writeText(text.value);
@@ -304,7 +304,7 @@ ${JSON.stringify(sample,null,2)}`;
           status('Use Copy to copy the selected JSON.');
         }
       };
-      $('outfitCopy').focus();
+      window.CelestialControls.focusEntry($('outfitCopy'));
     }
     function importDesign(){
       const alive=page('Import traveler','<section class="outfitImport"><div class="outfitRow">'+

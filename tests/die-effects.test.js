@@ -5,7 +5,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { Script } = require('node:vm');
 
-const scripts = ['cards', 'engine', 'table'].map(name =>
+const scripts = ['cards', 'engine', 'controls', 'table'].map(name =>
   readFileSync(join(__dirname, '../public', name + '.js'), 'utf8')).join('\n');
 
 // Exercise the actual die markup and menu. The canvas only draws the star field.
@@ -14,7 +14,7 @@ function check(run) {
     classList: { remove() {} },
     querySelector(selector) {
       assert.equal(selector, 'button.choice:enabled');
-      return this.innerHTML.includes('class="choice"') ? {} : null;
+      return this.innerHTML.includes('class="actionButton choice"') ? {} : null;
     },
     style: {},
     focus() { this.headingFocused = true; },
@@ -63,7 +63,7 @@ test('Twilight Terrace explains Providence on Light 1 alongside a playable Weave
     assert.doesNotMatch(m.innerHTML.split('</section>')[0], /Providence/);
     keep([2, 5]);
     dieMenu(0);
-    assert.doesNotMatch(m.innerHTML, /Providence/);
+    assert.match(m.innerHTML, /Twilight Terrace blocks Providence/);
   }));
 
 test('Either die offers the same two groups and dispatches to the chosen face', () =>
@@ -101,16 +101,16 @@ test('Either tutorial die opens the same Dark and Light panels for the Seer', ()
     }
   }));
 
-test('Shared powers appear on each die, Duality lists them once, and single choices stay compact', () =>
+test('Shared powers repeat, Duality leaves targets alone, and single choices stay compact', () =>
   check(() => {
     position(null, [Guide.Seer], [], [2, 5]);
     dieMenu(0);
     assert.equal(m.innerHTML.split('The Seer · Reroll both').length, 3);
     position(null, [Guide.Weaver], [Sky.Duality], [1, 5]);
     dieMenu(1);
-    assert.match(m.innerHTML, />Duality<.*Dark die · 5.*Light die · 1.*The Weaver · Reroll both/);
-    assert.doesNotMatch(m.innerHTML, /diePanels|Rerolls and flips affect both dice/);
-    assert.equal(dlgActions.length, 1);
+    assert.match(m.innerHTML, /diePanels.*The Weaver · Reroll Dark.*The Weaver · Reroll Light/);
+    assert.doesNotMatch(m.innerHTML, /pairedFaces|Reroll both/);
+    assert.equal(dlgActions.length, 2);
     position(null, [Guide.Alchemist], [], [2, 5]);
     dieMenu(1);
     assert.match(m.innerHTML, />Dark die · 5<.*The Alchemist · Flip Dark/);
@@ -131,7 +131,7 @@ test('Locked effects can be inspected without creating a legal action or reveali
     assert.doesNotMatch(cube(0), /Providence|dieMenu/);
   }));
 
-test('Dice distinguish restrictions from legal Duality flips and spent effects', () =>
+test('Matching faces lock Guide and path powers together, including under Duality', () =>
   check(() => {
     position(Path.ShrineOfVows, [Guide.Weaver], [Sky.Providence], [1, 4]);
     dieMenu(0);
@@ -145,13 +145,22 @@ test('Dice distinguish restrictions from legal Duality flips and spent effects',
     assert.match(m.innerHTML, /Abandoned Monastery blocks/);
     assert.doesNotMatch(cube(0), /Alchemist/);
     position(null, [Guide.Alchemist], [], [4, 4]);
-    assert.match(cube(1), /The dice match/);
+    assert.match(cube(1), /Matching faces.*Guides and Paths cannot change this roll/);
     s.revealed = [Sky.Duality];
     dieMenu(1);
-    assert.match(m.innerHTML, /Flip both/);
-    assert.doesNotMatch(m.innerHTML, /blockedEffect/);
-    change(Guide.Alchemist, BOTH_DICE);
+    assert.match(m.innerHTML, /Matching faces.*Guides and Paths cannot change this roll/);
+    assert.equal(dlgActions.length, 0);
+    position(Path.EchoCave, [Guide.Seer, Guide.Weaver], [Sky.Providence], [3, 3]);
+    dieMenu(1);
+    assert.equal(dlgActions.length, 0);
+    assert.equal(m.innerHTML.split('blockedEffect').length, 2);
     dieMenu(0);
+    assert.equal(dlgActions.length, 1);
+    assert.match(m.innerHTML, /Quiet Providence · Reroll Light/);
+    assert.doesNotMatch(m.innerHTML, /blockedEffect/);
+    position(null, [Guide.Alchemist], [], [2, 4]);
+    change(Guide.Alchemist, 1);
+    dieMenu(1);
     assert.match(m.innerHTML, /already used/);
     assert.equal(dlgActions.length, 0);
   }));

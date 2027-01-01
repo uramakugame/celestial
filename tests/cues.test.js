@@ -165,15 +165,15 @@ function table({ x = 0, tile, hand = [Guide.Seer], ally = [], dice, sky = [], sl
 test('The opening roll, rerolls, and flips sound different, even on repeated faces', () => {
   const step = table();
   step(['roll'], 'roll');
-  step(['reroll'], 'change', Guide.Seer, 2);
-  const flip = table({ hand: [Guide.Alchemist], dice: [1, 1], sky: [Sky.Duality] });
-  flip(['flip'], 'change', Guide.Alchemist, 2);
+  table({dice:[2,3]})(['reroll'], 'change', Guide.Seer, 2);
+  const flip = table({ hand: [Guide.Alchemist], dice: [1, 2], sky: [Sky.Duality] });
+  flip(['flip'], 'change', Guide.Alchemist, 1);
   const forced = table({ dice: [6, 6], sky: [Sky.Oppression], setup(game) {
     game.phase = 'oppression';
     game.practiceReroll = [6];
   } });
   forced(['reroll'], 'rerollOppression');
-  table({ x: -1, dice: [1, 1] })(['reroll'], 'change', 'Echoing Depths', 1);
+  table({ x: -1, dice: [1, 3] })(['reroll'], 'change', 'Echoing Depths', 1);
   table({ dice: [1, 2], sky: [Sky.Providence] })(['reroll'], 'change', 'Providence', 0);
 });
 
@@ -183,7 +183,9 @@ test('Stargazer’s Point sounds only when a choice is committed, and Communion 
   step([], 'reveal', Sky.Harmony);
   step(['awaken'], 'reveal', Sky.Radiance);
   step([], 'nextTurn');
-  table({ dice: [3, 3], sky: [Sky.Communion] })(['quiet'], 'quiet', Sky.Communion);
+  const communion = table({ dice: [3, 3], sky: [Sky.Communion, Sky.Undertow] });
+  assert.throws(() => communion([], 'quiet', Sky.Communion), /no longer available/);
+  communion(['quiet'], 'quiet', Sky.Undertow);
   for (const sky of [[], [Sky.Radiance], [Sky.Undertow, Sky.Duality]])
     table({ dice: [1, 1], sky })(['clear'], 'settleTie');
 });

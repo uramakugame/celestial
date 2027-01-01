@@ -37,6 +37,10 @@
     guidedLostGet: ['Receive a last Guide', 'You’re not alone anymore. They are.'],
     guidedGuidedGive: ['Give your last Guide', 'You trust them to go farther.'],
     guidedGuidedGet: ['Receive a last Guide', 'They’ve placed their trust in you.'],
+    attunedLostAnswer: ['Answer the Shepherd', 'They called for help. You answered.'],
+    attunedGuidedAnswer: ['Answer the Shepherd', 'They must have a plan.'],
+    guidedLostAnswer: ['Answer the Shepherd', 'This time, you’ll walk alone.'],
+    guidedGuidedAnswer: ['Answer the Shepherd', 'You hope they know what they’re doing.'],
     architect: ['Architect', 'The world rearranges itself beneath your feet.'],
     architect2: ['Architect', 'Even mountains can be moved.'],
     wanderer: ['Wanderer', 'Your feet remember roads you’ve never traveled.'],
@@ -94,7 +98,9 @@
           const pair = (before.p[lost].h.length === 2 ? 'attuned' : 'guided') +
             (before.p[gained].h.length ? 'Guided' : 'Lost');
           if (owns(gained) && (a === gained || !owns(lost))) return {id:pair+'Get'};
-          return owns(lost) ? {id:pair+'Give'} : {};
+          if (!owns(lost)) return {};
+          const requested = shepherdDirection(before, after) === 'shepherdReceive';
+          return {id:pair+(requested ? 'Answer' : 'Give')};
         }
         if (lost === a && x < 0 && !slot(x) && after.slot[x] != null)
           return owns(a) ? {id:'leave'} : {};
@@ -122,16 +128,16 @@
       }
       const route = before.pending || routes().find(r => r.x === x);
       const fall = after.landingFall;
-      // Only the last required step can be a rescue. A Guardian arriving
-      // from another hand already has a flight and sound of its own.
+      // A companion helps on the final landing, even after an extra step.
+      // Only a waiting jewel at the required Dark landing breaks a fall.
       const darkLanding = !!fall && x < 0 && isPath(x);
-      const required = darkLanding && from - x === route?.steps;
-      const catcher = required ? companionAtLanding(x) : null;
-      const guideCatch = required && catcher == null && slot(x);
+      const catcher = fall ? companionAtLanding(x) : null;
+      const guideCatch = darkLanding && from - x === route?.steps && catcher == null && slot(x);
       // The bird reacts to impact regardless of who broke the fall. Use
       // the revealed card, not the masked one a room saw before the move.
       const sparrow = darkLanding && after.map[x] === Path.Ledge;
-      const id = arrival(after, owns, route, lost, catcher, sparrow);
+      // Keep the landmark or Path narration for arrivals outside ordinary Darkness.
+      const id = arrival(after, owns, route, lost, darkLanding ? catcher : null, sparrow);
       return {id, catcher, sparrow, guideCatch};
     } finally {
       s = live;
@@ -167,7 +173,7 @@
         return activeSeat ? 'martyrGet' : 'martyrGive';
     }
     if (caughtBy != null && (activeSeat || owns(caughtBy))) {
-      // A helping hand on a protected Path is visual only. Do not credit
+      // A helping hand after a safe landing is visual only. Do not credit
       // a second rescue or change the game history for this reaction.
       const count = (story?.catches ?? 0) + Number(after.caughtBy == null);
       return (activeSeat ? 'catchGet' : 'catchGive') + (count % 2 ? '' : '2');
@@ -205,7 +211,7 @@
     if (outcome === 'Harmony') return 'harmony';
     if (rule === pathName(Path.MercysWell)) return 'mercy';
     if (rule === pathName(Path.FaultLine)) return 'crossing';
-    if (fall && protectedByFool() && (skyReaches(Sky.Undertow) ||
+    if (fall && protectedByFool() && (skyReaches(Sky.Undertow) || skyReaches(Sky.Duality) ||
         (at(s.origin) === Path.GlassRidge && !benevolenceCovers(Path.GlassRidge)))) return 'fool';
     if (x === 0) return 'origin';
     if (!fall) return null;

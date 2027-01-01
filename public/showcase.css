@@ -1,0 +1,115 @@
+/* The shell lives outside of the preview's CSS viewport. Keep its styles
+   scoped here so media queries inside the game are exercised unchanged. */
+body:has(#uiShowcase[open]) {overflow:hidden}
+#uiShowcase {
+  --edge:#95b8d426; --soft:#aabbcf; --panel:#0c182b;
+  position:fixed; inset:0; width:100%; height:100%; height:100dvh;
+  max-width:none; max-height:none; padding:0; margin:0; border:0; border-radius:0;
+  background:#091323; color:var(--starlit); box-shadow:none; overflow:hidden;
+  font:14px/1.4 var(--sans); text-align:left;
+}
+#uiShowcase[open] {display:flex}
+#uiShowcase::backdrop {background:#091323}
+#uiShowcase :is(button,select,input) {
+  margin:0; box-shadow:none; transform:none; padding:0; text-transform:none;
+  min-height:0; min-width:0; width:auto; color:inherit; letter-spacing:normal;
+  background:none; border:0; border-radius:6px; font:inherit; text-shadow:none;
+}
+#uiShowcase button {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  height:36px; min-width:36px; padding:0 9px; cursor:pointer; color:#c9d7e9;
+  transition:background-color .14s,color .14s;
+}
+#uiShowcase button:hover {background:#b1d5fe12; color:var(--starlit)}
+#uiShowcase :is(button,select,input):focus-visible {outline:2px solid var(--neutral-ink); outline-offset:-2px}
+#uiShowcase svg {width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none}
+#uiShowcase aside {
+  display:none; flex:0 0 clamp(242px,20vw,292px); min-height:0;
+  background:linear-gradient(160deg,#15283c,#0a162c 36%,#0b1426);
+  flex-direction:column; border-right:1px solid var(--edge);
+}
+#uiShowcase.scBrowse aside {display:flex}
+#uiShowcase .scBrand {
+  display:flex; gap:11px; align-items:center; font:23px var(--serif);
+  letter-spacing:.015em; color:var(--gold); padding:19px 18px 17px;
+}
+#uiShowcase .scBrand svg {width:30px; height:30px; stroke-width:1; filter:drop-shadow(0 0 5px #ffd78856)}
+#uiShowcase .scSearch {
+  display:flex; gap:6px; align-items:center; padding-left:10px; margin:0 14px 8px;
+  color:var(--soft); border:1px solid var(--edge); border-radius:7px; background:#061224a6;
+}
+#uiShowcase .scSearch input {flex:1; width:0; height:36px; padding:0 8px 0 3px; color:#f7f1e4; font-size:13px}
+#uiShowcase .scSearch input::placeholder {color:#9faec5}
+#uiShowcase nav {display:block; flex:1; min-height:0; overflow:auto; padding:0 10px 12px; scrollbar-width:thin; scrollbar-color:#6484a455 transparent; overscroll-behavior:contain}
+#uiShowcase :is(nav h3,.scTitle small) {
+  display:block; margin:0; font:600 10px/1.3 var(--sans);
+  text-transform:uppercase; letter-spacing:.145em; color:var(--soft);
+}
+#uiShowcase nav h3 {margin:18px 10px 6px; color:#d9c08c}
+#uiShowcase nav button {
+  justify-content:flex-start; width:100%; height:auto; min-height:34px;
+  color:#cfdbed; text-align:left; font-size:13px; padding:7px 10px;
+}
+#uiShowcase nav button[aria-current] {color:var(--neutral-ink); background:#61e4c516; box-shadow:inset 2px 0 #85e5cd}
+#uiShowcase nav p {text-align:center; color:var(--soft)}
+#uiShowcase .scHints {border-top:1px solid var(--edge); padding:15px 18px; display:flex; align-items:center; gap:6px; font-size:12px; color:var(--soft)}
+#uiShowcase kbd {background:#142239; border:1px solid var(--edge); border-radius:4px; padding:1px 5px; font-size:12px}
+#uiShowcase kbd:last-child {margin-left:10px}
+#uiShowcase .scMain {flex:1; min-width:0; display:flex; flex-direction:column}
+#uiShowcase :is(.scTop,.scBar,.scSettings,.scRoles,.scNames) {display:flex; align-items:center}
+#uiShowcase :is(.scTop,.scBar) {background:var(--panel); padding:9px 15px; gap:4px; flex:none}
+#uiShowcase .scTop {border-bottom:1px solid var(--edge)}
+#uiShowcase .scTitle {flex:1; min-width:0; padding:0 9px}
+#uiShowcase .scTitle strong {display:block; font:20px/1.35 var(--serif)}
+#uiShowcase .scTitle > * {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+#uiShowcase [data-tool=menu] {margin-right:7px}
+#uiShowcase [data-tool=exit] {margin-left:8px; color:var(--gold)}
+#uiShowcase .scViewport {
+  position:relative; min-height:0; flex:1; overflow:hidden;
+  background:radial-gradient(ellipse at top,#19364c70,transparent 80%),#050d1b;
+}
+#uiShowcase iframe {position:absolute; left:50%; top:50%; border:0; max-width:none; max-height:none; box-shadow:0 0 0 1px var(--edge),0 3px 40px #01081370}
+#uiShowcase .scStatus {position:absolute; inset:0; background:var(--panel); color:var(--whisper); display:grid; place-items:center; font:italic 17px var(--serif); padding:1rem; text-align:center}
+#uiShowcase .scBar {border-top:1px solid var(--edge); flex-wrap:wrap; padding-block:10px; gap:8px}
+#uiShowcase .scSettings {margin-left:auto; gap:16px; max-width:100%; font-size:13px; color:#cfdbed}
+#uiShowcase .scNames {gap:7px; white-space:nowrap; cursor:pointer}
+#uiShowcase input[type=checkbox] {accent-color:var(--neutral-ink); width:16px; height:16px; cursor:pointer}
+#uiShowcase select {height:34px; padding:0 7px; border:1px solid var(--edge); background:#122239; color:#edf2fb; cursor:pointer}
+#uiShowcase select:is(.scHands,.scSituation) {max-width:100%; min-width:0; font-size:13px; color:var(--neutral-ink)}
+#uiShowcase output {min-width:74px; color:var(--soft); font-size:12px; text-align:right; font-variant-numeric:tabular-nums}
+#uiShowcase .scRoles {background:#071020; border-radius:8px; padding:3px; max-width:100%}
+#uiShowcase .scRoles button {font-size:13px; min-height:32px; height:auto; padding:5px 10px; line-height:1.25}
+#uiShowcase .scRoles button[aria-pressed=true] {color:var(--neutral-ink);background:#17373f;box-shadow:inset 0 0 0 1px #6de2ca55}
+#uiShowcase [data-tool=restore] {display:none}
+#uiShowcase.scExpanded :is(aside,.scTop,.scBar,.scShade) {display:none}
+#uiShowcase.scExpanded [data-tool=restore] {display:flex; position:absolute; top:env(safe-area-inset-top,0); left:50%; transform:translateX(-50%); background:#0a172caa; opacity:.5; border-radius:0 0 6px 6px}
+#uiShowcase.scExpanded [data-tool=restore]:is(:hover,:focus-visible) {opacity:1}
+.showcaseStage :is(#skySound,#undoFlight,#hud-react,#comparePaths), .showcaseStage.roomSample #hud-menu {visibility:hidden; pointer-events:none}
+.showcaseStage #buttonSamples {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; padding:0 0 1em}
+.showcaseStage #buttonSamples h3 {grid-column:1/-1; font:italic 16px var(--serif); color:var(--whisper); margin:12px 0 0}
+.showcaseStage #buttonSamples button {min-height:44px; padding:6px 3px; font-size:clamp(13px,2vw,18px)}
+.showcaseStage #buttonSamples button:disabled {opacity:.45}
+@media(max-width:940px),(max-height:500px) {
+  #uiShowcase.scBrowse aside {position:absolute; inset:0 auto 0 0; width:min(292px,85%); z-index:3; padding-top:env(safe-area-inset-top,0)}
+  #uiShowcase.scBrowse .scShade {position:absolute; inset:0; z-index:2; background:#020919b8}
+  #uiShowcase :is(.scTop,.scBar) {gap:2px; padding:6px 8px; padding-left:max(8px,env(safe-area-inset-left)); padding-right:max(8px,env(safe-area-inset-right))}
+  #uiShowcase .scSearch input {font-size:16px}
+  #uiShowcase .scTop {padding-top:max(5px,env(safe-area-inset-top))}
+  #uiShowcase .scBar {padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  #uiShowcase .scSettings {gap:10px}
+  #uiShowcase .scTitle strong {font-size:17px}
+  #uiShowcase output,#uiShowcase .scHints,#uiShowcase [data-tool=reset] span {display:none}
+  #uiShowcase nav button {min-height:40px; font-size:14px}
+}
+@media(max-width:600px) {
+  #uiShowcase .scTop {gap:0; padding-inline:4px}
+  #uiShowcase .scTop button {padding:0 6px; min-width:31px; margin:0}
+  #uiShowcase .scTitle {padding:0 4px}
+  #uiShowcase .scTitle strong {font-size:15px; line-height:1.15; white-space:normal; text-wrap:balance}
+  #uiShowcase .scTitle small {font-size:9px; margin-bottom:2px}
+  #uiShowcase .scSettings {width:100%; justify-content:space-between; font-size:12px}
+  #uiShowcase .scRoles {width:100%; margin-bottom:4px}
+  #uiShowcase .scRoles button {flex:1; padding-inline:5px; font-size:12px}
+  #uiShowcase .scSettings select {max-width:62%}
+  #uiShowcase select:is(.scHands,.scSituation) {flex:1}
+}

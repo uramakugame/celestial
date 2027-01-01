@@ -16,9 +16,9 @@
     grid:svg('<path d="M4 4h10v10H4zm14 0h10v10H18zM4 18h10v10H4zm14 0h10v10H18z"/>'),
     stack:svg('<path d="M6 3h20v6H6zm0 10h20v6H6zm0 10h20v6H6z"/>'),
     send:svg('<path d="M3 16h25m-9-9 9 9-9 9"/><path d="m9 10 4 6-4 6"/>'),
-    swap:svg('<path d="M4 10h23l-6-6M28 22H5l6 6"/>'),
-    pick:svg('<path d="M5 25q11 5 22 0M16 21V4l-8 8m8-8 8 8"/>'),
-    leave:svg('<path d="M5 25q11 5 22 0M16 3v17l-8-8m8 8 8-8"/>'),
+    swap:svg('<path d="M10 28V5l-6 6M22 4v23l6-6"/>'),
+    pick:svg('<path d="M5 25q11 5 22 0M16 3v17l-8-8m8 8 8-8"/>'),
+    leave:svg('<path d="M5 25q11 5 22 0M16 21V4l-8 8m8-8 8 8"/>'),
     nearby:svg('<path d="m2 18 4-2 4 2-4 2zM10 16l6-3 6 3-6 3zM22 14l4-2 4 2-4 2zM10 19l6 3 6-3M5 23l1 .5 1-.5M25 19l1 .5 1-.5"/>'),
     closeUp:svg('<path d="m5 16 11-6 11 6-11 6zM5 20l11 6 11-6M5 10V5h5m12 0h5v5"/>'),
     view:svg('<path d="M2 16Q16-3 30 16 16 35 2 16Z"/><circle cx="16" cy="16" r="6"/><circle cx="16" cy="16" r="2" fill="currentColor"/>'),
@@ -28,7 +28,7 @@
   const byX=x=>document.querySelector('.board .tile[data-x="'+x+'"]');
   const sceneOn=()=>document.body.classList.contains('is-world') && !mainTable.hidden;
   let hud,current,styles,camera=false;
-  const cbutton=(name,title)=>'<button id="hud-'+name+'" title="'+title+'" aria-label="'+title+'">'+icon[name]+'</button>';
+  const cbutton=(name,title)=>'<button id="hud-'+name+'" aria-label="'+title+'">'+icon[name]+'</button>';
   function paintPortraits(root){
     for (const c of root.querySelectorAll('canvas[data-face]')) {
       const i=Number(c.dataset.face), pen=c.getContext('2d');
@@ -46,8 +46,7 @@
     // The roster has one control per traveler. Only the book needs portrait buttons.
     if(selected==null)return '<span class="'+cls+'" aria-hidden="true">'+art+(pinned?icon.pin:'')+'</span>';
     return '<button class="'+cls+'" data-person="'+i+'" aria-pressed="'+
-      (selected===i)+'" style="--tint:'+colors[i]+'" title="'+esc(who(i)+' · '+travelerLabel(i))+
-      '" aria-label="'+esc(who(i))+' · '+travelerLabel(i)+' · Open Guides">'+art+'</button>';
+      (selected===i)+'" style="--tint:'+colors[i]+'" aria-label="'+esc(who(i))+' · '+travelerLabel(i)+' · Open Guides">'+art+'</button>';
   }
   function faces(root,selected){
     root.innerHTML=s.p.map((_,i)=>portrait(i,selected)).join('');
@@ -116,8 +115,7 @@
     const pinned=cameraPin();
     pin.hidden=!!lesson;
     pin.setAttribute('aria-pressed',String(pinned!=null));
-    pin.title=(pinned!=null?'Camera follows '+who(pinned)+' · Change focus':'Follow with camera')+' (C)';
-    pin.setAttribute('aria-label',pin.title);
+    pin.setAttribute('aria-label',(pinned!=null?'Camera follows '+who(pinned)+' · Change focus':'Follow with camera')+' (C)');
     pin.innerHTML=icon.pin;
     mainTable.style.setProperty('--travelers',s.p.length);
     root.innerHTML=s.p.map((p,i)=>{
@@ -127,7 +125,7 @@
       const caption=[full+'’s Guides',turn && 'Current turn',travelerStates[p.h.length].name,...hand.map(g=>g.label),
         i===pinned && 'Camera follows'].filter(Boolean).join(' · ');
       return '<button type="button" class="travelerLine'+(turn?' acting':'')+'" data-player="'+i+'"'+
-        (viewed?' id="openGuides"':'')+(full!==name?' title="'+esc(full)+'"':'')+' style="--tint:'+colors[i]+'" aria-haspopup="dialog"'+
+        (viewed?' id="openGuides"':'')+' style="--tint:'+colors[i]+'" aria-haspopup="dialog"'+
         ' aria-keyshortcuts="'+(i+1)+(viewed?' G':'')+'" aria-label="'+esc(caption)+'">'+portrait(i,null,i===pinned)+
         '<span class="companionText"><span class="reader">'+
         '<b>'+esc(name)+'</b>'+travelerStatus(i,true)+'</span>'+
@@ -138,20 +136,10 @@
     paintPortraits(root);
     for(const row of root.querySelectorAll('[data-player]'))row.onclick=()=>guideBook(+row.dataset.player);
   }
-  // Rerolls and flips live on the dice, and the Wanderer's extra distance
-  // is already a landing. Only independent powers need space in the grid.
-  function actionName(k){
-    if(k===Guide.Architect)return 'Swap Paths';
-    if(k!==Guide.Shepherd)return;
-    const send=transfers(true).length, ask=shepherdDonors().length;
-    if(ask)return send?'Send or ask':'Ask for a Guide';
-    if(send)return 'Send a Guide';
-  }
   // Reuse the real buttons and their permission checks, including tutorial locks.
   // Off-turn Guardian/Martyr decisions already have their own central controls.
   function turnTools(stage,debut){
-    // Guide actions mirror the hand. Move the actual turn controls so Space,
-    // lesson targeting and the rules all operate on the visible buttons.
+    // Keep the actual buttons so lessons and game rules target the visible controls.
     if(!stage.querySelector('#turnTools')){
       const tools=document.createElement('section');
       tools.id='turnTools';
@@ -162,8 +150,7 @@
     // A camera refresh may sync the same stage twice.
     const turn=stage.querySelector('.controls .turnAction, .controls .clearSky') ||
       list.querySelector('.turnAction, .clearSky');
-    const catchChoices=s.phase==='catch' && turn
-      ? [...stage.querySelectorAll('.controls button, #quickActions .catchChoice')].filter(b=>b!==turn) : [];
+    const decisions=stage.querySelectorAll('.turnDecision');
     list.innerHTML='';
     $('turnTools').hidden=true;
     if (debut || architectPick || !mayPlay() || s.phase==='end') return;
@@ -171,60 +158,34 @@
     transferRow.className='transferRow';
     // Keep transfers first for both visual order and keyboard navigation.
     list.append(transferRow);
-    function add(key,title,caption,symbol,fn,learn=false){
-      const btn=document.createElement('button');
-      btn.dataset.option=key;
-      btn.className='turnOption'+(learn?' lessonTarget':'');
-      btn.title=key==='take' || key==='swap'?title+' '+caption.replace(/^The /,'the '):
-        [caption,title].filter(Boolean).join(' · ');
-      btn.setAttribute('aria-label',btn.title);
-      btn.innerHTML=symbol+'<span>'+esc(title)+(caption?'<small>'+esc(caption)+'</small>':'')+'</span>';
-      btn.onclick=()=>{if(current===owner && !travelPending() && !architectPick && mayPlay())fn()};
-      (['give','take','swap','leave'].includes(key)?transferRow:list).append(btn);
+    for(const action of stage.turnChoices || []){
+      const {key,title,caption,guide,cardIndex,transfer}=action;
+      if(!title)continue; // A borrowed die power may still have a Table button.
+      const source=cardIndex!=null ? cardAt(s.a,cardIndex)
+        : stage.querySelector('.controls.extra .'+key);
+      if(!action.disabled && !enabled(source))continue;
+      const btn=window.CelestialControls.turnOption({
+        option:key,label:title,caption,
+        icon:guide==null ? icon[action.icon] : sigil(guide),
+        spoken:transfer ? action.label : [caption,title].filter(Boolean).join(' · '),
+        className:lesson?'lessonTarget':'',
+        disabled:action.disabled,
+        onSelect:()=>{
+          if(current===owner && !travelPending() && enabled(source))source.click();
+        },
+      });
+      (transfer?transferRow:list).append(btn);
     }
-    function guideAction(key,label,k,fn,learn=false){
-      add(key,label,guideTitle(k),sigil(k),fn,learn);
-    }
-    hand().forEach((k,j)=>{
-      const b=cardAt(s.a,j);
-      if(!enabled(b) || !b.classList.contains('use'))return;
-      const label=actionName(k);
-      if(label)guideAction('guide-'+k,label,k,()=>b.click(),!!lesson);
-    });
-    const gifts=s.phase==='offer'?offers():[];
-    for(const b of stage.querySelectorAll('.controls.extra button')){
-      if(!enabled(b))continue;
-      if(b.classList.contains('offering')){
-        const [i,k]=gifts.shift();
-        const label=i===s.a?'Offer':'Ask '+rosterName(who(i));
-        guideAction('offer-'+k,label,k,()=>b.click());
-        continue;
-      }
-      const key=['borrow','give','take','swap','leave','keepWatch','stargaze'].find(c=>b.classList.contains(c));
-      if(key==='stargaze'){
-        add(key,'Stargaze',pathName(Path.Observatory),icon.sky,()=>b.click());
-      }else if(key==='keepWatch'){
-        add(key,'Keep watch',pathName(Path.BeaconHill),icon.sun,()=>b.click());
-      }else if(key==='borrow'){
-        const k=s.slot[here()],label=actionName(k);
-        if(label)guideAction(key,label,k,()=>b.click(),!!lesson);
-      }else{
-        const symbol={give:icon.send,take:icon.pick,leave:icon.leave,swap:icon.swap}[key];
-        if(key==='take' || key==='swap'){
-          add(key,key==='take'?'Take':'Swap with',guideTitle(s.slot[here()]),symbol,()=>b.click(),!!lesson);
-        }else add(key||'extra',b.textContent,'',symbol||icon.guides,()=>b.click(),!!lesson);
-      }
+    for(const choice of decisions){
+      choice.remove();
+      choice.classList.add('turnOption');
+      list.append(choice);
     }
     if(enabled(turn)){
-      for(const choice of catchChoices){
-        choice.remove();
-        choice.classList.add('turnOption','catchChoice');
-        list.append(choice);
-      }
       turn.remove();
       turn.classList.add('turnOption');
       turn.dataset.option=turn.classList.contains('clearSky')?'clearSky':
-        s.phase==='offer' || s.phase==='catch'?'back':'endTurn';
+        turnControlId()==='backMove'?'back':'endTurn';
       list.append(turn);
     }
     if(!transferRow.children.length)transferRow.remove();
@@ -232,21 +193,24 @@
     $('turnTools').hidden=!count;
     $('turnTools').setAttribute('aria-label',who()+'’s actions · '+count);
   }
-  // Both decisions look across the board to the traveler asking for help.
+  // A request, its answer and a gift all name and frame the same subject.
+  // Only choosing a recipient needs the portrait strip.
+  function transferPanel(title,content,groupLabel=title){
+    openGuideDialog(title,
+      '<div id="shepherdTarget" aria-live="polite" aria-atomic="true"></div>'+
+      '<div id="shepherdChoice">'+content+
+      '<div id="shepherdActions" role="group" aria-label="'+esc(groupLabel)+'"></div></div>');
+    const picker=$('shepherdChoice'),target=$('shepherdTarget');
+    function lookAt(seat){
+      picker.dataset.seat=String(seat);
+      target.innerHTML='<strong style="color:'+colors[seat]+'">'+esc(who(seat))+'</strong>';
+    }
+    return {picker,lookAt,actions:$('shepherdActions')};
+  }
   function shepherdReply(seat,question,options){
-    pop('The Shepherd',
-      '<div id="shepherdTarget"><strong style="color:'+colors[seat]+'">'+esc(who(seat))+
-      '</strong></div>'+
-      '<div id="shepherdChoice" data-seat="'+seat+'"><div class="shepherdPrompt">'+esc(question)+'</div>'+
-      '<div id="shepherdActions" role="group" aria-label="'+esc(question)+'">'+
-      options.map(([label,,g],i)=>'<button type="button" class="choice" data-way="'+i+'">'+
-        (g==null?'':sigil(g))+'<span>'+esc(label)+'</span></button>').join('')+'</div></div>');
-    const choices=$('shepherdActions');
-    for(const b of choices.querySelectorAll('button'))b.onclick=()=>{
-      if(m.open && choices===$('shepherdActions'))options[+b.dataset.way][1]();
-    };
-    window.CelestialWorld.layout();
-    m.addEventListener('close',window.CelestialWorld.layout,{once:true});
+    const panel=transferPanel('The Shepherd','<div class="shepherdPrompt">'+esc(question)+'</div>',question);
+    panel.lookAt(seat);
+    renderGuideChoices(panel.actions,options.map(([label,onSelect,guide])=>({label,onSelect,guide})));
   }
   // Only the donor borrows the lens. A presence update must never reset
   // their choice or reopen a dismissed request over the Room controls.
@@ -286,7 +250,7 @@
   // Both transfers use the same portraits and camera. The rules decide
   // who can receive a gift and whether the Shepherd can ask in return.
   function transferMenu(shepherd=false,preferred=null){
-    const gifts=transfers(shepherd),donors=shepherd?shepherdDonors():[];
+    const {title,gifts,donors}=guideTransferOptions(shepherd);
     const seats=s.p.map((_,i)=>i).filter(i=>donors.includes(i) || gifts.some(([to])=>to===i));
     if(!seats.length || !mayPlay() || travelPending() || pausedTraveler())return;
     const actor=s.a,turn=s.turn;
@@ -295,14 +259,11 @@
       esc(who(i)+' · '+travelerLabel(i))+'">'+portrait(i,null)+
       '<span class="reachName">'+esc(rosterName(who(i)))+'</span></button>').join('');
     const prompt=lesson?.current?.prompt;
-    pop(shepherd?'The Shepherd':'Give Guide',
-      '<div id="shepherdTarget" aria-live="polite" aria-atomic="true"></div>'+
-      '<div id="shepherdChoice">'+(prompt?'<p>'+esc(prompt)+'</p>':'')+
+    const {picker,lookAt,actions}=transferPanel(title,
+      (prompt?'<p>'+esc(prompt)+'</p>':'')+
       '<div id="shepherdHand" class="shepherdPrompt" aria-live="polite"></div>'+
       '<div class="reachFaces" role="group" aria-label="Choose a traveler" aria-keyshortcuts="A D ArrowLeft ArrowRight">'+
-      (seats.length>1?'<kbd aria-hidden="true">A</kbd>'+faces+'<kbd aria-hidden="true">D</kbd>':faces)+
-      '</div><div id="shepherdActions"></div></div>');
-    const picker=$('shepherdChoice'),target=$('shepherdTarget'),actions=$('shepherdActions');
+      (seats.length>1?'<kbd aria-hidden="true">A</kbd>'+faces+'<kbd aria-hidden="true">D</kbd>':faces)+'</div>');
     const buttons=[...picker.querySelectorAll('[data-reach]')];
     paintPortraits(picker);
     let index=0;
@@ -324,20 +285,11 @@
       const request=remote?'Waiting for '+who(i)+' to accept the '+gname(g)+'…':
         who(i)+', accept the '+gname(g)+' from '+who(actor)+'?';
       $('shepherdHand').textContent=request;
-      actions.replaceChildren();
-      const reply=(label,action)=>{
-        const b=document.createElement('button');
-        b.type='button';
-        b.className='choice';
-        b.textContent=label;
-        b.onclick=()=>{if(valid() && b.parentNode===actions)action()};
-        actions.append(b);
-      };
-      if(remote)reply('Withdraw offer',()=>play('withdraw'));
-      else{
-        reply('Accept',()=>play('give',i,g,shepherd));
-        reply('Decline',()=>transferMenu(shepherd,i));
-      }
+      const replies=remote
+        ? [{label:'Withdraw offer',onSelect:()=>play('withdraw')}]
+        : [{label:'Accept',onSelect:()=>play('give',i,g,shepherd)},
+           {label:'Decline',onSelect:()=>transferMenu(shepherd,i)}];
+      renderGuideChoices(actions,replies,{navigate:false,guard:valid});
       focusChoiceHeading();
     }
     function giveTo(i,g){
@@ -348,43 +300,34 @@
       }
       play('give',i,g,shepherd);
     }
-    function select(next,focusAction){
+    function select(next){
       index=next;
-      const i=seats[index],name=esc(who(i)),held=s.p[i].h;
-      picker.dataset.seat=String(i);
+      const i=seats[index],held=s.p[i].h;
+      lookAt(i);
       buttons.forEach((b,j)=>{
         b.setAttribute('aria-pressed',String(j===index));
         b.tabIndex=j===index?0:-1;
       });
-      target.innerHTML='<strong style="color:'+colors[i]+'">'+name+'</strong>';
       $('shepherdHand').innerHTML=held.length
         ? held.map(g=>'<span>'+sigil(g)+esc(guideTitle(g))+'</span>').join('') : 'Lost';
-      actions.replaceChildren();
-      function option(label,description,art,commit){
-        const b=document.createElement('button');
-        b.type='button';
-        b.className='choice';
-        b.setAttribute('aria-label',description);
-        b.innerHTML=art+'<span>'+label+'</span>';
-        b.onclick=()=>{
-          if(valid() && b.parentNode===actions && seats[index]===i && mayPlay())commit();
-        };
-        actions.append(b);
-      }
-      for(const [to,g] of gifts)if(to===i){
-        const label=(shepherd?'Send the ':'Give the ')+gname(g);
-        option(label,label+' to '+who(i),sigil(g),()=>giveTo(i,g));
-      }
-      if(donors.includes(i))option('Ask for a Guide','Ask '+who(i)+' for a Guide',icon.pick,()=>askForGuide(i));
-      window.CelestialWorld.layout();
-      (focusAction?actions.firstChild:buttons[index]).focus({preventScroll:true});
+      const choices=gifts.filter(([to])=>to===i).map(([,guide])=>{
+        const label=(shepherd?'Send the ':'Give the ')+gname(guide);
+        return {label,guide,spoken:label+' to '+who(i),onSelect:()=>giveTo(i,guide)};
+      });
+      if(donors.includes(i))choices.push({
+        label:'Ask for a Guide',spoken:'Ask '+who(i)+' for a Guide',icon:icon.pick,onSelect:()=>askForGuide(i)
+      });
+      renderGuideChoices(actions,choices,{
+        navigate:false,guard:()=>valid() && seats[index]===i && mayPlay()
+      });
+      // A/D changes the subject only. Tab enters the available Guides.
+      window.CelestialControls.focusEntry(buttons[index],{preventScroll:true});
     }
-    buttons.forEach((b,j)=>b.onclick=()=>select(j,true));
+    buttons.forEach((b,j)=>b.onclick=()=>select(j));
     modalStepKeys(step=>{
-      if(valid())select((index+step+seats.length)%seats.length,true);
+      if(valid())select((index+step+seats.length)%seats.length);
     });
-    m.addEventListener('close',window.CelestialWorld.layout,{once:true});
-    select(Math.max(0,seats.indexOf(preferred)),false);
+    select(Math.max(0,seats.indexOf(preferred)));
   }
   function guideBook(i=viewer(),peek=true){
     if (travelPending() || !current || !s.p[i]) return;
@@ -417,7 +360,7 @@
     faces($('bookFaces'),i);
     const browse=step=>guideBook((i+step+s.p.length)%s.p.length);
     modalStepKeys(browse);
-    m.querySelector('[data-person="'+i+'"]')?.focus({preventScroll:true});
+    window.CelestialControls.focusEntry(m.querySelector('[data-person="'+i+'"]'),{preventScroll:true});
     $('visitFoot').onclick=()=>inspect(p.x,i);
     for(const b of m.querySelectorAll('[data-hand]')) b.onclick=()=>run(()=>real[+b.dataset.hand]?.click());
   }
@@ -429,7 +372,7 @@
     for(const b of buttons) b.onclick=()=>run(items[+b.dataset.way][1]);
     if(restore===null)return focusChoiceHeading();
     const index=items.findIndex(([,fn])=>fn===restore);
-    buttons[Math.max(0,index)]?.focus();
+    window.CelestialControls.focusEntry(buttons[Math.max(0,index)]);
   }
   // Follow the two visible columns, including menus with a short last row.
   // Native focus also tracks Tab and scrolls the choice into view on phones.
@@ -469,7 +412,7 @@
   function menu(restore){
     if(!online && window.CelestialWorld.watchingEnding())return;
     const home=()=>showHome();
-    const allowed=localGame();
+    const allowed=localGame() && !practice?.showcase;
     const first=online ? ['Room',roomDetails] : lesson ? ['Exit tutorial',exitTutorial] :
       allowed && practice ? ['Return to journey',returnToJourney] :
       allowed && historyStack.length ? ['Undo last action',undo] : null;
@@ -480,6 +423,7 @@
       ['Celestials',heavens],['Card collection',reference],
       ['Keyboard shortcuts',shortcuts],
       allowed && ['Tutorial',launchTutorial],allowed && ['Practice',lab],
+      allowed && window.CelestialShowcase && ['UI Showcase',()=>window.CelestialShowcase.open()],
       allowed && ['New journey',setup],allowed && ['Title screen',home],
       allowed && ['Table view',()=>window.CelestialWorld.setView(false)],
       allowed && window.CelestialEdition.designer && ['Edit scene',()=>window.CelestialWorld.edit()]
@@ -490,7 +434,7 @@
       '<dt>'+keys.split(' ').map(k=>'<kbd>'+k+'</kbd>').join('')+'</dt><dd>'+text+'</dd>').join('')+'</dl></section>';
     pop('Keyboard shortcuts','<div class="shortcutSheet">'+
       group('Play & menus',[
-        ['Space','Roll, end your turn, or go back'],
+        ['Space','Roll both dice'],
         ['Esc','Open the menu or close a panel'],
         ['W A S D','Navigate the menu'],
         ['F','Select the focused button'],
@@ -499,6 +443,9 @@
       ])+
       group('Camera',[
         ['W A S D','Pan after the first star lands'],
+        ['Drag','Turn or tilt the camera'],
+        ['Shift Drag','Pan, or drag with the right or middle button'],
+        ['Double-click','Recenter the camera'],
         ['C','Follow with camera'],
         ['F','Recenter on the traveler you’re following'],
         ['M','Toggle the journey map'],
@@ -525,12 +472,14 @@
         ['W A S D','Choose a reaction'],
         ['F','Send the reaction']
       ])+'</div><p class="menuLine">Drag with one finger to turn, drag with two to pan, or pinch to zoom. With a mouse, drag to turn, right-drag to pan, scroll to zoom and double-click to focus.</p>');
-    const back=document.createElement('button');
+    // Use the dialog's single header action for returning to Journey.
+    const back=m.querySelector('.x');
+    back.classList.remove('x');
+    back.removeAttribute('aria-label');
     back.id='backToMenu';
     back.textContent='Back to menu';
     back.onclick=()=>menu(shortcuts);
-    $('modalHeading').after(back);
-    back.focus({preventScroll:true});
+    window.CelestialControls.focusEntry(back,{preventScroll:true});
     modalStepKeys(step=>m.scrollBy(0,step*m.clientHeight*.6),'both');
   }
   // Show only the current sky. Previously encountered cards belong to the collection.
@@ -544,7 +493,7 @@
   }
   function heavens(){
     pop('Celestials','<div id="skyReadings">'+skyReadings()+'</div>');
-    m.querySelector('.x').focus({preventScroll:true});
+    window.CelestialControls.focusEntry(m.querySelector('.x'),{preventScroll:true});
     modalStepKeys(step=>m.scrollBy(0,step*m.clientHeight*.6),'both');
   }
   function atlasEntry(n){
@@ -588,7 +537,7 @@
     const rows=[...m.querySelectorAll('[data-place]')];
     for(const b of rows) b.onclick=()=>inspect(+b.dataset.place,owner);
     const current=nums.indexOf(selected);
-    rows[current].focus();
+    window.CelestialControls.focusEntry(rows[current]);
     modalStepKeys(step=>{
       const i=rows.indexOf(document.activeElement);
       rows[(i<0?current:i)+step]?.focus();
@@ -615,8 +564,7 @@
       b.onclick=()=>setShot(closeShot,fixed?null:i);
       b.setAttribute('aria-pressed',String(fixed));
       b.setAttribute('aria-current',String(i===(shotSeat??s.a)));
-      b.title=fixed?'Following '+who(i)+' · Select again to follow current turn':'Follow '+who(i);
-      b.setAttribute('aria-label',b.title);
+      b.setAttribute('aria-label',fixed?'Following '+who(i)+' · Select again to follow current turn':'Follow '+who(i));
     }
   }
   function showCamera(value) {
@@ -626,8 +574,8 @@
     $('shotControls').hidden=$('exitLens').hidden=!camera;
     if(camera){
       setShot(false,cameraPin());
-      $('shotNearby').focus({preventScroll:true});
-    }else if(!current?.epilogue)$('hud-view').focus({preventScroll:true});
+      window.CelestialControls.focusEntry($('shotNearby'),{preventScroll:true});
+    }else if(!current?.epilogue)window.CelestialControls.focusEntry($('hud-view'),{preventScroll:true});
   }
   function extraStep(){
     const choices=current.nodes.filter(p=>p.can && byX(p.n)?.classList.contains('wanderer'));
@@ -644,7 +592,7 @@
     panel.classList.toggle('keyboard',keyboard);
     // Use only what the island already discloses, even for a leap.
     const steps=Math.abs(n-current.here);
-    const cost=p.cue==='Offer Guide'?'Offer a Guide':p.cue==='Martyr'?'Needs the Martyr':'';
+    const cost=p.cue==='Offer Guide'?'Offer a Guide':'';
     const veiled=veiledThreshold(n);
     const guide=!veiled && isThreshold(n) && p.watcher && p.watcher!=='?'?'The '+p.watcher:'';
     const watch=p.cue==='Keep watch';
@@ -664,8 +612,7 @@
     const value=count?String(count):'';
     if(!map || map.dataset.outside===value)return;
     map.dataset.outside=value;
-    map.title='Journey map (M)'+(count?' · '+count+(count===1?' landing':' landings')+' outside view':'');
-    map.setAttribute('aria-label',map.title);
+    map.setAttribute('aria-label','Journey map (M)'+(count?' · '+count+(count===1?' landing':' landings')+' outside view':''));
   }
   function steer(nodes){
     const choices=nodes.filter(p=>p.can && !byX(p.n)?.disabled).sort((a,b)=>a.n-b.n);
@@ -684,7 +631,7 @@
       const btn=document.createElement('button'),tile=byX(p.n);
       btn.type='button';
       btn.dataset.landing=String(p.n);
-      btn.textContent=tile.title || p.title;
+      btn.textContent=tile.getAttribute?.('aria-label') || tile['aria-label'] || p.title;
       btn.setAttribute('aria-label',btn.textContent);
       if(architectPick)btn.setAttribute('aria-pressed',String(p.picked));
       btn.onfocus=()=>{
@@ -714,12 +661,11 @@
     const n=current.here, end=current.final;
     const name=pathHeading(n);
     $('placeName').textContent=end?end>0?'Enlightenment':'The Abyss':name;
-    $('placeLabel').title='Inspect '+name;
+    $('placeLabel').setAttribute('aria-label','Inspect '+name);
     for(const [x,label] of [[-current.dark,'Precipice'],[current.light,'Summit']]){
       const button=$('view'+label), hidden=veiledThreshold(x);
       const target=hidden?(x<0?'the Dark end':'the Light end'):'the '+label;
       $(label.toLowerCase()+'Name').textContent=hidden?'???':label;
-      button.title='Look at '+target;
       button.setAttribute('aria-label','View '+target);
     }
   }
@@ -735,13 +681,23 @@
       Array.from({length:lightLimit()},(_,j)=>'<i class="'+(slot(j+1)?'filled':'')+'"></i>').join('')+'</span>';
     $('pathScale').innerHTML=boardNums().map(x=>'<i class="'+(x===n?'here ': '')+
       (x===0?'origin':x<0?'night':'day')+'"></i>').join('');
-    $('routeTag').title=boardNums().filter(n=>n>0 && slot(n)).length+' of '+lightLimit()+' Light locations guided · Open Atlas (J)';
-    $('routeTag').setAttribute('aria-label',$('routeTag').title);
-    $('returnGame').hidden=!(lesson || (localGame() && practice));
+    $('routeTag').setAttribute('aria-label',boardNums().filter(n=>n>0 && slot(n)).length+' of '+lightLimit()+' Light locations guided · Open Atlas (J)');
+    $('returnGame').hidden=!(lesson || (localGame() && practice && !practice.showcase));
     $('returnGame').textContent=lesson?'Exit tutorial':'Return to journey';
     $('returnGame').setAttribute('aria-label',$('returnGame').textContent);
     $('returnGame').onclick=()=>lesson?exitTutorial():returnToJourney();
     if (localPlayEnabled) $('sceneryTour').hidden=true;
+    if(localPlayEnabled && window.CelestialWorld.comparePaths){
+      const compare=$('comparePaths');
+      compare.hidden=!practice?.pathStudy || !!lesson || !!end;
+      if(compare.hidden)window.CelestialWorld.comparePaths(false);
+      const caption=()=>compare.textContent=window.CelestialIsland.classic?'See redesign':'See original';
+      caption();
+      compare.onclick=()=>{
+        window.CelestialWorld.comparePaths(!window.CelestialIsland.classic);
+        caption();
+      };
+    }
   }
   function enablePartyLayout(){
     const panel=$('company'),button=$('partyLayout'),key='skyward-party-layout';
@@ -765,8 +721,7 @@
       button.hidden=layouts.length===1;
       button.disabled=button.hidden;
       button.innerHTML=icon[next]+'<span>'+names[next]+'</span>';
-      button.title='Travelers · '+names[layout]+' view · Switch to '+names[next].toLowerCase();
-      button.setAttribute('aria-label',button.title);
+      button.setAttribute('aria-label','Travelers · '+names[layout]+' view · Switch to '+names[next].toLowerCase());
       button.onclick=button.hidden?null:()=>{
         choice=next;
         try {sessionStorage.setItem(key,choice)} catch {}
@@ -834,7 +789,7 @@
     grip.addEventListener('dblclick',reset);
     grip.addEventListener('keydown',e=>{
       if(grip.disabled)return;
-      if(e.key==='Home' || e.key==='Enter' || e.key===' '){e.preventDefault();reset();return}
+      if(e.key==='Home' || e.key==='Enter'){e.preventDefault();reset();return}
       const move={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
       if(!move)return;
       e.preventDefault();
@@ -847,8 +802,7 @@
       if(canDrag===enabled)return;
       canDrag=enabled;
       grip.disabled=!enabled;
-      grip.title=enabled?'Drag Travelers or use the arrow keys · Double-click or press Home to reset':'';
-      grip.setAttribute('aria-label',enabled?'Move Travelers':'Travelers');
+      grip.setAttribute('aria-label',enabled?'Move Travelers with arrows or drag. Double-click or press Home to reset.':'Travelers');
       if(!enabled && drag)stop({type:'pointercancel',pointerId:drag.id});
       // Dock temporarily. The saved coordinates belong to the desktop.
       panel.classList.toggle('floating',enabled && !!position);
@@ -859,11 +813,12 @@
     hud=$('starHUD');
     hud.innerHTML=
       '<div id="upperWest"><button id="routeTag"></button><button id="returnGame" hidden></button>'+
+      (localPlayEnabled && window.CelestialWorld.comparePaths?'<button id="comparePaths" hidden></button>':'')+
       (localPlayEnabled?'<div id="sceneryTour" hidden><button id="prevScenery" aria-label="Previous design">‹</button>'+
         '<span id="tourCount"></span><button id="nextScenery" aria-label="Next design">›</button></div>':'')+
       cbutton('center','Center on the traveler you’re following')+'</div>'+
       '<div id="upperEast">'+
-      (localPlayEnabled?'<button id="undoFlight" hidden title="Undo last action" aria-label="Undo last action">'+icon.back+'</button>':'')+
+      (localPlayEnabled?'<button id="undoFlight" hidden aria-label="Undo last action">'+icon.back+'</button>':'')+
       cbutton('map','Journey map (M)')+cbutton('view','Cinematic view (V)')+
       '<button id="hud-react" type="button" hidden></button>'+cbutton('menu','Journey menu (Esc)')+'</div>'+
       '<button id="placeLabel"><span id="placeTag"></span><strong id="placeName"></strong></button>'+
@@ -877,8 +832,8 @@
       '<button id="viewSummit"><span id="summitName">???</span>'+icon.sun+'</button></div>'+
       '<div id="shotControls" hidden>'+
       '<div class="shotLenses" role="group" aria-label="Cinematic framing">'+
-      '<button id="shotNearby" title="Show neighboring paths" aria-label="Show neighboring paths">'+icon.nearby+'<span>Nearby</span></button>'+
-      '<button id="shotClose" title="Focus on one platform" aria-label="Focus on one platform">'+icon.closeUp+'<span>Close-up</span></button></div>'+
+      '<button id="shotNearby" aria-label="Show neighboring paths">'+icon.nearby+'<span>Nearby</span></button>'+
+      '<button id="shotClose" aria-label="Focus on one platform">'+icon.closeUp+'<span>Close-up</span></button></div>'+
       '<div id="shotFaces" role="group" aria-label="Follow a traveler"></div></div>'+
       '<button id="exitLens" hidden>Return to play</button><div id="awakening" aria-live="polite"></div>';
     enablePartyLayout();
@@ -901,10 +856,24 @@
       ['l',{selector:'#catalog',open:reference}]
     ]);
     document.addEventListener('keydown',e=>{
-      if(document.body.classList.contains('starFlight') || document.body.classList.contains("editing") || !sceneOn() || e.defaultPrevented || $('opening').open || (e.repeat && e.key!==' ') || e.isComposing ||
-        e.altKey||e.metaKey||e.ctrlKey || e.target?.isContentEditable || e.target?.matches?.('input,select,textarea,[role=textbox]'))return;
-      if (typeof $('soundPanel').showPopover==='function' && $('soundPanel').matches(':popover-open')) return;
+      if(!sceneOn() || e.defaultPrevented || e.isComposing || e.altKey || e.metaKey || e.ctrlKey ||
+         e.target?.isContentEditable || e.target?.matches?.('input,select,textarea,[role=textbox]') ||
+         document.body.classList.contains('editing'))return;
       const key=e.key.toLowerCase();
+      // Reserve Space for the dice, including when a button retains focus.
+      // Enter still activates focused controls. Never roll through a dialog.
+      if(key===' ')e.preventDefault();
+      if(e.repeat || document.body.classList.contains('starFlight') || $('opening').open ||
+         (typeof $('soundPanel').showPopover==='function' && $('soundPanel').matches(':popover-open')))return;
+      if(key===' '){
+        if(e.shiftKey || camera || m.open || travelPending() || window.JourneyPause?.active() ||
+           window.CelestialReactions?.isOpen() || window.CelestialWorld.watchingEnding() ||
+           architectPick || !mayPlay() || s.phase!=='before')return;
+        const roll=$('rollDice');
+        const focused=e.target?.closest?.('button, a[href], [role=button]');
+        if(roll && !roll.disabled && (!focused || focused===roll))roll.click();
+        return;
+      }
       if(window.JourneyPause?.active() && !m.open){
         if(key==='escape' && !$('wayRoom').hidden){e.preventDefault();$('wayRoom').click()}
         return;
@@ -934,20 +903,6 @@
         e.preventDefault();choosePin();return;
       }
       if(camera && !['escape','v'].includes(key))return;
-      // Only the active turn button gets the board shortcut. Never choose
-      // a landing or a Guide, or start the next turn on a held key.
-      if(key===' ' && !e.shiftKey){
-        if(e.repeat){e.preventDefault();return}
-        // Respect native Space activation on a focused menu or control.
-        const target=e.target?.closest?.('button, a[href], [role=button]');
-        if(target && !target.classList.contains('turnAction'))return;
-        e.preventDefault();
-        if(travelPending())return;
-        const id=spaceAction(), control=id && $(id);
-        if(target && target!==control)return;
-        if(control && !control.disabled)control.click();
-        return;
-      }
       const fn=key==='escape'?camera?()=>showCamera(false):architectPick?cancelArchitect:menu:
         key==='v'?()=>showCamera(!camera):
         key==='m'?()=>$('entirePath').click():null;
@@ -1169,13 +1124,21 @@
       ending.done=f.done;
     }
   }
-  function spaceAction(){
+  function turnControlId(){
     if(architectPick || !mayPlay())return null;
     if(s.phase==='before')return 'rollDice';
     if(s.phase==='done' || (s.phase==='discover' && !lesson))return 'endTurn';
-    // Room Guardians can intervene or pass, but only a local catch has Back.
-    if(!lesson && (s.phase==='offer' || (s.phase==='catch' && !online)))return 'backMove';
+    if(!lesson && (s.phase==='offer' || s.phase==='catch'))return 'backMove';
     return null;
+  }
+  // Cinematic mode paints its own arc in place of the interactive stars.
+  function syncLights(sky) {
+    if (!current) return;
+    current.lights=Array(12).fill(null);
+    for(const k of sky.revealed) {
+      const side=alignment(k),index=sky.spread.indexOf(k);
+      if(index!==-1) current.lights[index]=!displayedStarActive(k,sky)?'#b0b2c2':side==='Light'?'#ffdd8c':side==='Dark'?'#cdabff':'#95f7ea';
+    }
   }
   function sync(next,outfits) {
     mount(); current=next;styles=outfits;
@@ -1184,11 +1147,7 @@
     if(readings)readings.innerHTML=skyReadings();
     if(next.final && camera)showCamera(false);
     else if(camera)setShot(closeShot,shotSeat);
-    current.lights=Array(12).fill(null);
-    for(const k of s.revealed) {
-      const side=alignment(k),index=s.spread.indexOf(k);
-      if(index!==-1) current.lights[index]=!active(k)?'#b0b2c2':side==='Light'?'#ffdd8c':side==='Dark'?'#cdabff':'#95f7ea';
-    }
+    syncLights(s);
     const table=$('table'),stage=table.querySelector('.stage');
     const debut=next.opening && !lesson && mayPlay();
     table.classList.toggle('waitingForPlayer',!!online && !mayPlay());
@@ -1204,14 +1163,21 @@
         p.can=false;p.cue='';p.inactive=true;
       }
     }
+    const confirmingHere=stage.classList.contains('confirmingHere');
     table.classList.toggle('hasRoute',next.nodes.some(p=>p.can));
     if(localPlayEnabled)$('undoFlight').hidden=!localGame() || !historyStack.length;
-    $('companions').inert=!!architectPick;
+    $('companions').inert=!!architectPick || confirmingHere;
     frameCaption();
     party();
-    turnTools(stage,debut);
+    // A remote Martyr owner acts outside their turn. The offering panel
+    // carries the same controls and camera for either participant.
+    const destination=stage.querySelector('.guideOffering');
+    if(destination){
+      next.offerTarget=Number(destination.dataset.destination);
+      if(camera)showCamera(false);
+    }else turnTools(stage,debut);
     // Keep the pair anchored while prompts and actions grow above it.
-    const steady=!lesson && !next.opening && s.phase!=='end';
+    const steady=!lesson && !next.opening && next.offerTarget==null && s.phase!=='end';
     const paired=steady && !architectPick && mayPlay() && ['before','done','discover','offer'].includes(s.phase);
     stage.classList.toggle('paired',paired);
     if(paired && !stage.querySelector('.turnDock')){
@@ -1229,7 +1195,7 @@
         el.remove();
         readout.append(el);
       }
-      if(!architectPick && next.nodes.some(p=>p.can)){
+      if(!architectPick && !confirmingHere && next.nodes.some(p=>p.can)){
         const tip=document.createElement('div');
         tip.className='landingTip';
         tip.textContent=next.nodes.every(p=>!p.can || p.primary)
@@ -1247,7 +1213,9 @@
       skyCaption.k===s.sky && skyCaption.draws===s.stats.draws &&
       ((next.turn===skyCaption.turn && next.phase===skyCaption.phase) ||
        (next.turn===skyCaption.turn+1 && next.phase==='before'));
-    const sameLanding=landing && next.turn===landing.turn && next.here===landing.n &&
+    // A quick handoff should never cut off the discovery or catch line.
+    const sameLanding=landing && ((next.turn===landing.turn && next.here===landing.n) ||
+      (next.turn===landing.turn+1 && next.phase==='before')) &&
       next.nodes.some(p=>p.n===landing.n && p.kind===landing.kind && p.found);
     if(next.final || (!sameStar && !sameLanding))clearCaption();
     else if(sameStar)document.querySelector('.spread')?.children[s.spread.indexOf(s.sky)]?.classList.add('justAwakened');
@@ -1269,13 +1237,12 @@
         $('nameParty').onclick=setup;$('summitPeek').onclick=()=>preset(42);$('learnWorld').onclick=launchTutorial;
       }
     }
-    const shortcut=spaceAction(), control=shortcut && stage.querySelector('.turnAction');
+    const controlId=turnControlId(), control=controlId && stage.querySelector('.turnAction');
     if(control){
-      control.id=shortcut;
-      control.setAttribute('aria-keyshortcuts','Space');
-      control.title=(shortcut==='rollDice'?'Roll':control.textContent.trim())+' (Space)';
+      control.id=controlId;
+      if(controlId==='rollDice')control.setAttribute('aria-keyshortcuts','Space');
     }
-    if (next.nodes.some(p=>p.can)) steer(next.nodes);
+    if (!confirmingHere && next.nodes.some(p=>p.can)) steer(next.nodes);
     window.CelestialStars.sync();
     window.MoonDice.sync();
     if(!m.open && s.preview?.length===2)compareStars();
@@ -1298,5 +1265,5 @@
     if(!lesson && !next)return focusDecisionHeading();
     (next?.closest('.travelerLine')||next)?.focus?.({preventScroll:true});
   }
-  window.Skyward={sync,cameraPin,locationLabels,revealLanding,firstLanding,showMoment,clearCaption,repaintLooks(){if(styles)paintPortraits(document)},release,awaken,party,guideBook,transferMenu,shepherdReply,checkShepherdRequest,waitingForShepherd,focus,menu,atlas,extraStep,previewLanding,offscreen,endingFrame,endingLock,compareStars,unpin(){pins.delete(pinScope())}};
+  window.Skyward={sync,syncLights,heavens,shortcuts,cameraPin,locationLabels,revealLanding,firstLanding,showMoment,clearCaption,repaintLooks(){if(styles)paintPortraits(document)},release,awaken,party,guideBook,transferMenu,shepherdReply,checkShepherdRequest,waitingForShepherd,focus,menu,atlas,extraStep,previewLanding,offscreen,endingFrame,endingLock,compareStars,unpin(){pins.delete(pinScope())}};
 })();

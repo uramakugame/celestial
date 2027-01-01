@@ -3,6 +3,17 @@
 function practiceTopics(preview = false) {
   const tours = typeof previewScenery === 'function';
   return [
+    ['Stars & companionship', [
+      [63, 'The Lost Woods · alone'],
+      [64, 'The Lost Woods · together'],
+      [65, 'Providence · double ones'],
+      [66, 'Benevolence · Cloud’s Edge'],
+      [67, 'Radiance · one more step'],
+      [68, 'Communion · quiet another star'],
+      [69, 'Duality · optional Light step'],
+      [70, 'Duality · required Dark step'],
+      [15, 'The Weeping Willow · Lost'],
+    ]],
     ['Movement', [
       [19, 'Meet on Light I'],
       [35, 'Light 6 · extra step'],
@@ -33,7 +44,7 @@ function practiceTopics(preview = false) {
       [4, 'Guardian · rescue'],
       [31, 'Guardian · Hard Fall'],
       [28, 'Origin · Undertow'],
-      [20, 'Undertow + Duality · fall'],
+      [20, 'Undertow · longer fall'],
       [11, pathName(Path.GlassRidge) + ' + Undertow'],
       [54, 'Hard Fall + Undertow'],
       [59, 'Hard Fall · Undertow + Cloud’s Edge'],
@@ -51,16 +62,17 @@ function practiceTopics(preview = false) {
       [44, 'Echoing Depths · die choices'],
       [34, 'The Oathstone · fixed dice'],
       [13, 'Oppression · Light 6'],
-      [25, 'Duality · optional rerolls'],
-      [27, 'Duality · double sixes'],
-      [26, 'Duality + Oppression'],
+      [25, 'Providence · reroll any Light face'],
+      [27, 'Double sixes · Guides cannot reroll'],
+      [26, 'Oppression · matching sixes'],
       [23, 'Fool + Reversal'],
       [16, 'Stacked skies'],
+      [71, 'Quiet the Skies · all twelve stars'],
     ]],
     ['Beacon & Stargazer', [
       [57, 'The Beacon · light and extinguish'],
       [45, 'The Beacon · six actions'],
-      ...(preview ? [["practicePreview('#clear-sky')()", 'The Beacon · clear the sky']] : []),
+      ...(preview ? [["practicePreview('#clear-sky')()", 'The Beacon · quiet the skies']] : []),
       [32, 'The Beacon · Shepherd rescue'],
       [51, 'Follow the Beacon · Abyss Roll'],
       [17, pathName(Path.Observatory) + ' · choose a star'],
@@ -69,7 +81,6 @@ function practiceTopics(preview = false) {
       [53, 'Stargazer’s Point · the Fool'],
     ]],
     ['Path effects', [
-      [15, pathName(Path.WeepingWillow) + ' · Lost'],
       [55, 'The Weeping Willow + Reversal'],
       [18, pathName(Path.Rampart) + ' + Reversal'],
       [14, pathName(Path.SunlessCourt) + ' · blocked sky'],
@@ -114,8 +125,22 @@ function practiceTopics(preview = false) {
 function practicePreview(hash) {
   return {
     '#practice': lab,
+    '#woods': () => preset(63),
+    '#together': () => preset(64),
+    '#providence': () => preset(65),
+    '#rerolls': () => preset(25),
+    '#oppression': () => preset(26),
+    '#matching': () => preset(27),
+    '#benevolence': () => preset(66),
+    '#radiance': () => preset(67),
+    '#communion': () => preset(68),
+    '#duality-light': () => preset(69),
+    '#duality-dark': () => preset(70),
+    '#quiet-skies': () => preset(71),
+    '#lost-willow': () => preset(15),
     '#summit': () => preset(0),
     '#swap': () => preset(0),
+    '#architect': () => { preset(5); chooseArchitectPaths(); },
     '#leave': () => preset(8),
     '#give': () => preset(62),
     '#shepherd': () => preset(61),
@@ -194,6 +219,7 @@ function lab() {
     '<div class="practiceMenu"><div class="practiceIntro"><span class="muted">' +
       (journeyPreview ? 'Reloading resets this preview.' : 'Practice saves separately in this tab.') +
       '</span>' +
+      (canPreview && window.CelestialShowcase ? '<button onclick="CelestialShowcase.open()">UI Showcase</button>' : '') +
       (canPreview && typeof previewMoments === 'function' ? '<button onclick="previewMoments()">Journey moments</button>' : '') +
       '</div><details><summary>Set dice' + (before ? ' & stage cards' : '') + '</summary>' +
       (before || after
@@ -388,7 +414,15 @@ function previewPaths(hidden = null) {
     if (hidden !== null) roll(hidden === dark[0] ? [2, 5] : [5, 2]);
   });
 }
-function preset(i) {
+// Sender and recipient at the instant of the handoff. A Shepherd request
+// reverses their seats, but uses the same four starting hands as a gift.
+const guideHandoffs = ['Attuned','Guided'].flatMap(sender =>
+  ['Lost','Guided'].map(recipient => ({
+    id:sender.toLowerCase()+recipient, sender, recipient,
+    giving:sender === 'Attuned' ? 2 : 1, receiving:recipient === 'Lost' ? 0 : 1,
+  })));
+
+function preset(i, hands = guideHandoffs[0]) {
   practiceAction(() => {
     delete practice?.pathStudy;
     if (i === 48) return practiceFinalRoll('9/9', [9, 0, 5, -3]);
@@ -403,6 +437,44 @@ function preset(i) {
     s.slot = {};
     s.map = { 1: 8, 2: 9, 3: 11, 4: 10, '-1': 1, '-2': 2, '-3': 6, '-4': 0 };
     let giveTo = (j, ...ks) => (s.p[j].h = ks);
+    if (i === 71) {
+      s.revealed = s.spread.slice();
+      s.sky = s.revealed.at(-1);
+      giveTo(0, Guide.Seer);
+      s.slot[1] = Guide.Wanderer;
+    }
+    if (i === 63 || i === 64) {
+      me().x = 1;
+      s.p[1].x = i === 64 ? 1 : 0;
+      s.map[1] = Path.HiddenValley;
+      s.slot[1] = Guide.Guardian;
+      giveTo(0, Guide.Seer, Guide.Architect);
+      giveTo(1, Guide.Shepherd);
+    }
+    if (i === 69 || i === 70) {
+      giveTo(0, Guide.Weaver);
+      giveTo(1, Guide.Shepherd);
+      Object.assign(s.slot, { 1: Guide.Guardian, 2: Guide.Architect });
+      overrideSky(Sky.Duality);
+    }
+    if (i === 65 || i === 68) {
+      giveTo(0, Guide.Guardian, Guide.Martyr);
+      giveTo(1, Guide.Shepherd, Guide.Architect);
+      s.revealed = [Sky.Communion, Sky.Radiance, Sky.Providence];
+      s.sky = Sky.Providence;
+    }
+    if (i === 66) {
+      me().x = 1;
+      [s.map[1], s.map[4]] = [s.map[4], s.map[1]];
+      s.slot[1] = Guide.Architect;
+      giveTo(0, Guide.Martyr);
+      overrideSky(Sky.Benevolence);
+    }
+    if (i === 67) {
+      giveTo(0, Guide.Guardian);
+      Object.assign(s.slot, { 1: Guide.Weaver, 2: Guide.Seer });
+      overrideSky(Sky.Radiance);
+    }
     if (i === 0) {
       me().x = 4;
       giveTo(0, 1, 6);
@@ -436,8 +508,7 @@ function preset(i) {
       Object.assign(s.slot, { 1: 6, 2: 4, 3: 7, 4: 2, 5: 5 });
       if (i === 20) {
         me().x = -1;
-        s.revealed = [Sky.Undertow, Sky.Duality];
-        s.sky = Sky.Duality;
+        overrideSky(Sky.Undertow);
       }
     }
     if (i === 5) {
@@ -597,19 +668,17 @@ function preset(i) {
       me().x = -1;
       giveTo(0, Guide.Weaver, Guide.Alchemist);
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
-      s.revealed = [Sky.Providence, Sky.Duality];
-      s.sky = Sky.Duality;
+      overrideSky(Sky.Providence);
     }
     if (i === 26) {
       me().x = 2;
       giveTo(0, Guide.Weaver);
       Object.assign(s.slot, { 1: Guide.Guardian, 2: Guide.Seer });
-      s.revealed = [Sky.Oppression, Sky.Duality];
-      s.sky = Sky.Duality;
+      overrideSky(Sky.Oppression);
     }
     if (i === 27) {
       me().x = -2;
-      giveTo(0, Guide.Alchemist);
+      giveTo(0, Guide.Alchemist, Guide.Weaver);
       giveTo(1, Guide.Shepherd);
       Object.assign(s.slot, { 1: Guide.Martyr, 2: Guide.Wanderer });
       overrideSky(Sky.Duality);
@@ -754,17 +823,21 @@ function preset(i) {
       // The watcher can help a Lost traveler without leaving the Light Path.
       me().x = 2;
       s.p[1].x = -2;
-      giveTo(1, Guide.Guardian, Guide.Wanderer);
+      giveTo(1, ...[Guide.Guardian, Guide.Wanderer].slice(0, hands.giving));
+      if (hands.receiving) giveTo(0, Guide.Seer);
       Object.assign(s.slot, { 1: Guide.Weaver, 2: Guide.Shepherd });
+      // Keep the donor’s chosen hand intact when the remaining cards are dealt.
+      if (hands.giving + hands.receiving === 1) giveTo(2, Guide.Wanderer);
       overrideSky(Sky.Transcendence);
     }
     if (i === 62) {
-      // Four players on one screen. The first recipient can accept both,
-      // while the others have room for one each.
+      // Share the same four-traveler position across local and room offers.
       s.localPlayers = arr(4, j => 'Player ' + (j + 1));
-      giveTo(0, Guide.Seer, Guide.Guardian);
+      giveTo(0, ...[Guide.Seer, Guide.Guardian].slice(0, hands.giving));
+      if (hands.receiving) giveTo(1, Guide.Weaver);
       giveTo(2, Guide.Wanderer);
-      giveTo(3, Guide.Architect);
+      if (hands.giving + hands.receiving < 3) giveTo(3, Guide.Architect);
+      if (hands.giving === 1 && !hands.receiving) s.p[2].h.push(Guide.Guardian);
     }
     if (i === 61) {
       // A watching Shepherd can send either companion across the board.
@@ -809,6 +882,12 @@ function preset(i) {
       return;
     }
     log('Practice position.');
+    if (i === 63 || i === 64) return roll([4, 3]);
+    if (i === 65 || i === 71) return roll([1, 1]);
+    if (i === 66) return roll([2, 5]);
+    if (i === 67) return roll([5, 2]);
+    if (i === 68) return roll([3, 3]);
+    if (i === 69 || i === 70) return roll(i === 69 ? [5, 2] : [2, 5]);
     if ([16, 21, 22, 40, 61, 62].includes(i)) return;
     if ([32, 51, 52, 53, 57].includes(i)) return roll([5, 2]);
     if (i === 43) return roll([6, 2]);
@@ -822,8 +901,8 @@ function preset(i) {
     if (i === 34 || i === 35) return roll([6, 2]);
     if (i === 23) return roll([2, 6]);
     if (i === 24) return roll([4, 2]);
-    if (i === 25) return roll([1, 5]);
-    if (i === 26) return roll([6, 4, 3, 5]);
+    if (i === 25) return roll([3, 5]);
+    if (i === 26) return roll([6, 6, 3]);
     if (i === 27) return roll([6, 6]);
     if (i === 28) return roll([4, 5]);
     if (i === 29) return roll([4, 3]);
@@ -857,7 +936,7 @@ function momentScenes() {
   const upward = { dice: light, to: 1 };
   add('A fall', 'fall', fall);
   add('A hard fall', 'hardFall', { dice: hard, to: -2, other: 0 });
-  add('An empty landing', 'empty', { ...vacant, to: -2 });
+  add('An empty landing', 'empty', { ...vacant, to: -2, other: 0 });
   add('Undertow', 'undertow', { dice: down, to: -2, other: 0, sky: Sky.Undertow });
   const cloud = { dice: down, from: 1, path: Path.GlassRidge, to: -1 };
   add('Cloud’s Edge', 'cloud', cloud);
@@ -878,7 +957,9 @@ function momentScenes() {
   }
 
   group = 'Walking together';
-  add('Unexpected company', [['company', 1]], { ...vacant, to: -2, other: -2 });
+  add('A helping hand after an extra step', [
+    ['catchGet', 0, 'Falling'], ['catchGive', 1, 'Helping'], ['company', 2, 'Watching'],
+  ], { ...vacant, to: -2, other: -2, party: -2 });
   add('Descending to join a traveler', [['together', 1]], { other: -1, dice: light, to: -1 });
   add('Leaving a Guide behind', 'leave', { from: -1, empty: -1, act: () => commands.leaveGuide(Guide.Seer) });
   add('Two escapes in succession', 'escapePair', {
@@ -887,12 +968,11 @@ function momentScenes() {
   add('Four at the brink', 'four', { ...fall, from: -4, to: -5, other: -5, party: -5 });
 
   group = 'Sharing Guides';
-  for (const [giver, hand] of [['Attuned', [Guide.Seer, Guide.Weaver]], ['Guided', [Guide.Seer]]]) {
-    for (const [recipient, otherHand] of [['Lost', []], ['Guided', [Guide.Alchemist]]]) {
-      const key = giver.toLowerCase() + recipient;
-      add(giver + ' to ' + recipient, pair(key + 'Give', key + 'Get', 0),
-        { hand, otherHand, other: 0, party: -1, act: () => commands.give(1, Guide.Seer) });
-    }
+  for (const {id,sender,recipient,giving,receiving} of guideHandoffs) {
+    add(sender + ' to ' + recipient, pair(id + 'Give', id + 'Get', 0), {
+      hand:[Guide.Seer, Guide.Weaver].slice(0,giving), otherHand:receiving ? [Guide.Alchemist] : [],
+      other: 0, party: -1, act: () => commands.give(1, Guide.Seer),
+    });
   }
   add('Shepherd · send a Guide', pair('attunedLostGive', 'attunedLostGet', 0, 'Sending', 'Receiving'), {
     other: -2, otherHand: [], hand: [Guide.Shepherd, Guide.Seer], act: () => commands.give(1, Guide.Seer, true),
@@ -996,6 +1076,16 @@ function momentScenes() {
   add('Descend', 'descend', {
     from: 5, to: 4, guided: [1, 2, 3, 4, 5], dice: down, act: commands.resolveTest,
   });
+  // Append the new scenes to preserve the existing rehearsal numbers.
+  group = 'Sharing Guides';
+  for (const {id,sender,recipient,giving,receiving} of guideHandoffs) {
+    add('Shepherd request · ' + sender + ' to ' + recipient,
+      pair(id + 'Answer', id + 'Get', 1, 'Donor', 'Requester'), {
+        from:1, other:-2, watcher:Guide.Shepherd, sky:Sky.Transcendence,
+        hand:receiving ? [Guide.Alchemist] : [], otherHand:[Guide.Seer, Guide.Weaver].slice(0,giving),
+        act: () => commands.requestGuide(1, Guide.Seer),
+      });
+  }
   return scenes;
 }
 
@@ -1015,7 +1105,11 @@ function stageMoment(setup, names) {
   s.p[0].h = [...hand];
   s.p[1].h = [...otherHand];
   s.slot = {};
-  for (const x of new Set([...guided, ...positions.filter(x => x > 0)])) s.slot[x] = cards.shift();
+  if (setup.watcher != null) {
+    cards.splice(cards.indexOf(setup.watcher), 1);
+    s.slot[from] = setup.watcher;
+  }
+  for (const x of new Set([...guided, ...positions.filter(x => x > 0)])) s.slot[x] ??= cards.shift();
   const vacancies = Array.isArray(empty) ? empty : [empty];
   for (let x = -darkLimit(); x < 0; x++) {
     if (!vacancies.includes(x) && cards.length) s.slot[x] = cards.shift();
@@ -1079,12 +1173,12 @@ function previewMoments() {
   panel.innerHTML =
     '<div class="momentLibrary"><label for="momentGroup">Moments</label>' +
     '<select id="momentGroup" aria-label="Choose a topic"></select>' +
-    '<button id="momentExit" title="Exit preview (Esc)">Exit</button>' +
+    '<button id="momentExit" aria-label="Exit preview (Esc)">Exit</button>' +
     '<span id="momentNumber"></span><select id="momentScene" aria-label="Choose a moment"></select></div>' +
     '<div id="momentViews" role="group" aria-label="Traveler’s perspective"></div>' +
-    '<div class="momentButtons"><button id="momentBack" title="Previous moment (Left)">Back</button>' +
-    '<button id="momentPlay" title="Replay (R)">Replay</button>' +
-    '<button id="momentNext" title="Next moment (Right)">Next</button></div>';
+    '<div class="momentButtons"><button id="momentBack" aria-label="Previous moment (Left)">Back</button>' +
+    '<button id="momentPlay" aria-label="Replay (R)">Replay</button>' +
+    '<button id="momentNext" aria-label="Next moment (Right)">Next</button></div>';
   document.body.append(panel);
   const topic = $('momentGroup'), picker = $('momentScene'), views = $('momentViews');
   const groups = new Map();
@@ -1179,16 +1273,16 @@ function previewMoments() {
   topic.onchange = () => {
     const last = lastPlayed.get(topic.value);
     playScene(last?.index ?? groups.get(topic.value)[0], last?.viewer);
-    $('momentPlay').focus({preventScroll:true});
+    window.CelestialControls.focusEntry($('momentPlay'), {preventScroll:true});
   };
   picker.onchange = () => {
     playScene(Number(picker.value));
-    $('momentPlay').focus({preventScroll:true});
+    window.CelestialControls.focusEntry($('momentPlay'), {preventScroll:true});
   };
   $('momentExit').onclick = exit;
   $('momentBack').onclick = () => step(-1);
   $('momentPlay').onclick = () => playScene(index, viewer);
   $('momentNext').onclick = () => step(1);
   playScene(0);
-  $('momentPlay').focus({preventScroll:true});
+  window.CelestialControls.focusEntry($('momentPlay'), {preventScroll:true});
 }

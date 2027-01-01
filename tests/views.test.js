@@ -193,6 +193,54 @@ test('Practice and Moments links open on development and restore the selected sc
   }
 });
 
+test('UI Showcase uses the hosted decision buttons without connecting and stays out of production',()=>{
+  const {context,document,flush,run}=boot(storage(),true,undefined,{search:'?preview=1',hash:'#practice'});
+  const preview=(kind,role)=>{
+    context.CelestialShowcase.present('room-'+kind,role);
+    flush();
+    assert.ok(run('!session.socket && online.match.decision===1'));
+  };
+  for (const kind of ['gift','send']) {
+    preview(kind,'actor');
+    assert.ok(document.querySelector('.stage .actionButton.withdraw'));
+    preview(kind,'owner');
+    assert.equal(document.querySelectorAll('.stage .controls .actionButton').length,2);
+    const guide=run('online.match.prompt.guide');
+    document.querySelector('.stage .actionButton.primary').click();
+    assert.ok(run('!online && !session && s.p[1].h.includes('+guide+')'));
+  }
+  preview('guardian','actor');
+  assert.equal(document.querySelectorAll('.stage .controls button').length,0);
+  preview('guardian','owner');
+  assert.equal(document.querySelectorAll('#quickActions .catchChoice').length,2);
+  assert.equal(document.querySelector('#quickActions [data-option="back"]'),null);
+  assert.match(document.querySelector('.stage').insertedMarkup,/>Place Guardian<.*>Keep Guardian</s);
+  const production=boot(storage(),true,undefined,{production:true,search:'?preview=1',hash:'#showcase'});
+  assert.equal(production.context.CelestialShowcase,undefined);
+  assert.equal(production.context.showcaseCases,undefined);
+});
+
+test('The Oathstone showcase exposes every legal Light step after Providence',()=>{
+  const {context,document,flush,run}=boot(storage(),true,undefined,{search:'?preview=1',hash:'#practice'});
+  const action=key=>document.querySelector('#quickActions [data-option="'+key+'"]');
+  for(let face=1;face<=6;face++){
+    context.CelestialShowcase.present('benevolence','oathstone-pair');
+    action('bless').click();
+    action('quiet').click();
+    run('die=()=>'+face);
+    run('play("change",skyname(Sky.Providence),0)');
+    flush();
+    assert.ok(run('s.revealed.length===1 && active(Sky.Radiance)'));
+    const targets=document.querySelectorAll('.landingRow button').filter(b=>+b.dataset.landing>1);
+    assert.deepEqual(targets.map(b=>+b.dataset.landing),face===1?[]:face===6?[2,3,4]:[2,3]);
+    if(face===1)assert.ok(action('clearSky'));
+    else{
+      targets[0].click();
+      assert.ok(run('s.phase==="offer" && s.to===2 && offers().some(([i,k])=>i===s.a && k===Guide.Guardian)'));
+    }
+  }
+});
+
 function choose(client,which) {
   const pick=client.document.querySelector('.viewPicker [data-view="'+which+'"]');
   assert.ok(pick);
@@ -780,7 +828,7 @@ test('Hosted Table and Skyward keep the same turn, actions, die bonus, settings 
     assert.equal(document.body.classList.contains('is-world'),which==='skyward');
     assert.equal(!!$('turnTools'),which==='skyward');
     const note=run('stage(null,pathChoices())');
-    assert.match(note,which==='skyward'?/Leap \+ Wanderer \+ Radiance \+ Dawn’s Passage · up to 5 steps/:/Light 6 win/);
+    assert.match(note,which==='skyward'?/Leap \+ Radiance \+ Wanderer \+ Dawn’s Passage · up to 5 steps/:/Light 6 win/);
     assert.ok(!note.includes('Light 6 +1'));
     assert.equal(run('pathChoices().some(p=>p.x===3)'),true);
   }
@@ -872,17 +920,17 @@ test('Both collections use neutral Guides, Path rules without flavor and Celesti
     run('closeDialog()');
   }
 });
-test('The Willow shows when a Lost traveler is sheltered and a guided third step stops Undertow',()=>{
+test('The Willow shows the Lost traveler’s Light bonus and a guided third step stops Undertow',()=>{
   const client=boot(storage(),true),{run}=client;
   run('playLocal()');
   for(const which of ['skyward','table']){
     run('setup()');choose(client,which);
     run('closeDialog();preset(15)');
-    assert.match(run('travelerStatus(s.a)'),/Lost · Sheltered/);
-    assert.match(run('pathStatus(here())'),/Dark gains no bonus/);
+    assert.match(run('travelerStatus(s.a)'),/Lost · \+1 Light/);
+    assert.match(run('pathStatus(here())'),/adds \+1 to Light instead of Dark/);
     run('begin();pickUp();roll([4,5])');
-    assert.match(run('travelerStatus(s.a)'),/Guided · \+1 Light/);
-    assert.match(run('pathStatus(here())'),/adds \+1 to Light/);
+    assert.match(run('travelerStatus(s.a)'),/>Guided<\/span>/);
+    assert.equal(run('pathStatus(here())'),'');
     run('preset(15);resetSpread(Sky.Eclipse)');
     assert.match(run('travelerStatus(s.a)'),/Lost · \+1 Dark/);
     run('preset(54)');
@@ -929,20 +977,21 @@ test('The Fool updates the watch light, Path reading and offered actions after a
   assert.doesNotMatch(reading(),/No one here is watching the stars/);
   assert.ok(!tools().includes('keepWatch'));
 });
-test('Both views keep local giving and die changes during a Fall and restore transfers on a new result',()=>{
+test('Both views keep transfers and die changes during a Fall and restore the Architect on a Light win',()=>{
   const client=boot(storage(),true),{run,document}=client;
   run('playLocal()');
   for(const which of ['skyward','table']){
     run('setup()');choose(client,which);
     run('closeDialog();preset(44)');
-    const extra=()=>document.querySelectorAll('.stage .extra button').map(b=>b.className);
+    const extra=()=>document.querySelectorAll('.stage .extra button').map(b=>b.className.replace('actionButton ',''));
     for(const dice of [[1,5],[1,6]]){
       run('keep(['+dice+']);render()');
-      assert.deepEqual(extra(),['give']);
+      assert.deepEqual(extra(),['give','take','swap']);
       assert.ok(run('canUse(Guide.Weaver) && diceActions().length===4'));
       assert.match(run('guideReason(Guide.Architect,s.a)'),/Resolve the Fall/);
       run('keep([5,2]);render()');
       assert.deepEqual(extra(),['borrow','give','take','swap']);
+      assert.ok(run('turnChoices().some(c=>c.key==="borrow" && c.guide===Guide.Architect && c.title==="Swap Paths")'));
     }
   }
 });
@@ -1105,6 +1154,107 @@ test('A guest can choose Skyward, a host can stay on Table, and switching keeps 
   assert.equal(b.run('s.p[1].h.length'),2);
 });
 
+for(const lost of [false,true])test(lost
+  ? 'The Martyr helps a Lost traveler and only their controller advances after landing'
+  : 'The Martyr keeps both screens on the offering until consent, then cuts to the donor and follows the Guide',async t=>{
+  const rooms=createRooms({createMatch(names){
+    const game=createMatch(names).checkpoint().game;
+    Object.assign(game,{phase:'after',dice:[5,2],rolled:true,slot:{'-1':3,'-3':4,'-4':8,'-5':0}});
+    const hands=lost?[[],[5],[1,2],[6,7]]:[[2,7],[5],[1],[6]];
+    game.p.forEach((p,i)=>{p.h=hands[i]});
+    game.p[1].x=-3;
+    game.seen[-3]=game.known[-3]=true;
+    return createMatch(names,game);
+  }});
+  t.after(rooms.shutdown);
+  const host=await rooms.request('create',{name:'Ada'});
+  const guest=await rooms.request('join',{name:'Kai',code:host.code});
+  await rooms.request('ready',{...guest,ready:true});
+  await rooms.request('start',host);
+  const connect=async player=>{
+    let view;
+    const c=boot(storage(),false,undefined,{production:true,observeView:v=>view=v});
+    c.context.sent=[];
+    c.context.setTimeout=(fn,ms)=>{
+      if(ms===720 || ms===140)c.context.advanceTurn=fn;
+      return fn;
+    };
+    c.context.clearTimeout=fn=>{if(c.context.advanceTurn===fn)c.context.advanceTurn=null};
+    c.context.received=await rooms.request('state',player);
+    c.run('session={ready:true,offering:null,outbox:[]};requestRoom=(path,data)=>{sent.push(data);return new Promise(()=>{})};receiveRoom(received,true)');
+    c.flush();
+    return {...c,player,view:()=>view,action:id=>c.document.querySelector('[data-option="'+id+'"]')};
+  };
+  const caller=await connect(host),donor=await connect(guest);
+  const choose=async (client,btn,name,args)=>{
+    Element.trigger=client.run;
+    btn.click();
+    const sent=client.context.sent.shift();
+    assert.deepEqual(structuredClone(sent.action),{name,args});
+    await rooms.request('act',{...client.player,...sent});
+    for(const c of [caller,donor]){
+      c.context.received=await rooms.request('state',c.player);
+      c.run('receiveRoom(received)');
+      c.flush(16);
+    }
+  };
+  const target=caller.run('CelestialScene.worldPoint(1)[0]');
+  const request=async()=>{
+    await choose(caller,caller.document.querySelector('[data-landing="1"]'),'move',[1]);
+    for(const id of ['offer-2','offer-7'])assert.equal(!!caller.action(id),!lost);
+    assert.ok(!donor.action('accept'));
+    await choose(caller,caller.action('offer-5'),'offer',[1,5]);
+    assert.ok(caller.action('withdraw') && !caller.action('accept'));
+    assert.ok(donor.action('accept') && donor.action('decline') && !donor.action('withdraw'));
+    for(const id of ['accept','decline'])assert.ok(donor.action(id).classList.contains('actionButton'));
+    for(const c of [caller,donor]){
+      for(let i=0;i<22;i++)c.flush(64);
+      assert.ok(Math.abs(c.view().x-target)<.01,'camera stays on the destination');
+      assert.ok(c.run('s.p[1].h[0]===5 && !s.seen[1] && s.phase==="offer"'));
+    }
+  };
+  await request();
+  await choose(caller,caller.action('withdraw'),'withdraw',[]);
+  assert.ok(!donor.action('accept') && caller.run('s.phase==="after" && !s.martyrDeclined'));
+  await request();
+  const origin=donor.run('CelestialScene.seatAt(CelestialScene.snapshot([]),1)[0]');
+  await choose(donor,donor.action('accept'),'respond',[true]);
+  for(const c of [caller,donor]){
+    assert.ok(c.run('s.p[1].h.length===0 && s.slot[1]===5 && here()===1'));
+    assert.ok(Math.abs(c.view().x-origin)<.01,'camera cuts to donor before the pulse');
+    const duration=c.run('CelestialScene.giftDuration(true,4)');
+    c.flush(duration*.5-16);
+    assert.ok(c.view().guideRoute && c.view().x>origin+.1 && c.view().x<target-.1,'travels with the Guide');
+    c.flush(duration*.31);
+    assert.ok(Math.abs(c.view().x-target)<.01,'arrives with the Guide');
+  }
+  assert.ok(!donor.context.advanceTurn);
+  assert.deepEqual(Array.from(caller.run('turnChoices().map(c=>c.key)')),lost?[]:['swap']);
+  assert.equal(caller.run('onlyEndTurnLeft()'),lost);
+  assert.equal(donor.run('onlyEndTurnLeft()'),false);
+  if(!lost){
+    assert.ok(!caller.context.advanceTurn);
+    assert.ok(caller.action('swap') && !caller.action('endTurn').hidden);
+    return;
+  }
+  caller.context.advanceTurn();
+  assert.equal(caller.context.sent.length,0,'the traveler is still moving');
+  for(let i=0;i<55 && !caller.context.sent.length;i++){
+    caller.flush(120);donor.flush(120);caller.context.advanceTurn();
+  }
+  assert.equal(caller.context.sent.length,1);
+  const action=caller.context.sent[0];
+  assert.deepEqual(structuredClone(action.action),{name:'nextTurn',args:[]});
+  await rooms.request('act',{...host,...action});
+  for(const c of [caller,donor]){
+    c.context.received=await rooms.request('state',c.player);
+    c.run('receiveRoom(received)');
+    c.flush();
+    assert.equal(c.run('s.a'),1);
+    assert.equal(!!c.$('rollDice'),c===donor);
+  }
+});
+
 test('A room Shepherd request holds the donor in view and commits only the chosen Guide',async t=>{
   const rooms=createRooms({createMatch(names){
     const game=createMatch(names).checkpoint().game;
@@ -1160,8 +1310,9 @@ test('A room Shepherd request holds the donor in view and commits only the chose
     assert.ok(c.$('modal').open);
     assert.equal(c.$('shepherdChoice').dataset.seat,'0');
     assert.ok(c.$('modal').insertedMarkup.includes(c.run('who(0)')+' is asking you for a guide.'));
-    assert.match(c.$('modal').insertedMarkup,/>Accept<.*>Decline</s);
-    assert.doesNotMatch(c.$('modal').insertedMarkup,/Send the/);
+    const choices=c.$('shepherdActions').children;
+    assert.deepEqual(choices.map(b=>b['aria-label']),['Accept','Decline']);
+    assert.ok(choices.every(b=>b.classList.contains('actionButton')));
     assert.equal(c.context.sent.length,0);
   };
   donor.press('r');
@@ -1190,7 +1341,8 @@ test('A room Shepherd request holds the donor in view and commits only the chose
     assert.equal(donor.document.activeElement,donor.$('shepherdActions').firstChild);
     assert.ok(donor.press('f',{target:donor.document.activeElement}));
     assert.ok(donor.$('modal').open);
-    assert.match(donor.$('modal').insertedMarkup,/Which guide will you send.*Send the Seer.*Send the Weaver/s);
+    assert.match(donor.$('modal').insertedMarkup,/Which guide will you send/);
+    assert.deepEqual(donor.$('shepherdActions').children.map(b=>b['aria-label']),['Send the Seer','Send the Weaver']);
     assert.equal(donor.context.sent.length,0);
     donor.settle();onSeat(donor,0);
     assert.equal(donor.run('usedGuide(Guide.Shepherd)'),false);
@@ -1223,7 +1375,8 @@ test('A room Shepherd request holds the donor in view and commits only the chose
   await update(donor,'respond',[true,0]);
   // No interpolation from the distant requester on the donor's first frame.
   const first=donor.view().x;
-  assert.ok(first<position(donor,0)-1 && first>position(donor,1)+1);
+  assert.ok(donor.view().guideRoute && Math.abs(first-position(donor,1))<.01);
+  assert.ok(caller.view().guideRoute && Math.abs(caller.view().x-position(caller,1))<.01);
   donor.flush(64);
   assert.equal(donor.view().x,first);
   for(const c of [caller,donor]){
@@ -1476,7 +1629,7 @@ test('Creating shares only the four equipped sprites, joining shares none, and r
   assert.equal(sent[1][0],'join');
   assert.deepEqual(Object.keys(sent[1][1]).sort(),['code','joinRetry','name']);
   assert.deepEqual(structuredClone(guest.run('online.looks')),lineup);
-  assert.equal(guest.document.querySelector('[data-lobbyface="1"]').title,'Vega');
+  assert.equal(guest.document.querySelector('[data-lobbyface="1"]')['aria-label'],'Vega');
   assert.equal(guest.$('seatName1').textContent,'Kai');
   await rooms.request('ready',{...guest.run('session.auth'),ready:true});
   const started=await rooms.request('start',host.run('session.auth'));
@@ -1940,7 +2093,7 @@ test('Guests equip only their seats and share a look through the lobby and in-ga
   await b.$('outfitUse').onclick();
   assert.deepEqual(sent,[['room','appearance',{seat:3,look:travelerDesign}]]);
   for(const client of [a,b]){
-    assert.equal(client.document.querySelector('[data-lobbyface="3"]').title,'Vega');
+    assert.equal(client.document.querySelector('[data-lobbyface="3"]')['aria-label'],'Vega');
     assert.equal(client.$('seatName3').textContent,'Kai');
     assert.equal(client.run('CelestialWorld.styleFor(3).name'),'Vega');
     assert.equal(client.run('online.revision'),0);
@@ -2058,7 +2211,7 @@ test('Travelers dock without losing desktop layout or position when a screen get
     resize(w,h);
     assert.equal(panel.dataset.layout,layout);
     assert.equal(toggle.hidden,!next);
-    if(next)assert.ok(toggle.title.endsWith('Switch to '+next));
+    if(next)assert.ok(toggle['aria-label'].endsWith('Switch to '+next));
     assert.equal(grip.disabled,!drag);
     assert.equal(panel.classList.contains('floating'),drag);
     assert.equal(pref(),'row');
@@ -2119,7 +2272,7 @@ test('Journey menu keeps the introduction short and groups keyboard shortcuts by
   assert.ok(shortcuts>=0);
   document.querySelector('[data-way="'+shortcuts+'"]').click();
   const sheet=run('page.html');
-  assert.match(sheet,/Roll, end your turn, or go back/);
+  assert.match(sheet,/Roll both dice/);
   assert.match(sheet,/Toggle the Atlas/);
   for(const key of ['Space','Esc','F','C','M','V','G','R','I','J','K','L','1–4','Enter'])assert.ok(sheet.includes('<kbd>'+key+'</kbd>'),key);
   assert.equal(document.activeElement,$('backToMenu'));
@@ -2344,7 +2497,7 @@ test('Space respects a focused HUD control, rolls from the board and cannot inte
   run('setTravelPending(true)');press(' ');run('setTravelPending(false)');
   roll.disabled=true;press(' ');roll.disabled=false;
   assert.equal(run('JSON.stringify(s)'),before);
-  assert.ok(!press(' ',{target:hud}),'the focused menu keeps its native keyboard action');
+  assert.ok(press(' ',{target:hud}),'Space does not open the focused menu');
   assert.equal(run('JSON.stringify(s)'),before);
   assert.ok(press(' ',{target:document.body}));flush();
   assert.ok(run('s.dice && s.phase!=="before"'));
@@ -2533,7 +2686,7 @@ test('Thresholds distinguish board retreats, Balance, escapes and final confirma
   const choose=n=>document.querySelector('[data-landing="'+n+'"]');
   const set=code=>{run(code+';render()');flush()};
   set('preset(56)');
-  assert.match(stage(),/class="primary thresholdConfirm Dark"[^>]*>Confirm Dark</);
+  assert.match(stage(),/class="actionButton primary thresholdConfirm Dark"[^>]*>Confirm Dark</);
   set('preset(51)');
   assert.match(stage(),/data-outcome="Light">Escape</);
   assert.doesNotMatch(stage(),/Confirm Light|Escape ·|step/i);
@@ -2541,18 +2694,18 @@ test('Thresholds distinguish board retreats, Balance, escapes and final confirma
   assert.equal(run('pathChoices().map(r=>landingPreview(r).detail).join()'),'Escape,Escape');
   set('overrideSky(Sky.Harmony);keep([4,5])');
   assert.match(stage(),/data-outcome="Harmony">Balance \+ Harmony · Escape</);
-  assert.match(stage(),/class="primary thresholdConfirm Harmony"[^>]*>Confirm Harmony</);
+  assert.match(stage(),/class="actionButton primary thresholdConfirm Harmony"[^>]*>Confirm Harmony</);
   assert.equal(run('pathChoices().length'),0);
   document.querySelector('.stage .controls .primary').click();flush();
   assert.ok(run('here()===-4 && s.phase==="done"'));
   set('preset(51);s.p[0].x=0');
   assert.match(stage(),/data-outcome="Light">Escape</);
-  assert.match(stage(),/class="primary thresholdConfirm Light"[^>]*>Confirm Light</);
+  assert.match(stage(),/class="actionButton primary thresholdConfirm Light"[^>]*>Confirm Light</);
   set('preset(50)');
-  assert.match(stage(),/class="primary thresholdConfirm Light"[^>]*>Confirm Light</);
+  assert.match(stage(),/class="actionButton primary thresholdConfirm Light"[^>]*>Confirm Light</);
   set('overrideSky(Sky.Harmony);keep([5,4])');
   assert.match(stage(),/data-outcome="Harmony">Balance \+ Harmony · Take the final step\.</);
-  assert.match(stage(),/class="primary thresholdConfirm Harmony"[^>]*>Confirm Harmony</);
+  assert.match(stage(),/class="actionButton primary thresholdConfirm Harmony"[^>]*>Confirm Harmony</);
   set('overrideSky(-1);keep([5,4])');
   assert.match(stage(),/data-outcome="Balance">Balance · No steps</);
   assert.ok(choose(5));
@@ -2608,10 +2761,10 @@ test('Skyward colors roll results and keeps Retrace available without a duplicat
   assert.match(stage(),/Stride · 1 step</);
   assert.doesNotMatch(stage(),/↶|The Waystone/);
   run('preset(43)');
-  assert.match(stage(),/Leap \+ Wanderer \+ Radiance \+ Dawn’s Passage · up to 5 steps</);
+  assert.match(stage(),/Leap \+ Radiance \+ Wanderer \+ Dawn’s Passage · up to 5 steps</);
   run('online={you:"guest",seats:s.p.map(()=>"host"),players:[{id:"host",name:"Host"}],match:{game:s,decision:s.a}}');
   assert.equal(run('pathChoices().length'),0);
-  assert.match(stage(),/Leap \+ Wanderer \+ Radiance \+ Dawn’s Passage · up to 5 steps</);
+  assert.match(stage(),/Leap \+ Radiance \+ Wanderer \+ Dawn’s Passage · up to 5 steps</);
   run('online=null');
   run('preset(11);keep([2,6])');
   assert.match(stage(),/Hard Fall \+ Undertow \+ Cloud’s Edge · 4 steps</);
@@ -2713,7 +2866,7 @@ test('Path windows use a separate Guide heading, keep the empty status brief and
   const {run}=boot(undefined,true);
   run('playLocal();CelestialWorld.setView(true);preset(5)');
   const read=x=>run('pathReadingMarkup('+x+',"")');
-  assert.equal(run('paths[Path.WeepingWillow][1]'),'If Lost, ignore the +1 to Dark. If Guided, add +1 to Light.');
+  assert.equal(run('paths[Path.WeepingWillow][1]'),'While Lost, ignore the +1 to Dark and add +1 to Light.');
   run('s.map[-1]=Path.WeepingWillow;s.origin=-1;me().x=-1;me().h=[Guide.Seer,Guide.Weaver];s.revealed=[];s.phase="after";s.dice=[4,5]');
   assert.equal(run('pathStatus(-1)'),'');
   run('s.origin=0;me().x=0');
@@ -2751,27 +2904,36 @@ test('Architect keyboard preview shows the Path effect and preserves the pending
   assert.ok(run('usedGuide(Guide.Architect)'));
 });
 
-test('Space selects only Back for offers and local catches and respects focused controls',()=>{
-  const {run,$,press,flush}=boot(undefined,true);
+test('Space leaves offers and local catches untouched, even on a focused decision button',()=>{
+  const {run,$,press,flush,document}=boot(undefined,true);
   run('playLocal();CelestialWorld.setView(true)');
   for(const [id,x,phase] of [[3,1,'offer'],[4,-2,'catch']]){
     run('preset('+id+')');flush();
     const roll=run('JSON.stringify(s)');
     run('play("move",'+x+')');flush();
     assert.equal(run('s.phase'),phase);
-    const back=$('backMove');
-    assert.equal(back['aria-keyshortcuts'],'Space');
+    const back=$('backMove') || run(`document.querySelector('#quickActions [data-option="back"]')`);
+    assert.ok(back);
+    assert.equal(back['aria-keyshortcuts'],undefined);
     press(' ',{repeat:true});
     $('hud-menu').click();press(' ');run('closeDialog()');
-    assert.ok(!press(' ',{target:$('hud-menu')}));
+    assert.ok(press(' ',{target:$('hud-menu')}));
     assert.equal(run('s.phase'),phase);
     assert.ok(press(' ',{target:back}));flush();
+    assert.equal(run('s.phase'),phase);
+    if(phase==='catch'){
+      const choices=$('quickActions').querySelectorAll('.catchChoice');
+      assert.equal(choices.length,2);
+      assert.match(document.querySelector('.stage').insertedMarkup,/>Place Guardian<.*>Fall to Dark II<.*>Back</s);
+      assert.equal($('quickActions').querySelectorAll('button').at(-1),back);
+    }
+    back.click();flush();
     assert.equal(run('JSON.stringify(s)'),roll);
     assert.equal($('backMove'),null);
   }
 });
 
-test('Space ends a turn with or without a Guide pickup and never rolls for the next traveler on repeat',()=>{
+test('Space never ends a turn before or after a Guide pickup',()=>{
   const {run,$,press,flush}=boot(undefined,true);
   run('playLocal();CelestialWorld.setView(true)');
   for(const take of [false,true]){
@@ -2780,7 +2942,7 @@ test('Space ends a turn with or without a Guide pickup and never rolls for the n
     assert.equal(run('s.phase'),'discover');
     if(take)run('play("discover",s.a)');
     assert.equal(run('s.phase'),take?'done':'discover');
-    assert.equal($('endTurn')['aria-keyshortcuts'],'Space');
+    assert.equal($('endTurn')['aria-keyshortcuts'],undefined);
     const before=run('JSON.stringify(s)');
     run('setTravelPending(true)');press(' ');run('setTravelPending(false)');
     press(' ',{repeat:true});
@@ -2788,6 +2950,8 @@ test('Space ends a turn with or without a Guide pickup and never rolls for the n
     $('hud-menu').click();press(' ');run('closeDialog()');
     assert.equal(run('JSON.stringify(s)'),before);
     assert.ok(press(' '));flush();
+    assert.equal(run('s.a'),0);
+    $('endTurn').click();flush();
     assert.equal(run('s.a'),1);
     assert.equal(run('s.phase'),'before');
     assert.equal(run('slot(s.p[0].x)'),!take);
@@ -2932,7 +3096,7 @@ test('Skyward suppresses reactions for both star flights, Shepherd and Architect
     const reveal='play("reveal",s.spread.findIndex(k=>!s.revealed.includes(k)))';
     for(const [preset,action,duration] of [
       [null,reveal,3120],[6,reveal,2200],
-      [46,'play("stay");play("requestGuide",1,Guide.Weaver)',run('CelestialProfile.data.giftTime')+900],
+      [46,'play("stay");play("requestGuide",1,Guide.Weaver)',run('CelestialScene.giftDuration(true,6)')],
       [5,'play("swap",-2,-1)',1050]
     ]){
       if(preset!=null){run('preset('+preset+')');flush(3000);flush(16)}
@@ -2980,6 +3144,16 @@ test('Skyward holds Guide choices through two and three hops and recovery withou
   }
 });
 
+function radianceVisible({document,run},index=run('s.spread.indexOf(Sky.Radiance)')){
+  return document.querySelectorAll('.spread button')[index].classList.contains('face');
+}
+test('Reduced motion settles Radiance immediately when the traveler lands',()=>{
+  const client=boot(storage(),true),{run}=client;
+  run('playLocal();CelestialWorld.setView(true);preset(43);play("move",3);play("offer",s.a,hand()[0])');
+  assert.ok(run('here()===3 && !active(Sky.Radiance) && !travelPending()'));
+  assert.ok(!radianceVisible(client));
+  assert.equal(client.document.querySelector('.spentSky'),null);
+});
 test('Skyward keeps offers available before travel and cancels its wait on Undo or a view change',()=>{
   const client=boot(),{run,flush,document}=client;
   run('playLocal();CelestialWorld.setView(true);preset(43)');flush();
@@ -2987,14 +3161,27 @@ test('Skyward keeps offers available before travel and cancels its wait on Undo 
   assert.ok(run('s.phase==="offer" && !travelPending()'));
   run('play("offer",s.a,hand()[0])');
   assert.ok(run('s.phase==="done" && travelPending()'));
+  assert.ok(!run('active(Sky.Radiance)') && radianceVisible(client));
   const turn=run('s.turn');
   run('play("nextTurn")');
   assert.equal(run('s.turn'),turn);
   run('undo()');
+  assert.ok(run('active(Sky.Radiance)') && radianceVisible(client));
   assert.ok(run('s.phase==="offer" && !travelPending()'));
   flush(700);flush(16);reactionGate(client,false);
   const trip=run('CelestialScene.hopMotion([0,0,0],here(),3,0)');
-  run('play("offer",s.a,hand()[0])');flush(trip.end);
+  // The cinematic arc uses the board's light field instead of DOM controls.
+  run('const syncView=Skyward.sync; let arcBoard; Skyward.sync=(board,looks)=>syncView(arcBoard=board,looks)');
+  const arcLit=()=>run('!!arcBoard.lights[s.spread.indexOf(Sky.Radiance)]');
+  run('play("offer",s.a,hand()[0])');
+  flush(trip.end-trip.pause-1);
+  assert.ok(radianceVisible(client) && arcLit());
+  assert.equal(document.querySelector('.spentSky'),null);
+  flush(1);
+  assert.ok(!radianceVisible(client) && !arcLit());
+  assert.equal(document.querySelectorAll('.spentSky .lastLight').length,1);
+  assert.ok(document.querySelectorAll('.spread button')[run('s.spread.indexOf(Sky.Radiance)')].classList.contains('spentStar'));
+  flush(trip.pause);
   assert.equal(run('travelPending()'),false);
   // The traveler can act again while their offered Guide is still in flight.
   flush(run('CelestialProfile.data.giftTime')-trip.pause-1);
@@ -3022,7 +3209,7 @@ test('Skyward keeps transfers above the neutral sky action and the turn controls
   assert.ok(run('s.phase==="done" && !s.revealed.length'));
   assert.deepEqual(tray(),['give','take','swap','guide-4','endTurn']);
   assert.deepEqual(transfers(),['give','take','swap']);
-  assert.equal($('endTurn')['aria-keyshortcuts'],'Space');
+  assert.equal($('endTurn')['aria-keyshortcuts'],undefined);
   run('preset(1);play("move",routes()[0].x)');flush();
   assert.deepEqual(transfers(),['take','swap']);
   assert.equal(tray().at(-1),'endTurn');
@@ -3097,6 +3284,12 @@ test('Table waits for the actual token flight, ignores stale completion and skip
     reactionGate(client,false);
     document.querySelector('.stage .controls button').click();
     assert.ok(run('s.phase==="done"'));
+    run('preset(43);play("move",3);play("offer",s.a,hand()[0])');
+    assert.ok(!run('active(Sky.Radiance)') && radianceVisible(client));
+    trip.currentTime=5*340-65;
+    client.flush();
+    assert.ok(!radianceVisible(client));
+    trip.onfinish();
     context.matchMedia=()=>({matches:true});
     run('preset(1);play("move",routes()[0].x)');
     assert.ok(run('s.phase==="discover" && !travelPending()'));
@@ -3178,6 +3371,7 @@ test('A watching Shepherd previews only eligible travelers and can send either G
     if(!held.length)assert.equal($('shepherdHand').insertedMarkup,'Lost');
     for(const guide of held)assert.ok($('shepherdHand').insertedMarkup.includes('The '+guide));
     assert.deepEqual($('shepherdActions').children.map(b=>b['aria-label']),['Send the Seer to '+name,'Send the Weaver to '+name]);
+    assert.ok($('shepherdActions').children.every(b=>b.classList.contains('actionButton')));
   };
   open();
   assert.equal($('modal').querySelectorAll('canvas[data-face]').length,3);
@@ -3245,14 +3439,31 @@ test('Leave Guide uses the same two-Guide camera and keyboard picker as Swap',()
   assert.equal($('modal').querySelectorAll('button.choice').length,1);
   assert.ok(run('!slot(-1) && hand().length===1'));
 });
-test('Skyward offers sit in the action grid and Back preserves the roll and hand',()=>{
+test('A local Martyr uses the same confirmation and declining preserves both hands',()=>{
+  const {run,document}=boot(undefined,true);
+  const choose=key=>document.querySelector('#quickActions [data-option="'+key+'"]').click();
+  run('playLocal();CelestialWorld.setView(true);preset(3)');
+  const before=run('JSON.stringify([s.p.map(p=>p.h),s.dice,here()])');
+  run('play("move",1)');
+  choose('offer-5');
+  assert.match(run('offeringPicker()'),/asks you to offer the Martyr/);
+  choose('decline');
+  assert.equal(run('s.phase'),'after');
+  assert.equal(run('JSON.stringify([s.p.map(p=>p.h),s.dice,here()])'),before);
+  run('preset(3);play("move",1)');
+  choose('offer-5');
+  choose('accept');
+  assert.ok(run('s.slot[1]===Guide.Martyr && here()===1 && s.phase==="done"'));
+});
+test('Skyward focuses the offering picker and Back preserves the roll and hand',()=>{
   const {run,document}=boot(undefined,true);
   run('playLocal();CelestialWorld.setView(true);preset(43)');
   const roll=run('JSON.stringify([s.dice,hand(),here()])');
   run('play("move",3)');
   for(const k of [4,7])assert.ok(document.querySelector('#quickActions [data-option="offer-'+k+'"]'));
-  assert.equal(document.querySelectorAll('.turnDock .die.mdReady').length,2);
-  document.querySelector('#quickActions #backMove').click();
+  assert.ok(document.querySelector('.guideOffering'));
+  assert.equal(document.querySelector('.stage .dice'),null);
+  document.querySelector('#quickActions [data-option="back"]').click();
   assert.equal(run('s.phase'),'after');
   assert.equal(run('JSON.stringify([s.dice,hand(),here()])'),roll);
   run('play("move",3)');
@@ -3581,12 +3792,13 @@ test('A paused room offers host checks and confirmed removal while keeping the b
   assert.equal((await rooms.request('state',host)).players.length,2);
 });
 
-async function startGiftRoom(t,giver,receiver,setup={}){
+async function startGiftRoom(t,giver,receiver,setup={},arrange){
   const rooms=createRooms({createMatch(names){
     const g=createMatch(names).checkpoint().game;
     Object.assign(g,{phase:'before',rolled:false,origin:0,revealed:[0],sky:0},setup);
     g.p[0].h=[4,0];g.p[1].h=[];g.p[2].h=[1];g.p[3].h=[3];
     g.slot={'-1':2,'-2':5,'-3':6,'-4':7,'-5':8};
+    arrange?.(g);
     return createMatch(names,g);
   }});
   t.after(rooms.shutdown);
@@ -3643,6 +3855,145 @@ test('A guest can follow another player without changing either player’s Guide
   assert.ok(!guest.document.body.classList.contains('freeCamera'));
 });
 
+test('Lost Woods offers Benevolence only to the acting traveler and the room shares the restored score',async t=>{
+  const peer=()=>boot(storage(),true,undefined,{production:true});
+  const mover=peer(),observer=peer();
+  const star=mover.run('Sky.Benevolence'), woods=mover.run('Path.HiddenValley');
+  const {host,act}=await startGiftRoom(t,mover,observer,{
+    phase:'after',rolled:true,origin:1,dice:[3,4],revealed:[star],sky:star
+  },g=>{
+    const other=Object.keys(g.map).find(x=>g.map[x]===woods);
+    if(other)g.map[other]=g.map[1];
+    g.map[1]=woods;
+    g.p[0].x=1;
+    g.seen[1]=true;
+    g.slot[1]=g.p[2].h.pop();
+  });
+  const action=(client,key)=>client.document.querySelector('#quickActions [data-option="'+key+'"]');
+  assert.ok(mover.run('result()==="Dark" && mayPlay()'));
+  assert.equal(action(observer,'bless'),null);
+  Element.trigger=mover.run;
+  mover.context.sent=[];
+  mover.run('session.ready=true;requestRoom=(path,data)=>{sent.push(data.action);return new Promise(()=>{})}');
+  action(mover,'bless').click();
+  assert.ok(action(mover,'quiet') && action(mover,'keep'));
+  assert.equal(action(observer,'quiet'),null);
+  action(mover,'keep').click();
+  assert.ok(mover.run('active(Sky.Benevolence) && result()==="Dark"'));
+  assert.equal(mover.context.sent.length,0);
+  action(mover,'bless').click();
+  action(mover,'quiet').click();
+  assert.deepEqual(structuredClone(mover.context.sent),[{name:'bless',args:[]}]);
+  await act(host,'bless');
+  for (const client of [mover,observer]) {
+    assert.ok(client.run('!active(Sky.Benevolence) && result()==="Balance"'));
+    assert.ok(!client.run('travelPending()'),'Reduced motion skips the bloom and the input delay');
+    assert.equal(action(client,'bless'),null);
+  }
+});
+
+test('Only the actor sees a disabled Shepherd at the Monastery and both travelers see the blessing',async t=>{
+  const peer=()=>boot(storage(),false,undefined,{production:true});
+  const mover=peer(),observer=peer();
+  const [star,tile]=mover.run('[Sky.Benevolence,Path.TempleOfSilence]');
+  const {host,act}=await startGiftRoom(t,mover,observer,{origin:1,revealed:[star],sky:star},g=>{
+    const other=Object.keys(g.map).find(x=>g.map[x]===tile);
+    if(other)g.map[other]=g.map[1];
+    g.map[1]=tile;
+    g.seen[1]=true;
+    g.p[0].x=1;
+    g.slot[1]=g.p[2].h.pop();
+  });
+  const shepherd=client=>client.document.querySelector('#quickActions [data-option="guide-4"]');
+  assert.ok(shepherd(mover)?.disabled && mover.document.querySelector('.pathRestriction'));
+  assert.ok(!shepherd(observer) && !observer.document.querySelector('.pathRestriction'));
+  for(const client of [mover,observer]){
+    client.context.setTimeout=(fn,ms)=>{if(ms===1150)client.finish=fn;return fn};
+  }
+  await act(host,'bless');
+  for(const client of [mover,observer]){
+    assert.ok(client.document.querySelector('.stage.blessing'));
+    assert.ok(client.document.querySelector('.spentSky .lastLight'));
+    assert.ok(client.run('travelPending()'));
+    client.finish();
+    assert.ok(!client.run('travelPending()'));
+    assert.equal(client.document.querySelector('.pathRestriction'),null);
+  }
+  assert.ok(shepherd(mover) && !shepherd(mover).disabled);
+  assert.ok(!shepherd(observer));
+});
+
+test('At the Oathstone, Benevolence and Providence fade independently for both room clients',async t=>{
+  const peer=()=>boot(storage(),false,undefined,{production:true});
+  const mover=peer(),observer=peer();
+  const [benevolence,providence,harmony,oath]=mover.run('[Sky.Benevolence,Sky.Providence,Sky.Harmony,Path.ShrineOfVows]');
+  const {host,act}=await startGiftRoom(t,mover,observer,{
+    phase:'after',rolled:true,origin:1,dice:[1,1],revealed:[benevolence,providence,harmony],sky:harmony
+  },g=>{
+    const other=Object.keys(g.map).find(x=>g.map[x]===oath);
+    if(other)g.map[other]=g.map[1];
+    g.map[1]=oath;
+    g.p[0].x=1;
+    g.seen[1]=true;
+    g.slot[1]=g.p[2].h.pop();
+  });
+  const slot=id=>mover.run('s.spread.indexOf('+id+')');
+  const [first,second,untouched]=[benevolence,providence,harmony].map(slot);
+  for(const client of [mover,observer]){
+    client.timers=[];
+    client.context.setTimeout=(fn,ms)=>client.timers.push({fn,ms});
+  }
+  observer.$('hud-view').click();
+  await act(host,'bless');
+  assert.ok(observer.document.body.classList.contains('cleanSky'));
+  assert.ok(observer.document.querySelector('.spentSky').style.getPropertyValue('--cinemaX'));
+  for(const client of [mover,observer]){
+    const {document,run}=client;
+    assert.equal(run('s.spread['+first+']'),-1);
+    assert.ok(document.querySelectorAll('.spread button')[first].classList.contains('spentStar'));
+    assert.equal(document.querySelectorAll('.spentSky .lastLight').length,1);
+    assert.equal(document.querySelector('.skyRow.quieting'),null);
+    for(const timer of [...client.timers])if(timer.ms<=1500)timer.fn();
+  }
+  await act(host,'change','Providence',0);
+  for(const client of [mover,observer]){
+    const {document,run}=client, buttons=document.querySelectorAll('.spread button');
+    assert.equal(run('s.spread['+second+']'),-1);
+    assert.ok(buttons[second].classList.contains('spentStar'));
+    assert.ok(buttons[untouched].classList.contains('face') && !buttons[untouched].classList.contains('spentStar'));
+    assert.equal(document.querySelectorAll('.spentSky .lastLight').length,2);
+    assert.equal(document.querySelector('.skyRow.quieting'),null);
+    for(const timer of client.timers)if(timer.ms===2180)timer.fn();
+    assert.equal(document.querySelector('.spentSky'),null);
+    assert.equal(document.querySelector('.spentStar'),null);
+  }
+});
+
+test('Both room clients hold Radiance through travel while reconnect sees the committed sky',async t=>{
+  const peer=()=>boot(storage(),false,undefined,{production:true});
+  const mover=peer(),observer=peer();
+  const id=mover.run('Sky.Radiance');
+  const {host,guest,act,sync}=await startGiftRoom(t,mover,observer,{
+    phase:'after',rolled:true,dice:[6,3],revealed:[id],sky:id
+  });
+  const slot=mover.run('s.spread.indexOf(Sky.Radiance)');
+  await act(host,'move',3);
+  await act(host,'offer',0,4);
+  for(const client of [mover,observer]){
+    assert.ok(client.run('here()===3 && !active(Sky.Radiance) && travelPending()'));
+    assert.ok(radianceVisible(client,slot));
+    assert.equal(client.document.querySelector('.spentSky'),null);
+    client.flush(3000);
+    assert.ok(!radianceVisible(client,slot));
+    assert.ok(client.document.querySelectorAll('.spread button')[slot].classList.contains('spentStar'));
+    assert.equal(client.document.querySelectorAll('.spentSky .lastLight').length,1);
+  }
+  const resumed=peer();
+  await sync(resumed,guest,true);
+  assert.ok(!radianceVisible(resumed,slot));
+  assert.equal(resumed.document.querySelector('.spentSky'),null);
+});
+
 test('Both room clients see a later Celestial above the board and a reconnect does not replay it',async t=>{
   const client=reduced=>boot(storage(),reduced,undefined,{production:true});
   const a=client(false),b=client(true);
@@ -3692,7 +4043,8 @@ async function openGiftPicker(t){
   const offer=async guide=>{
     await submit(giver,menu().at(-1),'give',1,guide,false);
     assert.ok(giver.$('modal').open);
-    assert.deepEqual(menu().map(b=>b.textContent),['Withdraw offer']);
+    assert.deepEqual(menu().map(b=>b['aria-label']),['Withdraw offer']);
+    assert.ok(menu()[0].classList.contains('actionButton'));
     assert.ok(giver.$('modal').querySelectorAll('[data-reach]').every(b=>b.disabled));
     assert.equal(receiver.run('online.match.prompt.guide'),guide);
     assert.match(receiver.run('stage(null,pathChoices())'),/>Accept Guide<.*>Decline</s);

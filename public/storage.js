@@ -112,7 +112,10 @@ function decodeSave(raw) {
     state.preview = [];
   }
   delete state.balanceWin;
-  delete state.ignored; // Benevolence now follows the active sky.
+  delete state.ignored; // Obsolete, pre-consumable Benevolence flag.
+  if (state.blessedAt != null && (state.blessedAt !== state.origin || state.origin <= 0 ||
+      state.origin === summit || !state.pastSkies?.includes(Sky.Benevolence)))
+    throw Error('Invalid Benevolence position');
 
   // Update location references in saved messages without renaming travelers.
   const originText = (line) => line
@@ -154,7 +157,7 @@ function decodeSave(raw) {
   // Recheck uncommitted offers and rescues that used those old rules.
   const changedMove = (phase === 'offer' || phase === 'catch') &&
     ((phase === 'catch' && state.pending?.w) ||
-      state.pending?.effects?.includes(skyname(Sky.Duality)) ||
+      ((state.schema ?? saveSchema) < 4 && state.pending?.effects?.includes(skyname(Sky.Duality))) ||
       ((state.schema ?? 1) < 4 && map[state.origin] === Path.WeepingWillow));
   // The new Lost / Attuned modifiers may change an unfinished move. Preserve
   // the dice and let the player confirm any offer or catch against the new result.

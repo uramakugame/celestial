@@ -175,6 +175,7 @@
     const sx=i=>w*.5+(i-5.5)*step;
     const sy=i=>h*(.086+.097*(i/5.5-1)**2);
     const size=Math.min(h*.025,step*.27);
+    globalThis.CelestialStars?.cinema?.(v,sx,sy,size);
     const rays=(x,y,s,col)=>{
       g.fillStyle=col;
       g.beginPath();
